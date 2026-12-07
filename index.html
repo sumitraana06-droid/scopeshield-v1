@@ -5,72 +5,79 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ScopeShield | Instant Scopes & Change Orders</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #F6F7FB; }
-        .blurred-results { filter: blur(8px); pointer-events: none; user-select: none; transition: filter 0.4s ease; }
-        [contenteditable="true"]:hover { background-color: rgba(255, 255, 255, 0.7); cursor: text; border-radius: 4px; }
-        .glass-panel { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.5); }
-        .smooth-shadow { box-shadow: 0 12px 40px rgba(0, 0, 0, 0.04); }
-        .input-field { background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 12px; padding: 14px 16px; transition: all 0.2s ease; outline: none; width: 100%; color: #111827; }
-        .input-field:focus { background-color: #FFFFFF; border-color: #6366F1; box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1); }
-        label { display: block; font-size: 0.875rem; font-weight: 600; color: #374151; margin-bottom: 6px; }
+        body { font-family: 'Inter', sans-serif; background-color: #F7F5F2; color: #1E1E1E; }
+        .blurred-results { filter: blur(6px); pointer-events: none; user-select: none; transition: filter 0.2s ease; opacity: 0.6; }
+        [contenteditable="true"]:hover { background-color: rgba(0, 0, 0, 0.03); cursor: text; }
+        .input-field { background-color: #FFFFFF; border: 1px solid #D2D2D2; border-radius: 0; padding: 16px; transition: all 0.1s ease; outline: none; width: 100%; color: #1E1E1E; font-size: 0.95rem; }
+        .input-field:focus { border-color: #1E1E1E; box-shadow: inset 0 0 0 1px #1E1E1E; }
+        label { display: block; font-size: 0.85rem; font-weight: 600; color: #1E1E1E; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+        .dropbox-blue { background-color: #0061FE; }
+        .dropbox-blue:hover { background-color: #0050D1; }
+        .dropbox-text { color: #0061FE; }
+        
+        /* Custom scrollbar for text area */
+        textarea::-webkit-scrollbar { width: 8px; }
+        textarea::-webkit-scrollbar-track { background: transparent; }
+        textarea::-webkit-scrollbar-thumb { background-color: #D2D2D2; }
     </style>
 </head>
-<body class="text-slate-900 min-h-screen p-4 md:p-8 lg:p-12">
+<body class="min-h-screen p-4 md:p-8 lg:p-16 selection:bg-[#0061FE] selection:text-white">
 
     <div class="max-w-7xl mx-auto">
         
         <!-- Header -->
-        <header class="mb-12 text-center md:text-left flex flex-col md:flex-row items-center justify-between gap-6">
+        <header class="mb-16 md:mb-24 flex flex-col md:flex-row items-start justify-between gap-8 border-b border-[#D2D2D2] pb-8">
             <div>
-                <h1 class="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight flex items-center justify-center md:justify-start gap-3">
-                    <div class="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200">
-                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
-                    </div>
-                    ScopeShield
+                <h1 class="text-5xl md:text-7xl font-black tracking-tighter text-[#1E1E1E] mb-4">
+                    ScopeShield.
                 </h1>
-                <p class="text-lg text-slate-500 mt-3 font-medium max-w-2xl">Stop scope creep. Generate instant, textable boundaries from the job site.</p>
+                <p class="text-xl md:text-2xl text-[#5A5A5A] font-medium max-w-2xl leading-relaxed tracking-tight">
+                    Stop scope creep. Generate instant, textable boundaries from the job site.
+                </p>
             </div>
-            <div class="hidden md:flex gap-3">
-                <span class="bg-indigo-50 text-indigo-700 font-semibold px-4 py-2 rounded-full text-sm">✓ Marketing</span>
-                <span class="bg-slate-100 text-slate-600 font-semibold px-4 py-2 rounded-full text-sm">Operations</span>
+            <div class="hidden md:flex gap-4">
+                <span class="border border-[#1E1E1E] text-[#1E1E1E] font-semibold px-5 py-2 text-sm uppercase tracking-wider">Marketing</span>
+                <span class="bg-[#1E1E1E] text-white font-semibold px-5 py-2 text-sm uppercase tracking-wider">Operations</span>
             </div>
         </header>
 
         <!-- Two Column Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
             
             <!-- Left Column: Input Form -->
-            <div class="lg:col-span-5 bg-white p-8 rounded-[32px] smooth-shadow border-0">
+            <div class="lg:col-span-5">
                 <!-- Privacy Promise -->
-                <div class="bg-gradient-to-r from-indigo-50 to-purple-50 text-indigo-900 text-sm p-4 rounded-2xl flex items-start gap-3 mb-8 border border-indigo-100/50">
-                    <span class="text-xl mt-0.5">🔒</span>
-                    <p class="leading-relaxed"><strong>Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.</p>
+                <div class="bg-white border border-[#D2D2D2] p-6 mb-10 flex items-start gap-4">
+                    <span class="text-2xl">🔒</span>
+                    <p class="text-sm leading-relaxed text-[#5A5A5A]">
+                        <strong class="text-[#1E1E1E]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
+                    </p>
                 </div>
 
-                <form id="scopeForm" class="space-y-6">
+                <form id="scopeForm" class="space-y-8">
                     
                     <!-- Row 1: Mode & Client -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
                             <label>Mode *</label>
-                            <select id="mode" class="input-field" required>
+                            <select id="mode" class="input-field cursor-pointer" required>
                                 <option value="New Scope">New Scope of Work</option>
                                 <option value="Change Order">Client Asked for Extra Work</option>
                             </select>
                         </div>
                         <div>
-                            <label>Client / Project Name</label>
+                            <label>Client / Project</label>
                             <input type="text" id="client_name" placeholder="Optional" class="input-field">
                         </div>
                     </div>
 
                     <!-- Row 2: Localization -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                            <label>Output Language</label>
-                            <select id="language" class="input-field">
+                            <label>Language</label>
+                            <select id="language" class="input-field cursor-pointer">
                                 <option value="English">English</option>
                                 <option value="Spanish">Spanish</option>
                                 <option value="French">French</option>
@@ -79,27 +86,27 @@
                         </div>
                         <div>
                             <label>Email Tone</label>
-                            <select id="tone" class="input-field">
-                                <option value="Firm & Polite">Firm & Polite (Direct from me)</option>
-                                <option value="Collaborative">Collaborative (Give options)</option>
-                                <option value="Office Manager">Office Manager (Third-party admin)</option>
+                            <select id="tone" class="input-field cursor-pointer">
+                                <option value="Firm & Polite">Firm & Polite (Direct)</option>
+                                <option value="Collaborative">Collaborative (Options)</option>
+                                <option value="Office Manager">Office Manager (Admin)</option>
                             </select>
                         </div>
                     </div>
 
                     <!-- Row 3: Pricing, Timeline & Payment Split -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div>
-                            <label>Total Price / Rate *</label>
-                            <input type="text" id="price" placeholder="e.g. $2,500" required class="input-field">
+                            <label>Total Rate *</label>
+                            <input type="text" id="price" placeholder="$2,500" required class="input-field">
                         </div>
                         <div>
                             <label>Timeline *</label>
-                            <input type="text" id="timeline" placeholder="e.g. 2 Weeks" required class="input-field">
+                            <input type="text" id="timeline" placeholder="2 Weeks" required class="input-field">
                         </div>
                         <div>
                             <label>Payment Split</label>
-                            <select id="payment_split" class="input-field">
+                            <select id="payment_split" class="input-field cursor-pointer">
                                 <option value="50% Upfront / 50% on Completion">50% / 50%</option>
                                 <option value="100% Upfront">100% Upfront</option>
                                 <option value="33% Upfront / 33% Midway / 34% Final">33% / 33% / 34%</option>
@@ -111,84 +118,132 @@
                     <!-- Raw Notes -->
                     <div>
                         <label>Job Site Notes *</label>
-                        <textarea id="notes" rows="4" maxlength="5000" required placeholder="What did the client just ask for? Type messy notes here..." class="input-field resize-none"></textarea>
-                        <div class="flex justify-between items-center mt-2">
-                            <p class="text-xs text-slate-400 font-medium">Paste up to 5,000 characters.</p>
-                            <p id="charCount" class="text-xs font-semibold text-slate-400">0 / 5000</p>
+                        <textarea id="notes" rows="5" maxlength="5000" required placeholder="What did the client just ask for? Type messy notes here..." class="input-field resize-none"></textarea>
+                        <div class="flex justify-between items-center mt-3">
+                            <p class="text-xs text-[#5A5A5A] uppercase tracking-wider font-semibold">Max 5,000 chars</p>
+                            <p id="charCount" class="text-xs font-bold text-[#1E1E1E]">0 / 5000</p>
                         </div>
                     </div>
 
-                    <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg shadow-indigo-200 hover:shadow-xl transition-all transform hover:-translate-y-0.5 flex justify-center items-center gap-2 text-lg">
+                    <button type="submit" id="submitBtn" class="w-full dropbox-blue text-white font-semibold py-5 px-6 transition-colors flex justify-center items-center gap-3 text-lg">
                         Generate Scope Boundaries
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
                 </form>
             </div>
 
             <!-- Right Column: Outputs & Dual-Pricing Paywall -->
-            <div class="lg:col-span-7 relative bg-gradient-to-br from-indigo-50/50 via-white to-purple-50/50 p-8 rounded-[32px] smooth-shadow border border-white overflow-hidden min-h-[600px] flex flex-col">
+            <div class="lg:col-span-7 relative bg-white border border-[#D2D2D2] min-h-[700px] flex flex-col">
                 
                 <!-- Initial Empty State -->
-                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
-                    <div class="w-20 h-20 bg-white rounded-3xl shadow-sm flex items-center justify-center mb-6">
-                        <svg class="w-10 h-10 text-indigo-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
+                    <div class="w-24 h-24 bg-[#F7F5F2] flex items-center justify-center mb-8 border border-[#D2D2D2]">
+                        <svg class="w-10 h-10 text-[#1E1E1E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     </div>
-                    <p class="font-medium text-lg text-slate-500">Your protected scope will appear here.</p>
-                    <p class="text-sm mt-2 text-slate-400">Fill out the form on the left to get started.</p>
+                    <h3 class="text-2xl font-bold tracking-tight text-[#1E1E1E] mb-2">Awaiting Input</h3>
+                    <p class="text-[#5A5A5A]">Your structured boundaries will appear here once generated.</p>
                 </div>
 
                 <!-- Results Area -->
-                <div id="resultsWrapper" class="hidden relative h-full flex-col">
+                <div id="resultsWrapper" class="hidden relative h-full flex-col p-8 md:p-12">
                     
                     <!-- Blurred Content -->
-                    <div id="generatedContent" class="blurred-results space-y-5 pb-32 flex-1">
+                    <div id="generatedContent" class="blurred-results space-y-10 pb-32 flex-1">
                         <!-- Content dynamically injected here -->
                     </div>
 
                     <!-- Dual-Pricing Paywall Overlay -->
-                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-md z-10 rounded-2xl transition-all duration-300">
-                        <div class="bg-white p-8 rounded-[32px] shadow-2xl border border-slate-100 text-center max-w-md w-full mx-4">
-                            <div class="w-16 h-16 bg-gradient-to-br from-indigo-100 to-purple-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-inner">
-                                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            </div>
-                            <h3 class="text-2xl font-extrabold text-slate-900 mb-3">Your Scope is Ready!</h3>
-                            <p class="text-slate-500 text-sm mb-8 leading-relaxed">We've structured your boundaries, payment milestones, and client script. Unlock your results to copy and send.</p>
+                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm z-10 transition-all duration-300">
+                        <div class="bg-white p-10 border border-[#D2D2D2] shadow-2xl text-center max-w-md w-full mx-4 relative overflow-hidden">
+                            <!-- Minimal top accent bar -->
+                            <div class="absolute top-0 left-0 right-0 h-1 dropbox-blue"></div>
                             
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                            <h3 class="text-3xl font-black text-[#1E1E1E] mb-4 tracking-tight" id="paywallTitle">Scope Ready.</h3>
+                            <p class="text-[#5A5A5A] mb-10 leading-relaxed font-medium" id="paywallDesc">We've structured your boundaries, payment milestones, and client script. Unlock your results to send.</p>
+                            
+                            <div class="grid grid-cols-1 gap-4 mb-8" id="paywallButtons">
                                 <!-- Subscribe Button -->
-                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" id="linkMonthly" class="block w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-md transition-all transform hover:-translate-y-0.5">
+                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" id="linkMonthly" class="block w-full dropbox-blue text-white font-semibold py-4 px-4 transition-colors">
                                     Subscribe ($19/mo)
                                 </a>
                                 <!-- 5-Pack Button -->
-                                <a href="https://buy.stripe.com/test_fZueV63JT3rL2Df7Ce4ko01" id="linkPack" class="block w-full bg-white hover:bg-slate-50 text-slate-800 font-bold py-3.5 px-4 rounded-xl shadow-sm transition-all border border-slate-200">
+                                <a href="https://buy.stripe.com/test_fZueV63JT3rL2Df7Ce4ko01" id="linkPack" class="block w-full bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-4 transition-colors border border-[#1E1E1E]">
                                     Buy 5-Pack ($29)
                                 </a>
                             </div>
-                            <button onclick="removePaywall()" class="text-sm text-slate-400 hover:text-indigo-600 font-semibold transition-colors">Already purchased? Enter Unlock Code</button>
+                            <button onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[#5A5A5A] hover:text-[#1E1E1E] font-bold transition-colors border-b border-transparent hover:border-[#1E1E1E] pb-1">Already purchased? Enter Code</button>
                         </div>
                     </div>
 
                     <!-- Action Buttons (Revealed after Paywall is removed) -->
-                    <div id="actionButtons" class="hidden absolute bottom-0 left-0 right-0 flex gap-3 z-20 pt-6 pb-2 glass-panel p-4 rounded-2xl">
-                        <button onclick="draftSMS()" class="flex-1 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3.5 px-2 rounded-xl shadow-sm border border-slate-200 transition-all flex items-center justify-center gap-2">
-                            💬 SMS
-                        </button>
-                        <button onclick="draftEmail()" class="flex-1 bg-white hover:bg-slate-50 text-slate-700 font-semibold py-3.5 px-2 rounded-xl shadow-sm border border-slate-200 transition-all flex items-center justify-center gap-2">
-                            ✉️ Email
-                        </button>
-                        <button id="copyBtn" onclick="copyResults()" class="flex-[2] bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 px-2 rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
-                            📋 Copy Text
-                        </button>
+                    <div id="actionButtons" class="hidden absolute bottom-0 left-0 right-0 z-20 p-6 bg-gradient-to-t from-white via-white to-transparent pt-12">
+                        <div class="flex gap-4">
+                            <button onclick="draftSMS()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2">
+                                💬 SMS
+                            </button>
+                            <button onclick="draftEmail()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2">
+                                ✉️ Email
+                            </button>
+                            <button id="copyBtn" onclick="copyResults()" class="flex-[2] bg-[#1E1E1E] hover:bg-black text-white font-semibold py-4 px-2 transition-colors flex items-center justify-center gap-2">
+                                📋 Copy Text
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <footer class="mt-16 text-center text-sm text-slate-400 font-medium pb-8">
-            ScopeShield generates commercial scope drafts based on your inputs. Always review before sending. Not formal legal advice.
+        <footer class="mt-24 border-t border-[#D2D2D2] pt-8 flex flex-col md:flex-row justify-between items-center text-sm text-[#5A5A5A] font-medium">
+            <p>ScopeShield &copy; 2024</p>
+            <p class="mt-2 md:mt-0">Not formal legal advice. Always review before sending.</p>
         </footer>
     </div>
 
     <script>
+        // --- Restore state and check for successful payment ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedScope = sessionStorage.getItem('savedScope');
+            const urlParams = new URLSearchParams(window.location.search);
+
+            if (savedScope) {
+                // 1. Restore the generated HTML from browser memory
+                document.getElementById('generatedContent').innerHTML = savedScope;
+                
+                // 2. Show the results wrapper
+                document.getElementById('emptyState').classList.add('hidden');
+                const resultsWrapper = document.getElementById('resultsWrapper');
+                resultsWrapper.classList.remove('hidden');
+                resultsWrapper.classList.add('flex');
+                
+                // 3. Check if Stripe redirected them back with ?success=true
+                if (urlParams.get('success') === 'true') {
+                    // Transform the paywall into a minimalist success message
+                    document.getElementById('paywallTitle').innerText = "Payment Successful.";
+                    document.getElementById('paywallDesc').innerText = "Unlocking your secure scope boundaries...";
+                    document.getElementById('paywallButtons').style.display = 'none';
+                    document.getElementById('paywallUnlockCode').style.display = 'none';
+                    
+                    // Clean up the URL so it looks nice
+                    window.history.replaceState({}, document.title, window.location.pathname);
+
+                    // Wait exactly 2 seconds, then drop the wall
+                    setTimeout(() => {
+                        const overlay = document.getElementById('paywallOverlay');
+                        overlay.classList.add('opacity-0', 'pointer-events-none');
+                        setTimeout(() => overlay.classList.add('hidden'), 300); // Wait for fade out
+                        
+                        document.getElementById('generatedContent').classList.remove('blurred-results');
+                        document.getElementById('actionButtons').classList.remove('hidden');
+                    }, 2000);
+                } else {
+                    // Show paywall if they just refreshed without paying
+                    document.getElementById('paywallOverlay').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                    document.getElementById('generatedContent').classList.add('blurred-results');
+                    document.getElementById('actionButtons').classList.add('hidden');
+                }
+            }
+        });
+
         // DOM Elements
         const notesInput = document.getElementById('notes');
         const charCount = document.getElementById('charCount');
@@ -208,8 +263,8 @@
         notesInput.addEventListener('input', (e) => {
             const currentLength = e.target.value.length;
             charCount.textContent = `${currentLength} / 5000`;
-            if (currentLength >= 4900) { charCount.classList.add('text-rose-500'); } 
-            else { charCount.classList.remove('text-rose-500'); }
+            if (currentLength >= 4900) { charCount.classList.add('text-red-600'); } 
+            else { charCount.classList.remove('text-red-600'); }
         });
 
         // Paywall Unlock
@@ -230,7 +285,7 @@
             e.preventDefault();
             
             const originalBtnText = submitBtn.innerHTML;
-            submitBtn.innerHTML = `<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Processing...`;
+            submitBtn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Processing...`;
             submitBtn.disabled = true;
 
             const payload = {
@@ -255,6 +310,8 @@
                 const responseData = await response.json(); 
 
                 renderResults(responseData);
+                // Save the generated HTML to browser memory so it survives the Stripe redirect
+                sessionStorage.setItem('savedScope', generatedContent.innerHTML);
                 
                 emptyState.classList.add('hidden');
                 resultsWrapper.classList.remove('hidden');
@@ -262,6 +319,12 @@
                 paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
                 generatedContent.classList.add('blurred-results');
                 actionButtons.classList.add('hidden');
+                
+                // Reset Paywall UI if it was previously unlocked
+                document.getElementById('paywallTitle').innerText = "Scope Ready.";
+                document.getElementById('paywallDesc').innerText = "We've structured your boundaries, payment milestones, and client script. Unlock your results to send.";
+                document.getElementById('paywallButtons').style.display = 'grid';
+                document.getElementById('paywallUnlockCode').style.display = 'inline-block';
 
             } catch (error) {
                 alert("Connection failed. Check your Make.com webhook URL or network connection.");
@@ -272,7 +335,7 @@
             }
         });
 
-        // Render Data
+        // Render Data - Dropbox Style (Minimal, Stark, Clean)
         function renderResults(data) {
             const d = data.deliverables || ["No deliverables specified."];
             const e = data.exclusions || ["No exclusions specified."];
@@ -280,32 +343,34 @@
             const msg = data.client_message || "No message generated.";
 
             let html = `
-                <div class="text-xs text-slate-400 text-right font-semibold px-2 pb-1">✏️ Click text to edit before copying</div>
+                <div class="text-xs uppercase tracking-wider text-[#5A5A5A] text-right font-bold pb-4 border-b border-[#D2D2D2]">✏️ Click text to edit</div>
                 
-                <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm">
-                    <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-indigo-500"></span> Included Deliverables</h4>
-                    <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1.5 outline-none focus:ring-2 focus:ring-indigo-100 rounded p-2 transition-all" contenteditable="true" title="Click to edit">
-                        ${d.map(item => `<li>${item}</li>`).join('')}
+                <div class="group">
+                    <h4 class="font-black text-xl text-[#1E1E1E] mb-4 uppercase tracking-tight">Included Deliverables</h4>
+                    <ul class="list-none space-y-3 outline-none focus:bg-[#F7F5F2] p-2 -ml-2 transition-colors" contenteditable="true" title="Click to edit">
+                        ${d.map(item => `<li class="flex items-start gap-3"><span class="dropbox-text font-bold mt-0.5">→</span> <span class="text-[#1E1E1E] leading-relaxed">${item}</span></li>`).join('')}
                     </ul>
                 </div>
                 
-                <div class="bg-rose-50/50 border border-rose-100 p-5 rounded-2xl shadow-sm">
-                    <h4 class="font-bold text-rose-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Out of Scope (Exclusions)</h4>
-                    <ul class="list-disc pl-5 text-sm text-rose-700 space-y-1.5 outline-none focus:ring-2 focus:ring-rose-200 rounded p-2 transition-all" contenteditable="true" title="Click to edit">
-                        ${e.map(item => `<li>${item}</li>`).join('')}
+                <div class="group border-t border-[#D2D2D2] pt-8">
+                    <h4 class="font-black text-xl text-[#1E1E1E] mb-4 uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 bg-[#E02424] inline-block"></span> Out of Scope</h4>
+                    <ul class="list-none space-y-3 outline-none focus:bg-[#F7F5F2] p-2 -ml-2 transition-colors" contenteditable="true" title="Click to edit">
+                        ${e.map(item => `<li class="flex items-start gap-3"><span class="text-[#E02424] font-bold mt-0.5">✕</span> <span class="text-[#5A5A5A] leading-relaxed">${item}</span></li>`).join('')}
                     </ul>
                 </div>
 
-                <div class="bg-emerald-50/50 border border-emerald-100 p-5 rounded-2xl shadow-sm">
-                    <h4 class="font-bold text-emerald-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Payment Milestones</h4>
-                    <ul class="list-disc pl-5 text-sm text-emerald-700 space-y-1.5 outline-none focus:ring-2 focus:ring-emerald-200 rounded p-2 transition-all" contenteditable="true" title="Click to edit">
-                        ${p.map(item => `<li>${item}</li>`).join('')}
+                <div class="group border-t border-[#D2D2D2] pt-8">
+                    <h4 class="font-black text-xl text-[#1E1E1E] mb-4 uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 bg-[#057A55] inline-block"></span> Payment Milestones</h4>
+                    <ul class="list-none space-y-3 outline-none focus:bg-[#F7F5F2] p-2 -ml-2 transition-colors" contenteditable="true" title="Click to edit">
+                        ${p.map(item => `<li class="flex items-start gap-3"><span class="text-[#057A55] font-bold mt-0.5">$</span> <span class="text-[#1E1E1E] leading-relaxed font-medium">${item}</span></li>`).join('')}
                     </ul>
                 </div>
 
-                <div class="bg-white p-5 border border-slate-100 rounded-2xl shadow-sm">
-                    <h4 class="font-bold text-slate-800 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-purple-500"></span> Client Message / Script</h4>
-                    <p id="editable-message" class="text-sm text-slate-600 whitespace-pre-wrap italic outline-none focus:ring-2 focus:ring-indigo-100 rounded p-2 transition-all leading-relaxed" contenteditable="true" title="Click to edit">"${msg}"</p>
+                <div class="group border-t border-[#D2D2D2] pt-8">
+                    <h4 class="font-black text-xl text-[#1E1E1E] mb-4 uppercase tracking-tight dropbox-text">Client Message</h4>
+                    <div class="bg-[#F7F5F2] p-6 border-l-4 border-[#0061FE]">
+                        <p id="editable-message" class="text-base text-[#1E1E1E] whitespace-pre-wrap outline-none focus:bg-white p-2 -m-2 transition-colors leading-relaxed font-medium" contenteditable="true" title="Click to edit">"${msg}"</p>
+                    </div>
                 </div>
             `;
             generatedContent.innerHTML = html;
@@ -322,14 +387,14 @@
             
             navigator.clipboard.writeText(cleanText).then(() => {
                 const originalText = copyBtn.innerHTML;
-                copyBtn.innerHTML = "✓ Copied!";
-                copyBtn.classList.remove('bg-slate-900', 'hover:bg-slate-800');
-                copyBtn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+                copyBtn.innerHTML = "✓ Copied";
+                copyBtn.classList.remove('bg-[#1E1E1E]', 'hover:bg-black');
+                copyBtn.classList.add('bg-[#057A55]', 'hover:bg-[#046c4e]');
                 
                 setTimeout(() => {
                     copyBtn.innerHTML = originalText;
-                    copyBtn.classList.add('bg-slate-900', 'hover:bg-slate-800');
-                    copyBtn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+                    copyBtn.classList.add('bg-[#1E1E1E]', 'hover:bg-black');
+                    copyBtn.classList.remove('bg-[#057A55]', 'hover:bg-[#046c4e]');
                 }, 2000);
             });
         };
