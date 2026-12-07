@@ -6,13 +6,19 @@
     <title>ScopeShield | Instant Scopes & Change Orders</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+    
+    <!-- Stripe Buy Button Script (Added Once) -->
+    <script async src="https://js.stripe.com/v3/buy-button.js"></script>
+    
     <style>
-        body { font-family: 'Inter', sans-serif; background-color: #F7F5F2; color: #1E1E1E; }
+        body { font-family: 'Inter', sans-serif; background-color: #F7F5F2; color: #1E1E1E; overflow-x: hidden; }
         .blurred-results { filter: blur(6px); pointer-events: none; user-select: none; transition: filter 0.2s ease; opacity: 0.6; }
         [contenteditable="true"]:hover { background-color: rgba(0, 0, 0, 0.03); cursor: text; }
-        .input-field { background-color: #FFFFFF; border: 1px solid #D2D2D2; border-radius: 0; padding: 16px; transition: all 0.1s ease; outline: none; width: 100%; color: #1E1E1E; font-size: 0.95rem; }
-        .input-field:focus { border-color: #1E1E1E; box-shadow: inset 0 0 0 1px #1E1E1E; }
+        
+        .input-field { background-color: #FFFFFF; border: 1px solid #D2D2D2; border-radius: 0; padding: 16px; transition: all 0.2s ease; outline: none; width: 100%; color: #1E1E1E; font-size: 0.95rem; }
+        .input-field:focus { border-color: #0061FE; box-shadow: inset 0 0 0 1px #0061FE; transform: translateY(-1px); }
         label { display: block; font-size: 0.85rem; font-weight: 600; color: #1E1E1E; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+        
         .dropbox-blue { background-color: #0061FE; }
         .dropbox-blue:hover { background-color: #0050D1; }
         .dropbox-text { color: #0061FE; }
@@ -21,6 +27,33 @@
         textarea::-webkit-scrollbar { width: 8px; }
         textarea::-webkit-scrollbar-track { background: transparent; }
         textarea::-webkit-scrollbar-thumb { background-color: #D2D2D2; }
+
+        /* --- NEW ANIMATIONS --- */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+            100% { transform: translateY(0px); }
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(30px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        .animate-fade-up { animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
+        .animate-slide-in { animation: slideInRight 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
+        .animate-float { animation: float 4s ease-in-out infinite; }
+        
+        .delay-1 { animation-delay: 0.1s; }
+        .delay-2 { animation-delay: 0.2s; }
+        .delay-3 { animation-delay: 0.3s; }
+
+        /* Neo-brutalist hover effect for the main button */
+        .hover-lift { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+        .hover-lift:hover { transform: translate(-4px, -4px); box-shadow: 4px 4px 0px #1E1E1E; }
     </style>
 </head>
 <body class="min-h-screen p-4 md:p-8 lg:p-16 selection:bg-[#0061FE] selection:text-white">
@@ -28,9 +61,9 @@
     <div class="max-w-7xl mx-auto">
         
         <!-- Header -->
-        <header class="mb-16 md:mb-24 flex flex-col md:flex-row items-start justify-between gap-8 border-b border-[#D2D2D2] pb-8">
+        <header class="mb-16 md:mb-24 flex flex-col md:flex-row items-start justify-between gap-8 border-b border-[#D2D2D2] pb-8 animate-fade-up">
             <div>
-                <h1 class="text-5xl md:text-7xl font-black tracking-tighter text-[#1E1E1E] mb-4">
+                <h1 class="text-5xl md:text-7xl font-black tracking-tighter text-[#1E1E1E] mb-4 hover:text-[#0061FE] transition-colors duration-300">
                     ScopeShield.
                 </h1>
                 <p class="text-xl md:text-2xl text-[#5A5A5A] font-medium max-w-2xl leading-relaxed tracking-tight">
@@ -38,8 +71,8 @@
                 </p>
             </div>
             <div class="hidden md:flex gap-4">
-                <span class="border border-[#1E1E1E] text-[#1E1E1E] font-semibold px-5 py-2 text-sm uppercase tracking-wider">Marketing</span>
-                <span class="bg-[#1E1E1E] text-white font-semibold px-5 py-2 text-sm uppercase tracking-wider">Operations</span>
+                <span class="border border-[#1E1E1E] text-[#1E1E1E] font-semibold px-5 py-2 text-sm uppercase tracking-wider hover:bg-[#1E1E1E] hover:text-white transition-colors cursor-default">Marketing</span>
+                <span class="bg-[#1E1E1E] text-white font-semibold px-5 py-2 text-sm uppercase tracking-wider hover:bg-[#0061FE] transition-colors cursor-default">Operations</span>
             </div>
         </header>
 
@@ -47,10 +80,10 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
             
             <!-- Left Column: Input Form -->
-            <div class="lg:col-span-5">
+            <div class="lg:col-span-5 animate-fade-up delay-1">
                 <!-- Privacy Promise -->
-                <div class="bg-white border border-[#D2D2D2] p-6 mb-10 flex items-start gap-4">
-                    <span class="text-2xl">🔒</span>
+                <div class="bg-white border border-[#D2D2D2] p-6 mb-10 flex items-start gap-4 hover:border-[#1E1E1E] transition-colors duration-300">
+                    <span class="text-2xl animate-float">🔒</span>
                     <p class="text-sm leading-relaxed text-[#5A5A5A]">
                         <strong class="text-[#1E1E1E]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
                     </p>
@@ -125,19 +158,19 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="submitBtn" class="w-full dropbox-blue text-white font-semibold py-5 px-6 transition-colors flex justify-center items-center gap-3 text-lg">
+                    <button type="submit" id="submitBtn" class="w-full dropbox-blue text-white font-semibold py-5 px-6 flex justify-center items-center gap-3 text-lg hover-lift border border-transparent hover:border-[#1E1E1E]">
                         Generate Scope Boundaries
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                        <svg class="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
                 </form>
             </div>
 
             <!-- Right Column: Outputs & Dual-Pricing Paywall -->
-            <div class="lg:col-span-7 relative bg-white border border-[#D2D2D2] min-h-[700px] flex flex-col">
+            <div class="lg:col-span-7 relative bg-white border border-[#D2D2D2] min-h-[700px] flex flex-col animate-slide-in delay-2">
                 
                 <!-- Initial Empty State -->
-                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
-                    <div class="w-24 h-24 bg-[#F7F5F2] flex items-center justify-center mb-8 border border-[#D2D2D2]">
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center transition-opacity duration-300">
+                    <div class="w-24 h-24 bg-[#F7F5F2] flex items-center justify-center mb-8 border border-[#D2D2D2] animate-float">
                         <svg class="w-10 h-10 text-[#1E1E1E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     </div>
                     <h3 class="text-2xl font-bold tracking-tight text-[#1E1E1E] mb-2">Awaiting Input</h3>
@@ -153,38 +186,47 @@
                     </div>
 
                     <!-- Dual-Pricing Paywall Overlay -->
-                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm z-10 transition-all duration-300">
-                        <div class="bg-white p-10 border border-[#D2D2D2] shadow-2xl text-center max-w-md w-full mx-4 relative overflow-hidden">
+                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm z-10 transition-all duration-500">
+                        <div class="bg-white p-10 border border-[#D2D2D2] shadow-2xl text-center max-w-md w-full mx-4 relative overflow-hidden animate-fade-up">
                             <!-- Minimal top accent bar -->
                             <div class="absolute top-0 left-0 right-0 h-1 dropbox-blue"></div>
                             
                             <h3 class="text-3xl font-black text-[#1E1E1E] mb-4 tracking-tight" id="paywallTitle">Scope Ready.</h3>
                             <p class="text-[#5A5A5A] mb-10 leading-relaxed font-medium" id="paywallDesc">We've structured your boundaries, payment milestones, and client script. Unlock your results to send.</p>
                             
-                            <div class="grid grid-cols-1 gap-4 mb-8" id="paywallButtons">
-                                <!-- Subscribe Button -->
-                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" id="linkMonthly" class="block w-full dropbox-blue text-white font-semibold py-4 px-4 transition-colors">
-                                    Subscribe ($19/mo)
-                                </a>
-                                <!-- 5-Pack Button -->
-                                <a href="https://buy.stripe.com/test_fZueV63JT3rL2Df7Ce4ko01" id="linkPack" class="block w-full bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-4 transition-colors border border-[#1E1E1E]">
-                                    Buy 5-Pack ($29)
-                                </a>
+                            <div class="flex flex-col gap-5 mb-8 w-full items-center" id="paywallButtons">
+                                
+                                <!-- Stripe Monthly Button (Embed) -->
+                                <div class="w-full flex justify-center hover-lift">
+                                    <stripe-buy-button
+                                      buy-button-id="buy_btn_1Ujt554AD0VN29QBNbB1mWSz"
+                                      publishable-key="pk_test_51UihLF4AD0VN29QBCDAPIJbS7BNP3Y3yq6byIUogyUNs5pZLypM5T4z7U2PMB3YLY5PnVCrZT0Stra7OcP7jaI3J00BtRl4ijm"
+                                    ></stripe-buy-button>
+                                </div>
+                                
+                                <!-- Stripe 5-Pack Button (Embed) -->
+                                <div class="w-full flex justify-center hover-lift">
+                                    <stripe-buy-button
+                                      buy-button-id="buy_btn_1Ujt9g4AD0VN29QB8ynszePE"
+                                      publishable-key="pk_test_51UihLF4AD0VN29QBCDAPIJbS7BNP3Y3yq6byIUogyUNs5pZLypM5T4z7U2PMB3YLY5PnVCrZT0Stra7OcP7jaI3J00BtRl4ijm"
+                                    ></stripe-buy-button>
+                                </div>
+                                
                             </div>
-                            <button onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[#5A5A5A] hover:text-[#1E1E1E] font-bold transition-colors border-b border-transparent hover:border-[#1E1E1E] pb-1">Already purchased? Enter Code</button>
+                            <button onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[#5A5A5A] hover:text-[#0061FE] font-bold transition-colors border-b border-transparent hover:border-[#0061FE] pb-1 mt-2">Already purchased? Enter Code</button>
                         </div>
                     </div>
 
                     <!-- Action Buttons (Revealed after Paywall is removed) -->
                     <div id="actionButtons" class="hidden absolute bottom-0 left-0 right-0 z-20 p-6 bg-gradient-to-t from-white via-white to-transparent pt-12">
                         <div class="flex gap-4">
-                            <button onclick="draftSMS()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2">
+                            <button onclick="draftSMS()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2 hover-lift">
                                 💬 SMS
                             </button>
-                            <button onclick="draftEmail()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2">
+                            <button onclick="draftEmail()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2 hover-lift">
                                 ✉️ Email
                             </button>
-                            <button id="copyBtn" onclick="copyResults()" class="flex-[2] bg-[#1E1E1E] hover:bg-black text-white font-semibold py-4 px-2 transition-colors flex items-center justify-center gap-2">
+                            <button id="copyBtn" onclick="copyResults()" class="flex-[2] bg-[#1E1E1E] hover:bg-black text-white font-semibold py-4 px-2 transition-colors flex items-center justify-center gap-2 hover-lift">
                                 📋 Copy Text
                             </button>
                         </div>
@@ -193,7 +235,7 @@
             </div>
         </div>
 
-        <footer class="mt-24 border-t border-[#D2D2D2] pt-8 flex flex-col md:flex-row justify-between items-center text-sm text-[#5A5A5A] font-medium">
+        <footer class="mt-24 border-t border-[#D2D2D2] pt-8 flex flex-col md:flex-row justify-between items-center text-sm text-[#5A5A5A] font-medium animate-fade-up delay-3">
             <p>ScopeShield &copy; 2024</p>
             <p class="mt-2 md:mt-0">Not formal legal advice. Always review before sending.</p>
         </footer>
@@ -219,7 +261,8 @@
                 if (urlParams.get('success') === 'true') {
                     // Transform the paywall into a minimalist success message
                     document.getElementById('paywallTitle').innerText = "Payment Successful.";
-                    document.getElementById('paywallDesc').innerText = "Unlocking your secure scope boundaries...";
+                    document.getElementById('paywallDesc').innerHTML = "Unlocking your secure scope boundaries<span class='animate-pulse'>...</span>";
+                    document.getElementById('paywallTitle').classList.add('text-[#057A55]'); // Turn title green
                     document.getElementById('paywallButtons').style.display = 'none';
                     document.getElementById('paywallUnlockCode').style.display = 'none';
                     
@@ -230,7 +273,7 @@
                     setTimeout(() => {
                         const overlay = document.getElementById('paywallOverlay');
                         overlay.classList.add('opacity-0', 'pointer-events-none');
-                        setTimeout(() => overlay.classList.add('hidden'), 300); // Wait for fade out
+                        setTimeout(() => overlay.classList.add('hidden'), 500); // Wait for fade out
                         
                         document.getElementById('generatedContent').classList.remove('blurred-results');
                         document.getElementById('actionButtons').classList.remove('hidden');
@@ -272,7 +315,7 @@
             const code = prompt("Enter your Unlock Code from your email receipt:");
             if (code === "SCOPE-PRO-5") {
                 paywallOverlay.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => paywallOverlay.classList.add('hidden'), 300);
+                setTimeout(() => paywallOverlay.classList.add('hidden'), 500);
                 generatedContent.classList.remove('blurred-results');
                 actionButtons.classList.remove('hidden');
             } else if (code) {
@@ -322,8 +365,9 @@
                 
                 // Reset Paywall UI if it was previously unlocked
                 document.getElementById('paywallTitle').innerText = "Scope Ready.";
+                document.getElementById('paywallTitle').classList.remove('text-[#057A55]');
                 document.getElementById('paywallDesc').innerText = "We've structured your boundaries, payment milestones, and client script. Unlock your results to send.";
-                document.getElementById('paywallButtons').style.display = 'grid';
+                document.getElementById('paywallButtons').style.display = 'flex';
                 document.getElementById('paywallUnlockCode').style.display = 'inline-block';
 
             } catch (error) {
