@@ -311,8 +311,10 @@
 
         // Copy to Clipboard
         window.copyResults = () => {
-            const textToCopy = document.getElementById('generatedContent').innerText;
-            const cleanText = textToCopy.replace("✏️ Click any text below to edit before copying\n\n", "");
+            // Target ONLY the editable message text instead of the entire generated content
+            const messageElement = document.getElementById('editable-message');
+            // Remove the surrounding quotes if they exist, or just get the text
+            const cleanText = messageElement.innerText.replace(/^"|"$/g, '');
             
             navigator.clipboard.writeText(cleanText).then(() => {
                 const originalText = copyBtn.innerText;
