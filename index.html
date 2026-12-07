@@ -251,7 +251,7 @@
                 resultsWrapper.classList.add('flex');
                 
                 // 3. Check if Stripe redirected them back with ?success=true
-                if (urlParams.get('success') === 'true') {
+                if (urlParams.get('success') === 'true' || window.location.href.includes('success=true') || window.location.href.includes('success')) {
                     // Transform the paywall into a minimalist success message
                     document.getElementById('paywallTitle').innerText = "Payment Successful.";
                     document.getElementById('paywallDesc').innerHTML = "Unlocking your secure scope boundaries<span class='animate-pulse'>...</span>";
