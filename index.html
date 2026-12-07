@@ -7,8 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
     
-    <!-- Stripe Buy Button Script (Added Once) -->
-    <script async src="https://js.stripe.com/v3/buy-button.js"></script>
+
     
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #F7F5F2; color: #1E1E1E; overflow-x: hidden; }
@@ -194,23 +193,17 @@
                             <h3 class="text-3xl font-black text-[#1E1E1E] mb-4 tracking-tight" id="paywallTitle">Scope Ready.</h3>
                             <p class="text-[#5A5A5A] mb-10 leading-relaxed font-medium" id="paywallDesc">We've structured your boundaries, payment milestones, and client script. Unlock your results to send.</p>
                             
-                            <div class="flex flex-col gap-5 mb-8 w-full items-center" id="paywallButtons">
+                            <div class="flex flex-col gap-4 mb-8 w-full" id="paywallButtons">
                                 
-                                <!-- Stripe Monthly Button (Embed) -->
-                                <div class="w-full flex justify-center hover-lift">
-                                    <stripe-buy-button
-                                      buy-button-id="buy_btn_1Ujt554AD0VN29QBNbB1mWSz"
-                                      publishable-key="pk_test_51UihLF4AD0VN29QBCDAPIJbS7BNP3Y3yq6byIUogyUNs5pZLypM5T4z7U2PMB3YLY5PnVCrZT0Stra7OcP7jaI3J00BtRl4ijm"
-                                    ></stripe-buy-button>
-                                </div>
+                                <!-- Standard Stripe Payment Link (Redirects to Checkout and back) -->
+                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" id="linkMonthly" class="block w-full dropbox-blue text-white font-semibold py-4 px-4 hover-lift text-lg">
+                                    Subscribe ($19/mo)
+                                </a>
                                 
-                                <!-- Stripe 5-Pack Button (Embed) -->
-                                <div class="w-full flex justify-center hover-lift">
-                                    <stripe-buy-button
-                                      buy-button-id="buy_btn_1Ujt9g4AD0VN29QB8ynszePE"
-                                      publishable-key="pk_test_51UihLF4AD0VN29QBCDAPIJbS7BNP3Y3yq6byIUogyUNs5pZLypM5T4z7U2PMB3YLY5PnVCrZT0Stra7OcP7jaI3J00BtRl4ijm"
-                                    ></stripe-buy-button>
-                                </div>
+                                <!-- Standard Stripe Payment Link -->
+                                <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" id="linkPack" class="block w-full bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-4 hover-lift border border-[#1E1E1E] text-lg">
+                                    Buy 5-Pack ($29)
+                                </a>
                                 
                             </div>
                             <button onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[#5A5A5A] hover:text-[#0061FE] font-bold transition-colors border-b border-transparent hover:border-[#0061FE] pb-1 mt-2">Already purchased? Enter Code</button>
