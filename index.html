@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScopeShield | Instant Scopes & Change Orders</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-canvas: #F7F5F2;
+            --bg-surface: #FFFFFF;
+            --bg-subtle: #F7F5F2;
+            --border-color: #D2D2D2;
+            --border-strong: #1E1E1E;
+            --text-primary: #1E1E1E;
+            --text-secondary: #5A5A5A;
+            --text-muted: #A0A0A0;
+            --accent: #0061FE;
+            --accent-hover: #0050D1;
+            --accent-contrast: #FFFFFF;
+            --accent-soft: rgba(0, 97, 254, 0.10);
+            --shadow-color: #1E1E1E;
+            --overlay-bg: rgba(255, 255, 255, 0.92);
+            --fade-from: #FFFFFF;
+            --success: #057A55;
+            --danger: #E02424;
+        }
+
+        html.dark {
+            --bg-canvas: #0D0F12;
+            --bg-surface: #16191F;
+            --bg-subtle: #1E222A;
+            --border-color: #2D333F;
+            --border-strong: #D4AF37;
+            --text-primary: #F3F4F6;
+            --text-secondary: #9CA3AF;
+            --text-muted: #6B7280;
+            --accent: #D4AF37;
+            --accent-hover: #E5C158;
+            --accent-contrast: #0D0F12;
+            --accent-soft: rgba(212, 175, 55, 0.14);
+            --shadow-color: #D4AF37;
+            --overlay-bg: rgba(13, 15, 18, 0.92);
+            --fade-from: #16191F;
+            --success: #10B981;
+            --danger: #F87171;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+
+        .blurred-results {
+            filter: blur(6px);
+            pointer-events: none;
+            user-select: none;
+            transition: filter 0.35s ease, opacity 0.35s ease;
+            opacity: 0.6;
+        }
+
+        [contenteditable="true"]:hover {
+            background-color: var(--accent-soft);
+            cursor: text;
+        }
+
+        .input-field {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: 0;
+            padding: 15px 16px;
+            transition: all 0.2s ease;
+            outline: none;
+            width: 100%;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+        }
+
+        .input-field:focus {
+            border-color: var(--accent);
+            box-shadow: inset 0 0 0 1px var(--accent);
+            transform: translateY(-1px);
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .surface-card {
+            background-color: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+
+        .subtle-box {
+            background-color: var(--bg-subtle);
+            border-color: var(--border-color);
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+
+        .dropbox-blue {
+            background-color: var(--accent);
+            color: var(--accent-contrast);
+        }
+        .dropbox-blue:hover {
+            background-color: var(--accent-hover);
+        }
+        .dropbox-text {
+            color: var(--accent);
+        }
+
+        /* Custom scrollbar for text area */
+        textarea::-webkit-scrollbar { width: 8px; }
+        textarea::-webkit-scrollbar-track { background: transparent; }
+        textarea::-webkit-scrollbar-thumb { background-color: var(--border-color); }
+
+        /* --- ANIMATIONS --- */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(18px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-7px); }
+            100% { transform: translateY(0px); }
+        }
+        @keyframes slideInRight {
+            from { opacity: 0; transform: translateX(24px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes slideInToast {
+            from { opacity: 0; transform: translateX(100%); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes fadeOut {
+            to { opacity: 0; pointer-events: none; }
+        }
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .animate-fade-up { animation: fadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
+        .animate-slide-in { animation: slideInRight 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
+        .animate-float { animation: float 4s ease-in-out infinite; }
+        .toast-enter { animation: slideInToast 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .toast-exit { animation: fadeOut 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        .delay-1 { animation-delay: 0.08s; }
+        .delay-2 { animation-delay: 0.16s; }
+        .delay-3 { animation-delay: 0.24s; }
+
+        .skeleton-line {
+            background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--border-color) 50%, var(--bg-subtle) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite linear;
+        }
+
+        /* Neo-brutalist hover effect */
+        .hover-lift {
+            transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .hover-lift:hover:not(:disabled) {
+            transform: translate(-3px, -3px);
+            box-shadow: 4px 4px 0px var(--shadow-color);
+        }
+        .hover-lift:active:not(:disabled) {
+            transform: translate(0px, 0px);
+            box-shadow: none;
+        }
+
+        /* Toast Notification Container */
+        #toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .action-fade-bar {
+            background: linear-gradient(to top, var(--fade-from) 72%, transparent 100%);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        @media print {
+            body {
+                background: #FFFFFF !important;
+                color: #1E1E1E !important;
+                padding: 0 !important;
+            }
+            header, #leftPanel, #paywallOverlay, #actionButtons, #toast-container, footer, .no-print {
+                display: none !important;
+            }
+            #rightPanel {
+                border: none !important;
+                box-shadow: none !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+            #resultsWrapper {
+                padding: 0 !important;
+                display: block !important;
+            }
+            #generatedContent {
+                filter: none !important;
+                opacity: 1 !important;
+                padding-bottom: 0 !important;
+            }
+            li[data-included="false"] {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 lg:p-14 selection:bg-[#0061FE] selection:text-white">
+
+    <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="max-w-7xl mx-auto">
+        
+        <!-- Header -->
+        <header class="mb-12 md:mb-16 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 border-b border-[var(--border-color)] pb-8 animate-fade-up">
+            <div>
+                <h1 class="text-5xl md:text-7xl font-black tracking-tighter text-[var(--text-primary)] mb-3 hover:text-[var(--accent)] transition-colors duration-300">
+                    ScopeShield.
+                </h1>
+                <p class="text-lg md:text-2xl text-[var(--text-secondary)] font-medium max-w-2xl leading-relaxed tracking-tight">
+                    Stop scope creep. Generate instant, textable boundaries from the job site.
+                </p>
+            </div>
+
+            <!-- Theme & Quick Controls -->
+            <div class="flex flex-wrap items-center gap-3 no-print">
+                <button type="button" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark or light theme" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center gap-2.5 hover-lift cursor-pointer">
+                    <span id="themeIcon" class="text-base leading-none">🌙</span>
+                    <span id="themeLabel">Dark Mode</span>
+                </button>
+                <button type="button" id="newScopeBtn" onclick="startNewScope()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center gap-2 hover-lift cursor-pointer">
+                    <span>↺</span>
+                    <span>New Scope</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Two Column Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+            
+            <!-- Left Column: Input Form -->
+            <div id="leftPanel" class="lg:col-span-5 animate-fade-up delay-1">
+                <!-- Privacy Promise -->
+                <div class="surface-card p-5 mb-8 flex items-start gap-4 hover:border-[var(--border-strong)] transition-colors duration-300">
+                    <span class="text-2xl animate-float">🔒</span>
+                    <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+                        <strong class="text-[var(--text-primary)]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
+                    </p>
+                </div>
+
+                <form id="scopeForm" class="space-y-6">
+                    
+                    <!-- Row 1: Mode & Client -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label for="mode">Mode *</label>
+                            <select id="mode" class="input-field cursor-pointer" required>
+                                <option value="New Scope">New Scope of Work</option>
+                                <option value="Change Order">Client Asked for Extra Work</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="client_name">Client / Project</label>
+                            <input type="text" id="client_name" placeholder="Optional" class="input-field">
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Localization -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label for="language">Language</label>
+                            <select id="language" class="input-field cursor-pointer">
+                                <option value="English">English</option>
+                                <option value="Spanish">Spanish</option>
+                                <option value="French">French</option>
+                                <option value="German">German</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="tone">Email Tone</label>
+                            <select id="tone" class="input-field cursor-pointer">
+                                <option value="Firm & Polite">Firm & Polite (Direct)</option>
+                                <option value="Collaborative">Collaborative (Options)</option>
+                                <option value="Office Manager">Office Manager (Admin)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Pricing, Timeline & Payment Split -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div>
+                            <label for="price">Total Rate *</label>
+                            <input type="text" id="price" placeholder="$2,500" required class="input-field font-mono-num">
+                        </div>
+                        <div>
+                            <label for="timeline">Timeline *</label>
+                            <input type="text" id="timeline" placeholder="2 Weeks" required class="input-field">
+                        </div>
+                        <div>
+                            <label for="payment_split">Payment Split</label>
+                            <select id="payment_split" class="input-field cursor-pointer">
+                                <option value="50% Upfront / 50% on Completion">50% / 50%</option>
+                                <option value="100% Upfront">100% Upfront</option>
+                                <option value="33% Upfront / 33% Midway / 34% Final">33% / 33% / 34%</option>
+                                <option value="Custom (See Raw Notes)">Custom</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Raw Notes -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label for="notes" class="mb-0">Job Site Notes *</label>
+                            <span id="draftSavedBadge" class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] opacity-0 transition-opacity duration-300">Draft saved</span>
+                        </div>
+                        <textarea id="notes" rows="5" maxlength="5000" required placeholder="What did the client just ask for? Type messy notes here..." class="input-field resize-none"></textarea>
+                        <div class="flex justify-between items-center mt-2.5">
+                            <p class="text-xs text-[var(--text-secondary)] uppercase tracking-wider font-semibold">Max 5,000 chars</p>
+                            <p id="charCount" class="text-xs font-bold font-mono-num text-[var(--text-primary)]">0 / 5000</p>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submitBtn" class="w-full dropbox-blue font-semibold py-5 px-6 flex justify-center items-center gap-3 text-lg hover-lift border border-transparent hover:border-[var(--border-strong)] cursor-pointer">
+                        <span id="btnText">Generate Scope Boundaries</span>
+                        <svg id="btnIcon" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right Column: Outputs & Dual-Pricing Paywall -->
+            <div id="rightPanel" class="lg:col-span-7 relative surface-card min-h-[700px] flex flex-col animate-slide-in delay-2">
+                
+                <!-- Initial Empty State -->
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center transition-opacity duration-300">
+                    <div class="w-24 h-24 subtle-box flex items-center justify-center mb-8 border animate-float">
+                        <svg class="w-10 h-10 text-[var(--text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    </div>
+                    <h3 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] mb-2">Awaiting Input</h3>
+                    <p class="text-[var(--text-secondary)] max-w-md">Your structured deliverables, out-of-scope boundaries, milestones, and client message will appear here.</p>
+                </div>
+
+                <!-- Live Loading Skeleton Overlay -->
+                <div id="loadingSkeleton" class="hidden absolute inset-0 z-20 p-8 md:p-12 flex-col justify-between bg-[var(--bg-surface)]">
+                    <div class="space-y-8">
+                        <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-4">
+                            <span class="text-xs font-bold uppercase tracking-widest dropbox-text">Building Scope Document...</span>
+                            <div class="h-4 w-32 skeleton-line"></div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="h-6 w-52 skeleton-line"></div>
+                            <div class="h-4 w-full skeleton-line"></div>
+                            <div class="h-4 w-11/12 skeleton-line"></div>
+                            <div class="h-4 w-4/5 skeleton-line"></div>
+                        </div>
+                        <div class="space-y-3 pt-4 border-t border-[var(--border-color)]">
+                            <div class="h-6 w-44 skeleton-line"></div>
+                            <div class="h-4 w-full skeleton-line"></div>
+                            <div class="h-4 w-10/12 skeleton-line"></div>
+                        </div>
+                        <div class="space-y-3 pt-4 border-t border-[var(--border-color)]">
+                            <div class="h-6 w-48 skeleton-line"></div>
+                            <div class="h-4 w-3/4 skeleton-line"></div>
+                            <div class="h-4 w-2/3 skeleton-line"></div>
+                        </div>
+                    </div>
+                    <p class="text-xs uppercase tracking-wider font-semibold text-[var(--text-secondary)]">Structuring clauses &amp; payment milestones...</p>
+                </div>
+
+                <!-- Results Area -->
+                <div id="resultsWrapper" class="hidden relative h-full flex-col p-6 md:p-12">
+                    
+                    <!-- Blurred Content -->
+                    <div id="generatedContent" class="blurred-results space-y-9 pb-36 flex-1">
+                        <!-- Content dynamically injected here -->
+                    </div>
+
+                    <!-- Dual-Pricing Paywall Overlay -->
+                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center backdrop-blur-sm z-10 transition-all duration-500" style="background-color: var(--overlay-bg);">
+                        <div class="surface-card p-8 md:p-10 shadow-2xl text-center max-w-md w-full mx-4 relative overflow-hidden animate-fade-up">
+                            <!-- Minimal top accent bar -->
+                            <div class="absolute top-0 left-0 right-0 h-1 dropbox-blue"></div>
+                            
+                            <h3 class="text-3xl font-black text-[var(--text-primary)] mb-4 tracking-tight" id="paywallTitle">Scope Ready.</h3>
+                            <p class="text-[var(--text-secondary)] mb-8 leading-relaxed font-medium" id="paywallDesc">We've structured your boundaries, payment milestones, and client script. Unlock your results to send.</p>
+                            
+                            <div class="flex flex-col gap-4 mb-6 w-full" id="paywallButtons">
+                                <!-- Standard Stripe Payment Link (Redirects to Checkout and back) -->
+                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" rel="noopener noreferrer" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-4 px-4 hover-lift text-lg">
+                                    Subscribe ($19/mo)
+                                </a>
+                                
+                                <!-- Standard Stripe Payment Link -->
+                                <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" rel="noopener noreferrer" id="linkPack" class="block w-full surface-card hover:border-[var(--border-strong)] text-[var(--text-primary)] font-semibold py-4 px-4 hover-lift text-lg">
+                                    Buy 5-Pack ($29)
+                                </a>
+                            </div>
+                            <button type="button" onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--accent)] font-bold transition-colors border-b border-transparent hover:border-[var(--accent)] pb-1 mt-2 cursor-pointer">Already purchased? Enter Code</button>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons (Revealed after Paywall is removed) -->
+                    <div id="actionButtons" class="hidden absolute bottom-0 left-0 right-0 z-20 p-5 md:p-6 action-fade-bar pt-12 no-print">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                            <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3.5 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                                💬 SMS
+                            </button>
+                            <button type="button" onclick="draftEmail()" class="surface-card text-[var(--text-primary)] font-semibold py-3.5 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                                ✉️ Email
+                            </button>
+                            <button type="button" onclick="printScope()" class="surface-card text-[var(--text-primary)] font-semibold py-3.5 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                                🖨️ Print / PDF
+                            </button>
+                            <button type="button" id="copyBtn" onclick="copyResults()" class="dropbox-blue font-semibold py-3.5 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                                📋 Copy Text
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-20 border-t border-[var(--border-color)] pt-8 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
+            <p>ScopeShield &copy; 2026</p>
+            <p class="mt-2 md:mt-0">Not formal legal advice. Always review before sending.</p>
+        </footer>
+    </div>
+
+    <script>
+        // --- Theme Toggle (Light / Dark Mode with Persistence) ---
+        function applyTheme(theme) {
+            const htmlEl = document.documentElement;
+            const iconEl = document.getElementById('themeIcon');
+            const labelEl = document.getElementById('themeLabel');
+
+            if (theme === 'dark') {
+                htmlEl.classList.remove('light');
+                htmlEl.classList.add('dark');
+                if (iconEl) iconEl.textContent = '☀️';
+                if (labelEl) labelEl.textContent = 'Light Mode';
+            } else {
+                htmlEl.classList.remove('dark');
+                htmlEl.classList.add('light');
+                if (iconEl) iconEl.textContent = '🌙';
+                if (labelEl) labelEl.textContent = 'Dark Mode';
+            }
+        }
+
+        window.toggleTheme = () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            const nextTheme = isDark ? 'light' : 'dark';
+            localStorage.setItem('scopeShieldTheme', nextTheme);
+            applyTheme(nextTheme);
+            showToast(nextTheme === 'dark' ? 'Dark Mode Enabled' : 'Light Mode Enabled', 'success');
+        };
+
+        // Apply saved theme immediately on load
+        (function initTheme() {
+            const savedTheme = localStorage.getItem('scopeShieldTheme');
+            if (savedTheme === 'dark' || savedTheme === 'light') {
+                applyTheme(savedTheme);
+            }
+        })();
+
+        // --- Custom Toast Notification System ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            toast.className = `toast-enter flex items-center gap-3 px-5 py-3.5 border shadow-xl surface-card`;
+            
+            let iconSvg = '';
+            if (type === 'success') {
+                toast.style.borderColor = 'var(--success)';
+                iconSvg = `<div class="w-7 h-7 text-white flex items-center justify-center shrink-0" style="background-color: var(--success);"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg></div>`;
+            } else if (type === 'error') {
+                toast.style.borderColor = 'var(--danger)';
+                iconSvg = `<div class="w-7 h-7 text-white flex items-center justify-center shrink-0" style="background-color: var(--danger);"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></div>`;
+            }
+
+            toast.innerHTML = `
+                ${iconSvg}
+                <span class="font-bold tracking-tight text-sm text-[var(--text-primary)]">${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.classList.remove('toast-enter');
+                toast.classList.add('toast-exit');
+                setTimeout(() => toast.remove(), 350);
+            }, 3000);
+        }
+
+        // --- Form Draft Auto-Save & Restore ---
+        const DRAFT_KEY = 'scopeShieldFormDraft';
+        const FORM_FIELD_IDS = ['mode', 'client_name', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes'];
+
+        function saveFormDraft() {
+            const draft = {};
+            FORM_FIELD_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) draft[id] = el.value;
+            });
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+            const badge = document.getElementById('draftSavedBadge');
+            if (badge) {
+                badge.classList.remove('opacity-0');
+                clearTimeout(window._draftBadgeTimer);
+                window._draftBadgeTimer = setTimeout(() => badge.classList.add('opacity-0'), 1400);
+            }
+        }
+
+        function restoreFormDraft() {
+            try {
+                const raw = localStorage.getItem(DRAFT_KEY);
+                if (!raw) return;
+                const draft = JSON.parse(raw);
+                FORM_FIELD_IDS.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && typeof draft[id] === 'string') {
+                        el.value = draft[id];
+                    }
+                });
+                const notesEl = document.getElementById('notes');
+                const countEl = document.getElementById('charCount');
+                if (notesEl && countEl) {
+                    countEl.textContent = `${notesEl.value.length} / 5000`;
+                }
+            } catch (e) {
+                console.warn('Could not restore form draft:', e);
+            }
+        }
+
+        // --- Restore state and check for successful payment ---
+        window.addEventListener('DOMContentLoaded', () => {
+            restoreFormDraft();
+
+            FORM_FIELD_IDS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', saveFormDraft);
+                    el.addEventListener('change', saveFormDraft);
+                }
+            });
+
+            const savedScope = sessionStorage.getItem('savedScope');
+            const urlParams = new URLSearchParams(window.location.search);
+            const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
+
+            if (savedScope) {
+                document.getElementById('generatedContent').innerHTML = savedScope;
+                
+                document.getElementById('emptyState').classList.add('hidden');
+                const resultsWrapper = document.getElementById('resultsWrapper');
+                resultsWrapper.classList.remove('hidden');
+                resultsWrapper.classList.add('flex');
+                
+                if (urlParams.get('success') === 'true' || window.location.href.includes('success=true') || window.location.href.includes('success')) {
+                    localStorage.setItem('scopeShieldVIP', 'true');
+                    
+                    document.getElementById('paywallTitle').innerText = "Payment Successful.";
+                    document.getElementById('paywallDesc').innerHTML = "Unlocking your secure scope boundaries<span class='animate-pulse'>...</span>";
+                    document.getElementById('paywallTitle').style.color = 'var(--success)';
+                    document.getElementById('paywallButtons').style.display = 'none';
+                    document.getElementById('paywallUnlockCode').style.display = 'none';
+                    
+                    window.history.replaceState({}, document.title, window.location.pathname);
+
+                    setTimeout(() => {
+                        const overlay = document.getElementById('paywallOverlay');
+                        overlay.classList.add('opacity-0', 'pointer-events-none');
+                        setTimeout(() => overlay.classList.add('hidden'), 500);
+                        
+                        document.getElementById('generatedContent').classList.remove('blurred-results');
+                        document.getElementById('actionButtons').classList.remove('hidden');
+                        showToast("Scope Unlocked!", "success");
+                    }, 2000);
+                } 
+                else if (isDeviceUnlocked) {
+                    document.getElementById('paywallOverlay').classList.add('hidden');
+                    document.getElementById('generatedContent').classList.remove('blurred-results');
+                    document.getElementById('actionButtons').classList.remove('hidden');
+                } 
+                else {
+                    document.getElementById('paywallOverlay').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                    document.getElementById('generatedContent').classList.add('blurred-results');
+                    document.getElementById('actionButtons').classList.add('hidden');
+                }
+            }
+        });
+
+        // DOM Elements
+        const notesInput = document.getElementById('notes');
+        const charCount = document.getElementById('charCount');
+        const form = document.getElementById('scopeForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const btnIcon = document.getElementById('btnIcon');
+        const emptyState = document.getElementById('emptyState');
+        const loadingSkeleton = document.getElementById('loadingSkeleton');
+        const resultsWrapper = document.getElementById('resultsWrapper');
+        const generatedContent = document.getElementById('generatedContent');
+        const paywallOverlay = document.getElementById('paywallOverlay');
+        const actionButtons = document.getElementById('actionButtons');
+        const copyBtn = document.getElementById('copyBtn');
+
+        // Make.com Webhook URL (Unchanged)
+        const MAKE_WEBHOOK_URL = 'https://hook.us2.make.com/tc8tyi4u1ku1vxsarchabskfnrhaivds'; 
+
+        // Character Counter
+        notesInput.addEventListener('input', (e) => {
+            const currentLength = e.target.value.length;
+            charCount.textContent = `${currentLength} / 5000`;
+            if (currentLength >= 4900) { charCount.style.color = 'var(--danger)'; } 
+            else { charCount.style.color = 'var(--text-primary)'; }
+        });
+
+        // Start New Scope (Clears current output & form draft without touching VIP unlock)
+        window.startNewScope = () => {
+            sessionStorage.removeItem('savedScope');
+            localStorage.removeItem(DRAFT_KEY);
+            form.reset();
+            charCount.textContent = '0 / 5000';
+            generatedContent.innerHTML = '';
+            resultsWrapper.classList.add('hidden');
+            resultsWrapper.classList.remove('flex');
+            emptyState.classList.remove('hidden');
+            showToast('Ready for a new scope', 'success');
+        };
+
+        // Paywall Unlock (Unchanged logic)
+        window.removePaywall = () => {
+            const code = prompt("Enter your Unlock Code from your email receipt:");
+            if (code === "SCOPE-PRO-5") {
+                localStorage.setItem('scopeShieldVIP', 'true');
+                
+                paywallOverlay.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => paywallOverlay.classList.add('hidden'), 500);
+                generatedContent.classList.remove('blurred-results');
+                actionButtons.classList.remove('hidden');
+                showToast("Code Accepted. Scope Unlocked.", "success");
+            } else if (code) {
+                showToast("Invalid Unlock Code", "error");
+            }
+        };
+
+        // Form Submission (Exact same webhook payload & response handling)
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const originalBtnText = btnText.innerText;
+            submitBtn.disabled = true;
+            btnIcon.classList.add('hidden');
+            loadingSkeleton.classList.remove('hidden');
+            loadingSkeleton.classList.add('flex');
+            
+            const loadingPhrases = [
+                "Analyzing job site notes...",
+                "Structuring boundaries...",
+                "Finalizing payment milestones..."
+            ];
+            
+            let phraseIndex = 0;
+            btnText.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ${loadingPhrases[0]}`;
+            
+            const loadingInterval = setInterval(() => {
+                phraseIndex = (phraseIndex + 1) % loadingPhrases.length;
+                btnText.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ${loadingPhrases[phraseIndex]}`;
+            }, 2000);
+
+            const payload = {
+                mode: document.getElementById('mode').value,
+                tone: document.getElementById('tone').value,
+                language: document.getElementById('language').value,
+                client_name: document.getElementById('client_name').value || "Client",
+                price: document.getElementById('price').value,
+                timeline: document.getElementById('timeline').value,
+                payment_split: document.getElementById('payment_split').value,
+                notes: notesInput.value
+            };
+
+            try {
+                const response = await fetch(MAKE_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (!response.ok) throw new Error('Network response was not ok');
+                
+                const rawText = await response.text();
+                let responseData;
+                
+                try {
+                    responseData = JSON.parse(rawText);
+                    if (typeof responseData === 'string') {
+                        responseData = JSON.parse(responseData);
+                    }
+                } catch (parseError) {
+                    console.error("JSON Parsing Error. Raw response was:", rawText);
+                    throw new Error("Make.com returned invalid JSON format.");
+                }
+
+                renderResults(responseData);
+                sessionStorage.setItem('savedScope', generatedContent.innerHTML);
+                
+                emptyState.classList.add('hidden');
+                resultsWrapper.classList.remove('hidden');
+                resultsWrapper.classList.add('flex');
+                
+                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
+                if (!isDeviceUnlocked) {
+                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                    generatedContent.classList.add('blurred-results');
+                    actionButtons.classList.add('hidden');
+                } else {
+                    paywallOverlay.classList.add('hidden');
+                    generatedContent.classList.remove('blurred-results');
+                    actionButtons.classList.remove('hidden');
+                    showToast("Scope Generated Successfully", "success");
+                }
+                
+                // Reset Paywall UI
+                document.getElementById('paywallTitle').innerText = "Scope Ready.";
+                document.getElementById('paywallTitle').style.color = 'var(--text-primary)';
+                document.getElementById('paywallDesc').innerText = "We've structured your boundaries, payment milestones, and client script. Unlock your results to send.";
+                document.getElementById('paywallButtons').style.display = 'flex';
+                document.getElementById('paywallUnlockCode').style.display = 'inline-block';
+
+            } catch (error) {
+                showToast(error.message || "Connection failed. Please check your network.", "error");
+                console.error(error);
+                const mockData = {
+                    deliverables: ["Error: Could not connect to Make.com properly."],
+                    exclusions: ["Check your Make.com Webhook Response module."],
+                    payment_milestones: ["Make sure it is returning valid JSON."],
+                    client_message: "Please check the browser console for details."
+                };
+                renderResults(mockData);
+                
+                emptyState.classList.add('hidden');
+                resultsWrapper.classList.remove('hidden');
+                resultsWrapper.classList.add('flex');
+                
+                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
+                if (!isDeviceUnlocked) {
+                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                    generatedContent.classList.add('blurred-results');
+                    actionButtons.classList.add('hidden');
+                } else {
+                    paywallOverlay.classList.add('hidden');
+                    generatedContent.classList.remove('blurred-results');
+                    actionButtons.classList.remove('hidden');
+                }
+            } finally {
+                clearInterval(loadingInterval);
+                loadingSkeleton.classList.add('hidden');
+                loadingSkeleton.classList.remove('flex');
+                btnText.innerText = originalBtnText;
+                btnIcon.classList.remove('hidden');
+                submitBtn.disabled = false;
+            }
+        });
+
+        // Persist inline edits to sessionStorage
+        function syncSavedScope() {
+            if (generatedContent && generatedContent.innerHTML.trim() !== '') {
+                sessionStorage.setItem('savedScope', generatedContent.innerHTML);
+            }
+        }
+
+        // Toggle Individual Line Item
+        window.toggleItem = (btn) => {
+            const li = btn.parentElement;
+            const isIncluded = li.getAttribute('data-included') === 'true';
+            li.setAttribute('data-included', !isIncluded);
+            const content = li.querySelector('.item-content');
+            
+            if (isIncluded) {
+                content.classList.add('line-through', 'opacity-45');
+                btn.classList.add('opacity-30');
+            } else {
+                content.classList.remove('line-through', 'opacity-45');
+                btn.classList.remove('opacity-30');
+            }
+            syncSavedScope();
+        };
+
+        // Restore All Struck-Through Items
+        window.restoreAllItems = () => {
+            const items = generatedContent.querySelectorAll('li[data-included="false"]');
+            if (items.length === 0) {
+                showToast("All items are already active", "success");
+                return;
+            }
+            items.forEach(li => {
+                li.setAttribute('data-included', 'true');
+                const content = li.querySelector('.item-content');
+                const btn = li.querySelector('button');
+                if (content) content.classList.remove('line-through', 'opacity-45');
+                if (btn) btn.classList.remove('opacity-30');
+            });
+            syncSavedScope();
+            showToast("All items restored", "success");
+        };
+
+        // Add Custom Line Item to Any Section
+        window.addCustomItem = (listId, icon, iconColorClass) => {
+            const list = document.getElementById(listId);
+            if (!list) return;
+            const text = prompt("Enter new line item:");
+            if (!text || !text.trim()) return;
+
+            const safeText = text.trim()
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            const li = document.createElement('li');
+            li.className = 'flex items-start gap-3 group/item transition-all';
+            li.setAttribute('data-included', 'true');
+            li.innerHTML = `
+                <button type="button" onclick="toggleItem(this)" class="${iconColorClass} font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">${icon}</button>
+                <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${safeText}</span>
+            `;
+            list.appendChild(li);
+            syncSavedScope();
+            showToast("Line item added", "success");
+        };
+
+        // Render Data
+        function renderResults(data) {
+            const d = data.deliverables || ["No deliverables specified."];
+            const e = data.exclusions || ["No exclusions specified."];
+            const p = data.payment_milestones || ["No milestones specified."];
+            const msg = data.client_message || "No message generated.";
+
+            let html = `
+                <div class="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-bold pb-4 border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 no-print">
+                    <span class="dropbox-text px-3 py-1 font-bold" style="background-color: var(--accent-soft);">Standard Flow</span>
+                    <div class="flex items-center gap-3">
+                        <span>✏️ CLICK TEXT TO EDIT &nbsp;&middot;&nbsp; 🖱️ CLICK ICON TO TOGGLE</span>
+                        <button type="button" onclick="restoreAllItems()" class="underline hover:text-[var(--accent)] cursor-pointer">Restore All</button>
+                    </div>
+                </div>
+                
+                <div class="group">
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight">Included Deliverables</h4>
+                        <button type="button" onclick="addCustomItem('list-deliverables', '→', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider dropbox-text hover:underline cursor-pointer">+ Add Item</button>
+                    </div>
+                    <ul id="list-deliverables" class="list-none space-y-3">
+                        ${d.map(item => `
+                        <li class="flex items-start gap-3 group/item transition-all" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="dropbox-text font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">→</button> 
+                            <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${item}</span>
+                        </li>`).join('')}
+                    </ul>
+                </div>
+                
+                <div class="group border-t border-[var(--border-color)] pt-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 inline-block" style="background-color: var(--danger);"></span> Out of Scope</h4>
+                        <button type="button" onclick="addCustomItem('list-exclusions', '✕', 'text-[#E02424]')" class="no-print text-xs font-bold uppercase tracking-wider text-[#E02424] hover:underline cursor-pointer">+ Add Exclusion</button>
+                    </div>
+                    <ul id="list-exclusions" class="list-none space-y-3">
+                        ${e.map(item => `
+                        <li class="flex items-start gap-3 group/item transition-all" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="text-[#E02424] font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">✕</button> 
+                            <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${item}</span>
+                        </li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="group border-t border-[var(--border-color)] pt-8">
+                    <div class="flex items-center justify-between mb-4">
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 inline-block" style="background-color: var(--success);"></span> Payment Milestones</h4>
+                        <button type="button" onclick="addCustomItem('list-milestones', '$', 'text-[#057A55]')" class="no-print text-xs font-bold uppercase tracking-wider text-[#057A55] hover:underline cursor-pointer">+ Add Milestone</button>
+                    </div>
+                    <ul id="list-milestones" class="list-none space-y-3">
+                        ${p.map(item => `
+                        <li class="flex items-start gap-3 group/item transition-all" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="text-[#057A55] font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">$</button> 
+                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${item}</span>
+                        </li>`).join('')}
+                    </ul>
+                </div>
+
+                <div class="group border-t border-[var(--border-color)] pt-8">
+                    <h4 class="font-black text-xl text-[var(--text-primary)] mb-4 uppercase tracking-tight dropbox-text">Client Message</h4>
+                    <div class="subtle-box p-6 border-l-4" style="border-left-color: var(--accent);">
+                        <p id="editable-message" class="text-base text-[var(--text-primary)] whitespace-pre-wrap outline-none focus:bg-[var(--bg-surface)] p-2 -m-2 transition-colors leading-relaxed font-medium" contenteditable="true" onblur="syncSavedScope()" title="Click to edit">"${msg}"</p>
+                    </div>
+                </div>
+            `;
+            generatedContent.innerHTML = html;
+        }
+
+        // Extract only 'included' elements (Unchanged contract format)
+        function buildFinalDocument() {
+            let text = "";
+            
+            const extractList = (title, listId, icon) => {
+                const list = document.getElementById(listId);
+                if (!list) return "";
+                
+                const items = Array.from(list.querySelectorAll('li')).filter(li => li.getAttribute('data-included') === 'true');
+                if (items.length === 0) return "";
+                
+                let result = title + "\n";
+                items.forEach(li => {
+                    const content = li.querySelector('.item-content').innerText.trim();
+                    result += icon + " " + content + "\n";
+                });
+                return result + "\n\n";
+            };
+
+            text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
+            text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
+            text += extractList("PAYMENT MILESTONES", "list-milestones", "$");
+            
+            const msgElement = document.getElementById('editable-message');
+            if (msgElement) {
+                const msg = msgElement.innerText.replace(/^"|"$/g, '').trim();
+                if (msg) {
+                    text += "CLIENT MESSAGE\n" + msg;
+                }
+            }
+            
+            return text.trim();
+        }
+
+        window.draftSMS = () => {
+            const finalDoc = buildFinalDocument();
+            window.location.href = `sms:?&body=${encodeURIComponent(finalDoc)}`;
+        };
+
+        window.copyResults = () => {
+            const finalDoc = buildFinalDocument();
+            navigator.clipboard.writeText(finalDoc).then(() => {
+                showToast("Document Copied to Clipboard", "success");
+            }).catch(err => {
+                showToast("Failed to copy document", "error");
+                console.error('Copy failed:', err);
+            });
+        };
+
+        window.draftEmail = () => {
+            const finalDoc = buildFinalDocument();
+            const subject = encodeURIComponent("Scope of Work Details");
+            const body = encodeURIComponent(finalDoc);
+            window.location.href = `mailto:?subject=${subject}&body=${body}`;
+        };
+
+        window.printScope = () => {
+            window.print();
+        };
+    </script>
+</body>
+</html>
