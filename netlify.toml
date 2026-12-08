@@ -1,0 +1,19 @@
+[build]
+  command = "npm run bundle:identity"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/api/generate-scope"
+  to = "/.netlify/functions/generate-scope"
+  status = 200
+  force = true
+  conditions = { Role = ["premium-user"] }
+
+[[redirects]]
+  from = "/api/generate-scope"
+  to = "/access-required.json"
+  status = 401
+  force = true
