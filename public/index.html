@@ -8,7 +8,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #F7F5F2; color: #1E1E1E; overflow-x: hidden; }
-        .blurred-results { filter: blur(6px); pointer-events: none; user-select: none; transition: filter 0.2s ease; opacity: 0.6; }
         [contenteditable="true"]:hover { background-color: rgba(0, 0, 0, 0.03); cursor: text; }
         
         .input-field { background-color: #FFFFFF; border: 1px solid #D2D2D2; border-radius: 0; padding: 16px; transition: all 0.2s ease; outline: none; width: 100%; color: #1E1E1E; font-size: 0.95rem; }
@@ -164,18 +163,44 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="submitBtn" class="w-full dropbox-blue text-white font-semibold py-5 px-6 flex justify-center items-center gap-3 text-lg hover-lift border border-transparent hover:border-[#1E1E1E]">
+                    <button type="submit" id="submitBtn" disabled class="w-full dropbox-blue text-white font-semibold py-5 px-6 flex justify-center items-center gap-3 text-lg hover-lift border border-transparent hover:border-[#1E1E1E] disabled:opacity-50 disabled:cursor-not-allowed">
                         <span id="btnText">Generate Scope Boundaries</span>
                         <svg id="btnIcon" class="w-5 h-5 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
                 </form>
             </div>
 
-            <!-- Right Column: Outputs & Dual-Pricing Paywall -->
             <div class="lg:col-span-7 relative bg-white border border-[#D2D2D2] min-h-[700px] flex flex-col animate-slide-in delay-2">
-                
+                <section class="p-6 md:p-10 border-b border-[#D2D2D2]" aria-labelledby="accountTitle">
+                    <h2 id="accountTitle" class="text-2xl font-black tracking-tight">Your ScopeShield account</h2>
+                    <p id="accountStatus" role="status" class="mt-2 text-sm text-[#5A5A5A]">Loading secure sign-in…</p>
+                    <form id="accountForm" hidden class="mt-5 space-y-4">
+                        <div id="accountEmailField">
+                            <label for="accountEmail">Email</label>
+                            <input id="accountEmail" class="input-field" type="email" autocomplete="email" required>
+                        </div>
+                        <div id="accountPasswordField">
+                            <label for="accountPassword">Password</label>
+                            <input id="accountPassword" class="input-field" type="password" autocomplete="current-password" required>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <button id="signIn" type="submit" class="dropbox-blue text-white px-5 py-3 font-semibold">Sign in</button>
+                            <button id="signUp" type="submit" class="font-semibold text-[#0061FE]">Create account</button>
+                            <button id="resetPassword" type="button" class="font-semibold text-[#0061FE]">Forgot password?</button>
+                        </div>
+                    </form>
+                    <button id="signOut" type="button" hidden class="mt-4 font-semibold text-[#0061FE]">Sign out</button>
+                    <div id="checkoutOptions" hidden class="mt-6 border-t border-[#D2D2D2] pt-6">
+                        <h3 class="font-bold">Unlock premium generation</h3>
+                        <p class="my-3 text-sm text-[#5A5A5A]">Use the email shown above at Checkout. After paying, sign out and back in to update your access.</p>
+                        <div class="flex flex-wrap gap-4">
+                            <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" class="dropbox-blue px-5 py-3 font-semibold text-white">Subscribe ($19/mo)</a>
+                            <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" class="border border-[#D2D2D2] px-5 py-3 font-semibold">Buy 5-Pack ($29)</a>
+                        </div>
+                    </div>
+                </section>
                 <!-- Initial Empty State -->
-                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center transition-opacity duration-300">
+                <div id="emptyState" class="flex flex-1 flex-col items-center justify-center p-8 text-center transition-opacity duration-300">
                     <div class="w-24 h-24 bg-[#F7F5F2] flex items-center justify-center mb-8 border border-[#D2D2D2] animate-float">
                         <svg class="w-10 h-10 text-[#1E1E1E]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     </div>
@@ -186,39 +211,11 @@
                 <!-- Results Area -->
                 <div id="resultsWrapper" class="hidden relative h-full flex-col p-8 md:p-12">
                     
-                    <!-- Blurred Content -->
-                    <div id="generatedContent" class="blurred-results space-y-10 pb-32 flex-1">
+                    <div id="generatedContent" class="space-y-10 pb-32 flex-1">
                         <!-- Content dynamically injected here -->
                     </div>
 
-                    <!-- Dual-Pricing Paywall Overlay -->
-                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm z-10 transition-all duration-500">
-                        <div class="bg-white p-10 border border-[#D2D2D2] shadow-2xl text-center max-w-md w-full mx-4 relative overflow-hidden animate-fade-up">
-                            <!-- Minimal top accent bar -->
-                            <div class="absolute top-0 left-0 right-0 h-1 dropbox-blue"></div>
-                            
-                            <h3 class="text-3xl font-black text-[#1E1E1E] mb-4 tracking-tight" id="paywallTitle">Scope Ready.</h3>
-                            <p class="text-[#5A5A5A] mb-10 leading-relaxed font-medium" id="paywallDesc">We've structured your boundaries, payment milestones, and client script. Unlock your results to send.</p>
-                            
-                            <div class="flex flex-col gap-4 mb-8 w-full" id="paywallButtons">
-                                
-                                <!-- Standard Stripe Payment Link (Redirects to Checkout and back) -->
-                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" id="linkMonthly" class="block w-full dropbox-blue text-white font-semibold py-4 px-4 hover-lift text-lg">
-                                    Subscribe ($19/mo)
-                                </a>
-                                
-                                <!-- Standard Stripe Payment Link -->
-                                <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" id="linkPack" class="block w-full bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-4 hover-lift border border-[#1E1E1E] text-lg">
-                                    Buy 5-Pack ($29)
-                                </a>
-                                
-                            </div>
-                            <button onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[#5A5A5A] hover:text-[#0061FE] font-bold transition-colors border-b border-transparent hover:border-[#0061FE] pb-1 mt-2">Already purchased? Enter Code</button>
-                        </div>
-                    </div>
-
-                    <!-- Action Buttons (Revealed after Paywall is removed) -->
-                    <div id="actionButtons" class="hidden absolute bottom-0 left-0 right-0 z-20 p-6 bg-gradient-to-t from-white via-white to-transparent pt-12">
+                    <div class="absolute bottom-0 left-0 right-0 z-20 p-6 bg-gradient-to-t from-white via-white to-transparent pt-12">
                         <div class="flex gap-4">
                             <button onclick="draftSMS()" class="flex-1 bg-white hover:bg-[#F7F5F2] text-[#1E1E1E] font-semibold py-4 px-2 border border-[#D2D2D2] transition-colors flex items-center justify-center gap-2 hover-lift">
                                 💬 SMS
@@ -241,6 +238,7 @@
         </footer>
     </div>
 
+    <script type="module" src="/account.bundle.js"></script>
     <script>
         // --- Custom Toast Notification System ---
         function showToast(message, type = 'success') {
@@ -262,8 +260,9 @@
 
             toast.innerHTML = `
                 ${iconSvg}
-                <span class="font-bold tracking-tight">${message}</span>
+                <span class="font-bold tracking-tight"></span>
             `;
+            toast.lastElementChild.textContent = message;
             
             container.appendChild(toast);
             
@@ -275,66 +274,6 @@
             }, 3000);
         }
 
-        // --- Restore state and check for successful payment ---
-        window.addEventListener('DOMContentLoaded', () => {
-            const savedScope = sessionStorage.getItem('savedScope');
-            const urlParams = new URLSearchParams(window.location.search);
-            
-            // Check if this specific device has paid or entered the code before
-            const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
-
-            if (savedScope) {
-                // 1. Restore the generated HTML from browser memory
-                document.getElementById('generatedContent').innerHTML = savedScope;
-                
-                // 2. Show the results wrapper
-                document.getElementById('emptyState').classList.add('hidden');
-                const resultsWrapper = document.getElementById('resultsWrapper');
-                resultsWrapper.classList.remove('hidden');
-                resultsWrapper.classList.add('flex');
-                
-                // 3. Check if Stripe redirected them back with ?success=true
-                if (urlParams.get('success') === 'true' || window.location.href.includes('success=true') || window.location.href.includes('success')) {
-                    
-                    // Save to the device permanently so they don't have to enter codes later
-                    localStorage.setItem('scopeShieldVIP', 'true');
-                    
-                    // Transform the paywall into a minimalist success message
-                    document.getElementById('paywallTitle').innerText = "Payment Successful.";
-                    document.getElementById('paywallDesc').innerHTML = "Unlocking your secure scope boundaries<span class='animate-pulse'>...</span>";
-                    document.getElementById('paywallTitle').classList.add('text-[#057A55]'); // Turn title green
-                    document.getElementById('paywallButtons').style.display = 'none';
-                    document.getElementById('paywallUnlockCode').style.display = 'none';
-                    
-                    // Clean up the URL so it looks nice
-                    window.history.replaceState({}, document.title, window.location.pathname);
-
-                    // Wait exactly 2 seconds, then drop the wall
-                    setTimeout(() => {
-                        const overlay = document.getElementById('paywallOverlay');
-                        overlay.classList.add('opacity-0', 'pointer-events-none');
-                        setTimeout(() => overlay.classList.add('hidden'), 500); // Wait for fade out
-                        
-                        document.getElementById('generatedContent').classList.remove('blurred-results');
-                        document.getElementById('actionButtons').classList.remove('hidden');
-                        showToast("Scope Unlocked!", "success");
-                    }, 2000);
-                } 
-                // If they already proved they paid on this device in the past, auto-unlock instantly
-                else if (isDeviceUnlocked) {
-                    document.getElementById('paywallOverlay').classList.add('hidden');
-                    document.getElementById('generatedContent').classList.remove('blurred-results');
-                    document.getElementById('actionButtons').classList.remove('hidden');
-                } 
-                // Otherwise, show the paywall
-                else {
-                    document.getElementById('paywallOverlay').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                    document.getElementById('generatedContent').classList.add('blurred-results');
-                    document.getElementById('actionButtons').classList.add('hidden');
-                }
-            }
-        });
-
         // DOM Elements
         const notesInput = document.getElementById('notes');
         const charCount = document.getElementById('charCount');
@@ -345,12 +284,20 @@
         const emptyState = document.getElementById('emptyState');
         const resultsWrapper = document.getElementById('resultsWrapper');
         const generatedContent = document.getElementById('generatedContent');
-        const paywallOverlay = document.getElementById('paywallOverlay');
-        const actionButtons = document.getElementById('actionButtons');
-        const copyBtn = document.getElementById('copyBtn');
+        let hasPremiumAccess = false;
+        let activeGeneration;
 
-        // Make.com Webhook URL
-        const MAKE_WEBHOOK_URL = 'https://hook.us2.make.com/tc8tyi4u1ku1vxsarchabskfnrhaivds'; 
+        window.addEventListener("scope:access", event => {
+            hasPremiumAccess = event.detail;
+            submitBtn.disabled = !hasPremiumAccess || Boolean(activeGeneration);
+            if (!hasPremiumAccess) {
+                activeGeneration?.abort();
+                generatedContent.replaceChildren();
+                resultsWrapper.classList.remove("flex");
+                resultsWrapper.classList.add("hidden");
+                emptyState.classList.remove("hidden");
+            }
+        });
 
         // Character Counter
         notesInput.addEventListener('input', (e) => {
@@ -360,26 +307,12 @@
             else { charCount.classList.remove('text-red-600'); }
         });
 
-        // Paywall Unlock
-        window.removePaywall = () => {
-            const code = prompt("Enter your Unlock Code from your email receipt:");
-            if (code === "SCOPE-PRO-5") {
-                // Save to device memory so it remembers them next time
-                localStorage.setItem('scopeShieldVIP', 'true');
-                
-                paywallOverlay.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => paywallOverlay.classList.add('hidden'), 500);
-                generatedContent.classList.remove('blurred-results');
-                actionButtons.classList.remove('hidden');
-                showToast("Code Accepted. Scope Unlocked.", "success");
-            } else if (code) {
-                showToast("Invalid Unlock Code", "error");
-            }
-        };
-
         // Form Submission
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            if (!hasPremiumAccess || activeGeneration) return;
+            const generation = new AbortController();
+            activeGeneration = generation;
             
             const originalBtnText = btnText.innerText;
             submitBtn.disabled = true;
@@ -413,90 +346,32 @@
             };
 
             try {
-                const response = await fetch(MAKE_WEBHOOK_URL, {
+                const response = await fetch('/api/generate-scope', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    signal: generation.signal
                 });
-                
-                if (!response.ok) throw new Error('Network response was not ok');
-                
-                // Read the raw text first to handle potential JSON formatting issues from Make.com
-                const rawText = await response.text();
-                let responseData;
-                
-                try {
-                    // Try to parse it normally
-                    responseData = JSON.parse(rawText);
-                    
-                    // Sometimes Make.com wraps the JSON in a string, so we might need to parse it twice
-                    if (typeof responseData === 'string') {
-                        responseData = JSON.parse(responseData);
-                    }
-                } catch (parseError) {
-                    console.error("JSON Parsing Error. Raw response was:", rawText);
-                    throw new Error("Make.com returned invalid JSON format.");
+                if ([401, 403, 404].includes(response.status)) {
+                    showToast('Sign in again with an active premium account.', 'error');
+                    return;
                 }
-
-                renderResults(responseData);
-                // Save the generated HTML to browser memory so it survives the Stripe redirect
-                sessionStorage.setItem('savedScope', generatedContent.innerHTML);
-                
+                if (!response.ok) throw new Error('Scope request failed');
+                const result = await response.json();
+                if (generation.signal.aborted) return;
+                renderResults(result);
                 emptyState.classList.add('hidden');
                 resultsWrapper.classList.remove('hidden');
                 resultsWrapper.classList.add('flex');
-                
-                // Only show the paywall if this device hasn't been unlocked before
-                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
-                if (!isDeviceUnlocked) {
-                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                    generatedContent.classList.add('blurred-results');
-                    actionButtons.classList.add('hidden');
-                } else {
-                    paywallOverlay.classList.add('hidden');
-                    generatedContent.classList.remove('blurred-results');
-                    actionButtons.classList.remove('hidden');
-                    showToast("Scope Generated Successfully", "success");
-                }
-                
-                // Reset Paywall UI
-                document.getElementById('paywallTitle').innerText = "Scope Ready.";
-                document.getElementById('paywallTitle').classList.remove('text-[#057A55]');
-                document.getElementById('paywallDesc').innerText = "We've structured your boundaries, payment milestones, and client script. Unlock your results to send.";
-                document.getElementById('paywallButtons').style.display = 'flex';
-                document.getElementById('paywallUnlockCode').style.display = 'inline-block';
-
-            } catch (error) {
-                showToast(error.message || "Connection failed. Please check your network.", "error");
-                console.error(error);
-                // Force a mock result so the UI still works even if Make.com fails during testing
-                const mockData = {
-                    deliverables: ["Error: Could not connect to Make.com properly."],
-                    exclusions: ["Check your Make.com Webhook Response module."],
-                    payment_milestones: ["Make sure it is returning valid JSON."],
-                    client_message: "Please check the browser console for details."
-                };
-                renderResults(mockData);
-                
-                emptyState.classList.add('hidden');
-                resultsWrapper.classList.remove('hidden');
-                resultsWrapper.classList.add('flex');
-                
-                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
-                if (!isDeviceUnlocked) {
-                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                    generatedContent.classList.add('blurred-results');
-                    actionButtons.classList.add('hidden');
-                } else {
-                    paywallOverlay.classList.add('hidden');
-                    generatedContent.classList.remove('blurred-results');
-                    actionButtons.classList.remove('hidden');
-                }
+                showToast('Scope generated successfully.');
+            } catch {
+                if (!generation.signal.aborted) showToast('Could not generate a scope. Please try again.', 'error');
             } finally {
                 clearInterval(loadingInterval);
+                activeGeneration = undefined;
                 btnText.innerText = originalBtnText;
                 btnIcon.classList.remove('hidden');
-                submitBtn.disabled = false;
+                submitBtn.disabled = !hasPremiumAccess;
             }
         });
 
@@ -523,10 +398,16 @@
         };
 
         function renderResults(data) {
-            const d = data.deliverables || ["No deliverables specified."];
-            const e = data.exclusions || ["No exclusions specified."];
-            const p = data.payment_milestones || ["No milestones specified."];
-            const msg = data.client_message || "No message generated.";
+            const escapeText = value => {
+                const text = document.createElement('span');
+                text.textContent = typeof value === 'string' ? value : '';
+                return text.innerHTML;
+            };
+            const cleanList = (items, fallback) => Array.isArray(items) ? items.map(escapeText) : [fallback];
+            const d = cleanList(data.deliverables, 'No deliverables specified.');
+            const e = cleanList(data.exclusions, 'No exclusions specified.');
+            const p = cleanList(data.payment_milestones, 'No milestones specified.');
+            const msg = escapeText(data.client_message) || 'No message generated.';
 
             let html = `
                 <div class="text-xs uppercase tracking-wider text-[#5A5A5A] text-right font-bold pb-4 border-b border-[#D2D2D2] flex justify-between">

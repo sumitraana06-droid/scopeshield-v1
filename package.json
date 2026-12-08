@@ -1,0 +1,15 @@
+{
+  "name": "scopeshield",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle:identity": "esbuild src/account.js --bundle --platform=browser --format=esm --outfile=public/account.bundle.js"
+  },
+  "dependencies": {
+    "@netlify/identity": "2.0.1",
+    "stripe": "23.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
