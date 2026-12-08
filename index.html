@@ -350,7 +350,7 @@
         const copyBtn = document.getElementById('copyBtn');
 
         // Make.com Webhook URL
-        const MAKE_WEBHOOK_URL = 'https://hook.us2.make.com/tc8tyi4u1ku1vxsarchabskfnrhaivds'; 
+        const MAKE_WEBHOOK_URL = 'https://hook.us2.make.com/astomaqpzyuofcn5btt3xnaa9m5e618g'; 
 
         // Character Counter
         notesInput.addEventListener('input', (e) => {
@@ -420,7 +420,23 @@
                 });
                 
                 if (!response.ok) throw new Error('Network response was not ok');
-                const responseData = await response.json(); 
+                
+                // Read the raw text first to handle potential JSON formatting issues from Make.com
+                const rawText = await response.text();
+                let responseData;
+                
+                try {
+                    // Try to parse it normally
+                    responseData = JSON.parse(rawText);
+                    
+                    // Sometimes Make.com wraps the JSON in a string, so we might need to parse it twice
+                    if (typeof responseData === 'string') {
+                        responseData = JSON.parse(responseData);
+                    }
+                } catch (parseError) {
+                    console.error("JSON Parsing Error. Raw response was:", rawText);
+                    throw new Error("Make.com returned invalid JSON format.");
+                }
 
                 renderResults(responseData);
                 // Save the generated HTML to browser memory so it survives the Stripe redirect
@@ -451,8 +467,31 @@
                 document.getElementById('paywallUnlockCode').style.display = 'inline-block';
 
             } catch (error) {
-                showToast("Connection failed. Please check your network.", "error");
+                showToast(error.message || "Connection failed. Please check your network.", "error");
                 console.error(error);
+                // Force a mock result so the UI still works even if Make.com fails during testing
+                const mockData = {
+                    deliverables: ["Error: Could not connect to Make.com properly."],
+                    exclusions: ["Check your Make.com Webhook Response module."],
+                    payment_milestones: ["Make sure it is returning valid JSON."],
+                    client_message: "Please check the browser console for details."
+                };
+                renderResults(mockData);
+                
+                emptyState.classList.add('hidden');
+                resultsWrapper.classList.remove('hidden');
+                resultsWrapper.classList.add('flex');
+                
+                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
+                if (!isDeviceUnlocked) {
+                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+                    generatedContent.classList.add('blurred-results');
+                    actionButtons.classList.add('hidden');
+                } else {
+                    paywallOverlay.classList.add('hidden');
+                    generatedContent.classList.remove('blurred-results');
+                    actionButtons.classList.remove('hidden');
+                }
             } finally {
                 clearInterval(loadingInterval);
                 btnText.innerText = originalBtnText;
