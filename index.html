@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -589,16 +589,12 @@
                 const items = Array.from(list.querySelectorAll('li')).filter(li => li.getAttribute('data-included') === 'true');
                 if (items.length === 0) return ""; // Skip the whole section if everything is removed!
                 
-                let result = title + "
-";
+                let result = title + "\n";
                 items.forEach(li => {
                     const content = li.querySelector('.item-content').innerText.trim();
-                    result += icon + " " + content + "
-";
+                    result += icon + " " + content + "\n";
                 });
-                return result + "
-
-";
+                return result + "\n\n";
             };
 
             text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
@@ -609,8 +605,7 @@
             if (msgElement) {
                 const msg = msgElement.innerText.replace(/^"|"$/g, '').trim();
                 if (msg) {
-                    text += "CLIENT MESSAGE
-" + msg;
+                    text += "CLIENT MESSAGE\n" + msg;
                 }
             }
             
