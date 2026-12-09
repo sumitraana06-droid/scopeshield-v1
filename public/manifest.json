@@ -1,13 +1,12 @@
 {
   "name": "ScopeShield",
   "short_name": "ScopeShield",
-  "description": "Stop scope creep. Generate instant, textable boundaries from the job site.",
-  "start_url": "/?source=pwa",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F7F5F2",
+  "background_color": "#0D0F12",
   "theme_color": "#0061FE",
-  "orientation": "portrait-primary",
+  "description": "Instant scopes, change orders, and job-site boundaries for contractors.",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -19,7 +18,16 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "notes",
+      "url": "url"
+    }
+  }
 }
