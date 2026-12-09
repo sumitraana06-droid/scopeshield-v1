@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scopeshield-v3-2026-12-09';
+const CACHE_NAME = 'scopeshield-v4-2026-12-09';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
