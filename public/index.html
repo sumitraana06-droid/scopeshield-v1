@@ -12,7 +12,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ScopeShield">
     <link rel="apple-touch-icon" href="/icon-192.png">
-    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -57,11 +56,18 @@
             --danger: #F87171;
         }
 
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
         html {
             scroll-behavior: smooth;
         }
 
         body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 1rem;
             font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
             background-color: var(--bg-canvas);
             color: var(--text-primary);
@@ -69,8 +75,20 @@
             transition: background-color 0.25s ease, color 0.25s ease;
         }
 
-        h1, h2, h3, h4, .brand-heading {
-            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+        @media (min-width: 768px) {
+            body { padding: 2rem; }
+        }
+        @media (min-width: 1024px) {
+            body { padding: 3rem; }
+        }
+
+        h1, h2, h3, h4, p, ul, ol, li, form {
+            margin: 0;
+        }
+
+        ul, ol {
+            padding: 0;
+            list-style: none;
         }
 
         .font-mono-num {
@@ -82,6 +100,189 @@
             background-color: var(--accent-soft);
             cursor: text;
         }
+
+        /* Layout & Utility Classes */
+        .max-w-7xl {
+            width: 100%;
+            max-width: 80rem;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .max-w-md { max-width: 28rem; }
+        .max-w-2xl { max-width: 42rem; }
+        .w-full { width: 100%; }
+        .h-full { height: 100%; }
+        .min-h-\[680px\] { min-height: 680px; }
+        .flex { display: flex; }
+        .inline-flex { display: inline-flex; }
+        .inline-block { display: inline-block; }
+        .grid { display: grid; }
+        .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+        .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .flex-1 { flex: 1 1 0%; }
+        .flex-col { flex-direction: column; }
+        .flex-wrap { flex-wrap: wrap; }
+        .items-start { align-items: flex-start; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-3 { gap: 0.75rem; }
+        .gap-4 { gap: 1rem; }
+        .gap-6 { gap: 1.5rem; }
+        .gap-8 { gap: 2rem; }
+        .space-y-2 > * + * { margin-top: 0.5rem; }
+        .space-y-3 > * + * { margin-top: 0.75rem; }
+        .space-y-5 > * + * { margin-top: 1.25rem; }
+        .space-y-6 > * + * { margin-top: 1.5rem; }
+        .space-y-8 > * + * { margin-top: 2rem; }
+        .p-3 { padding: 0.75rem; }
+        .p-4 { padding: 1rem; }
+        .p-5 { padding: 1.25rem; }
+        .p-6 { padding: 1.5rem; }
+        .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+        .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+        .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+        .pb-3 { padding-bottom: 0.75rem; }
+        .pb-4 { padding-bottom: 1rem; }
+        .pb-7 { padding-bottom: 1.75rem; }
+        .pb-36 { padding-bottom: 9rem; }
+        .pt-2\.5 { padding-top: 0.625rem; }
+        .pt-4 { padding-top: 1rem; }
+        .pt-6 { padding-top: 1.5rem; }
+        .pt-7 { padding-top: 1.75rem; }
+        .pt-8 { padding-top: 2rem; }
+        .pt-10 { padding-top: 2.5rem; }
+        .p-1 { padding: 0.25rem; }
+        .p-2 { padding: 0.5rem; }
+        .-ml-1 { margin-left: -0.25rem; }
+        .-m-2 { margin: -0.5rem; }
+        .mb-0 { margin-bottom: 0; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-2\.5 { margin-bottom: 0.625rem; }
+        .mb-3 { margin-bottom: 0.75rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .mb-6 { margin-bottom: 1.5rem; }
+        .mb-8 { margin-bottom: 2rem; }
+        .mb-10 { margin-bottom: 2.5rem; }
+        .mt-0\.5 { margin-top: 0.125rem; }
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-2\.5 { margin-top: 0.625rem; }
+        .mt-3 { margin-top: 0.75rem; }
+        .mt-4 { margin-top: 1rem; }
+        .mt-16 { margin-top: 4rem; }
+        .my-3 { margin-top: 0.75rem; margin-bottom: 0.75rem; }
+        .rounded-full { border-radius: 9999px; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-bl-sm { border-bottom-left-radius: 0.25rem; }
+        .rounded-lg { border-radius: 0.5rem; }
+        .rounded-sm { border-radius: 0.125rem; }
+        .rounded-\[10px\] { border-radius: 10px; }
+        .rounded-\[12px\] { border-radius: 12px; }
+        .rounded-\[14px\] { border-radius: 14px; }
+        .border-t { border-top: 1px solid var(--border-color); }
+        .border-b { border-bottom: 1px solid var(--border-color); }
+        .border { border: 1px solid var(--border-color); }
+        .border-transparent { border-color: transparent; }
+        .text-left { text-align: left; }
+        .text-center { text-align: center; }
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-base { font-size: 1rem; line-height: 1.5rem; }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+        .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+        .text-5xl { font-size: 3rem; line-height: 1; }
+        .font-medium { font-weight: 500; }
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .font-black { font-weight: 900; }
+        .uppercase { text-transform: uppercase; }
+        .underline { text-decoration: underline; }
+        .tracking-tight { letter-spacing: -0.025em; }
+        .tracking-tighter { letter-spacing: -0.05em; }
+        .tracking-wider { letter-spacing: 0.05em; }
+        .tracking-widest { letter-spacing: 0.1em; }
+        .leading-none { line-height: 1; }
+        .leading-relaxed { line-height: 1.625; }
+        .whitespace-pre-wrap { white-space: pre-wrap; }
+        .resize-none { resize: none; }
+        .cursor-pointer { cursor: pointer; }
+        .outline-none { outline: none; }
+        .shrink-0 { flex-shrink: 0; }
+        .relative { position: relative; }
+        .absolute { position: absolute; }
+        .sticky { position: sticky; }
+        .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+        .bottom-0 { bottom: 0; }
+        .left-0 { left: 0; }
+        .right-0 { right: 0; }
+        .z-20 { z-index: 20; }
+        .opacity-0 { opacity: 0; }
+        .opacity-30 { opacity: 0.3; }
+        .opacity-45 { opacity: 0.45; }
+        .line-through { text-decoration: line-through; }
+
+        .w-2 { width: 0.5rem; }
+        .h-2 { height: 0.5rem; }
+        .w-3 { width: 0.75rem; }
+        .h-3 { height: 0.75rem; }
+        .w-4, .h-4 { width: 1rem; height: 1rem; }
+        .w-5, .h-5 { width: 1.25rem; height: 1.25rem; }
+        .w-7, .h-7 { width: 1.75rem; height: 1.75rem; }
+        .w-10, .h-10 { width: 2.5rem; height: 2.5rem; }
+        .w-24, .h-24 { width: 6rem; height: 6rem; }
+        .max-w-\[92\%\] { max-width: 92%; }
+        .h-4 { height: 1rem; }
+        .h-6 { height: 1.5rem; }
+        .w-32 { width: 8rem; }
+        .w-44 { width: 11rem; }
+        .w-48 { width: 12rem; }
+        .w-52 { width: 13rem; }
+        .w-3\/4 { width: 75%; }
+        .w-2\/3 { width: 66.6667%; }
+        .w-4\/5 { width: 80%; }
+        .w-10\/12 { width: 83.3333%; }
+        .w-11\/12 { width: 91.6667%; }
+
+        @media (min-width: 640px) {
+            .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
+        @media (min-width: 768px) {
+            .md\:p-8 { padding: 2rem; }
+            .md\:p-10 { padding: 2.5rem; }
+            .md\:p-12 { padding: 3rem; }
+            .md\:mb-12 { margin-bottom: 3rem; }
+            .md\:mt-0 { margin-top: 0; }
+            .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .md\:flex-row { flex-direction: row; }
+            .md\:items-end { align-items: flex-end; }
+            .md\:text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+            .md\:text-6xl { font-size: 3.75rem; line-height: 1; }
+            .md\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        }
+        @media (min-width: 1024px) {
+            .lg\:p-12 { padding: 3rem; }
+            .lg\:pr-2 { padding-right: 0.5rem; }
+            .lg\:gap-12 { gap: 3rem; }
+            .lg\:grid-cols-12 {
+                grid-template-columns: repeat(12, minmax(0, 1fr));
+                gap: 3rem;
+            }
+            .lg\:col-span-5 { grid-column: span 5 / span 5; }
+            .lg\:col-span-7 { grid-column: span 7 / span 7; }
+        }
+
+        .hidden { display: none !important; }
+        .flex.is-visible { display: flex !important; }
 
         .input-field {
             background-color: var(--bg-surface);
@@ -133,6 +334,7 @@
             color: var(--accent-contrast);
             position: relative;
             overflow: hidden;
+            text-decoration: none;
         }
         .dropbox-blue:hover {
             background-color: var(--accent-hover);
@@ -153,9 +355,16 @@
         }
         .dropbox-text {
             color: var(--accent);
+            background: none;
+            border: none;
+            text-decoration: none;
         }
 
-        /* Custom thin scrollbars */
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
         *::-webkit-scrollbar { width: 6px; height: 6px; }
         *::-webkit-scrollbar-track { background: transparent; }
         *::-webkit-scrollbar-thumb {
@@ -166,7 +375,6 @@
             background-color: var(--text-muted);
         }
 
-        /* --- ANIMATIONS --- */
         @keyframes fadeUp {
             from { opacity: 0; transform: translateY(16px); }
             to { opacity: 1; transform: translateY(0); }
@@ -209,7 +417,6 @@
             animation: shimmer 1.5s infinite linear;
         }
 
-        /* Tactile hover effect */
         .hover-lift {
             transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
         }
@@ -222,18 +429,25 @@
             box-shadow: inset 0 1px 0 var(--specular-top);
         }
 
-        /* Quick-add slide-over drawer */
         #quickDrawerBackdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 50;
             background-color: rgba(0, 0, 0, 0.55);
             backdrop-filter: blur(8px);
+        }
+        #quickDrawerBackdrop.is-open {
+            display: flex !important;
+            justify-content: flex-end;
         }
         #quickDrawerPanel {
             background-color: var(--bg-surface);
             border-left: 1px solid var(--border-color);
             box-shadow: -16px 0 40px rgba(0, 0, 0, 0.45);
+            overflow-y: auto;
         }
 
-        /* Toast Notification Container */
         #toast-container {
             position: fixed;
             top: 24px;
@@ -353,13 +567,13 @@
     <div class="max-w-7xl mx-auto">
         
         <!-- Header -->
-        <header class="mb-10 md:mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 border-b border-[var(--border-color)] pb-7 animate-fade-up">
+        <header class="mb-10 md:mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 border-b pb-7 animate-fade-up">
             <div>
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest subtle-box dropbox-text mb-3">
                     <span class="w-2 h-2 rounded-full" style="background-color: var(--accent);"></span>
                     <span>Field-Ready Scope & Change Order Engine</span>
                 </div>
-                <h1 class="brand-heading text-5xl md:text-6xl font-black tracking-tighter text-[var(--text-primary)] mb-2.5 hover:text-[var(--accent)] transition-colors duration-300">
+                <h1 class="brand-heading text-5xl md:text-6xl font-black tracking-tighter text-[var(--text-primary)] mb-2.5">
                     ScopeShield.
                 </h1>
                 <p class="text-base md:text-xl text-[var(--text-secondary)] font-medium max-w-2xl leading-relaxed tracking-tight">
@@ -373,15 +587,15 @@
                     <span>📲</span>
                     <span id="installAppLabel">Install App</span>
                 </button>
-                <button type="button" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark or light theme" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center gap-2.5 hover-lift cursor-pointer">
+                <button type="button" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark or light theme" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2.5 hover-lift cursor-pointer">
                     <span id="themeIcon" class="text-base leading-none">🌙</span>
                     <span id="themeLabel">Dark Mode</span>
                 </button>
-                <button type="button" onclick="openQuickDrawer()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center gap-2 hover-lift cursor-pointer">
+                <button type="button" onclick="openQuickDrawer()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <span>⚡</span>
                     <span>Quick Drawer</span>
                 </button>
-                <button type="button" id="newScopeBtn" onclick="startNewScope()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] flex items-center gap-2 hover-lift cursor-pointer">
+                <button type="button" id="newScopeBtn" onclick="startNewScope()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <span>↺</span>
                     <span>New Scope</span>
                 </button>
@@ -394,7 +608,7 @@
             <!-- Left Column: Input Form -->
             <div id="leftPanel" class="lg:col-span-5 desktop-pane pr-0 lg:pr-2 animate-fade-up delay-1">
                 <!-- Privacy Promise -->
-                <div class="surface-card p-5 mb-6 flex items-start gap-4 hover:border-[var(--border-strong)] transition-colors duration-300">
+                <div class="surface-card p-5 mb-6 flex items-start gap-4">
                     <span class="text-2xl animate-float">🔒</span>
                     <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
                         <strong class="text-[var(--text-primary)]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
@@ -420,7 +634,7 @@
                         </div>
                     </form>
                     <button id="signOut" type="button" hidden class="mt-4 dropbox-text font-semibold cursor-pointer">Sign out</button>
-                    <div id="checkoutOptions" hidden class="mt-4 border-t border-[var(--border-color)] pt-4">
+                    <div id="checkoutOptions" hidden class="mt-4 border-t pt-4">
                         <h3 class="font-bold">Unlock premium generation</h3>
                         <p class="my-3 text-sm text-[var(--text-secondary)]">Use your account email at checkout. After paying, sign out and back in to refresh your access.</p>
                         <div class="flex flex-wrap gap-3">
@@ -493,7 +707,7 @@
                     <div>
                         <div class="flex items-center justify-between mb-2">
                             <label for="notes" class="mb-0">Job Site Notes *</label>
-                            <span id="draftSavedBadge" class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] opacity-0 transition-opacity duration-300">Draft saved</span>
+                            <span id="draftSavedBadge" class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] opacity-0">Draft saved</span>
                         </div>
                         <textarea id="notes" rows="5" maxlength="5000" required placeholder="What did the client just ask for? Type messy notes here or share a text/WhatsApp message..." class="input-field resize-none"></textarea>
                         <div class="flex justify-between items-center mt-2.5">
@@ -502,9 +716,9 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="submitBtn" disabled class="w-full dropbox-blue font-semibold py-4 px-6 rounded-[12px] flex justify-center items-center gap-3 text-base md:text-lg hover-lift border border-transparent hover:border-[var(--border-strong)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    <button type="submit" id="submitBtn" disabled class="w-full dropbox-blue font-semibold py-4 px-6 rounded-[12px] flex justify-center items-center gap-3 text-base md:text-lg hover-lift border border-transparent cursor-pointer">
                         <span id="btnText">Generate Scope Boundaries</span>
-                        <svg id="btnIcon" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                        <svg id="btnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
                 </form>
             </div>
@@ -513,7 +727,7 @@
             <div id="rightPanel" class="lg:col-span-7 desktop-pane relative surface-card min-h-[680px] flex flex-col animate-slide-in delay-2">
                 
                 <!-- Initial Empty State -->
-                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center transition-opacity duration-300">
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
                     <div class="w-24 h-24 subtle-box flex items-center justify-center mb-8 animate-float">
                         <svg class="w-10 h-10 text-[var(--text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     </div>
@@ -524,7 +738,7 @@
                 <!-- Live Loading Skeleton Overlay -->
                 <div id="loadingSkeleton" class="hidden absolute inset-0 z-20 p-8 md:p-12 flex-col justify-between bg-[var(--bg-surface)] rounded-[14px]">
                     <div class="space-y-8">
-                        <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-4">
+                        <div class="flex items-center justify-between border-b pb-4">
                             <span class="text-xs font-bold uppercase tracking-widest dropbox-text">Building Scope Document...</span>
                             <div class="h-4 w-32 skeleton-line"></div>
                         </div>
@@ -534,12 +748,12 @@
                             <div class="h-4 w-11/12 skeleton-line"></div>
                             <div class="h-4 w-4/5 skeleton-line"></div>
                         </div>
-                        <div class="space-y-3 pt-4 border-t border-[var(--border-color)]">
+                        <div class="space-y-3 pt-4 border-t">
                             <div class="h-6 w-44 skeleton-line"></div>
                             <div class="h-4 w-full skeleton-line"></div>
                             <div class="h-4 w-10/12 skeleton-line"></div>
                         </div>
-                        <div class="space-y-3 pt-4 border-t border-[var(--border-color)]">
+                        <div class="space-y-3 pt-4 border-t">
                             <div class="h-6 w-48 skeleton-line"></div>
                             <div class="h-4 w-3/4 skeleton-line"></div>
                             <div class="h-4 w-2/3 skeleton-line"></div>
@@ -557,16 +771,16 @@
 
                     <div id="actionButtons" class="sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 💬 SMS
                             </button>
-                            <button type="button" onclick="draftEmail()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" onclick="draftEmail()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 ✉️ Email
                             </button>
-                            <button type="button" onclick="printScope()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" onclick="printScope()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 🖨️ Print / PDF
                             </button>
-                            <button type="button" id="copyBtn" onclick="copyResults()" class="dropbox-blue rounded-[10px] font-semibold py-3 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" id="copyBtn" onclick="copyResults()" class="dropbox-blue rounded-[10px] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 📋 Copy Text
                             </button>
                         </div>
@@ -575,7 +789,7 @@
             </div>
         </div>
 
-        <footer class="mt-16 border-t border-[var(--border-color)] pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
+        <footer class="mt-16 border-t pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
             <p>ScopeShield &copy; 2026</p>
             <p class="mt-2 md:mt-0">Not formal legal advice. Always review before sending.</p>
         </footer>
@@ -583,18 +797,24 @@
 
     <script type="module" src="/account.bundle.js"></script>
     <script>
-        // --- PWA Install App Prompt ---
         let deferredInstallPrompt = null;
+
+        function syncInstallLabel() {
+            const labelEl = document.getElementById('installAppLabel');
+            if (!labelEl) return;
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            labelEl.textContent = isStandalone ? 'App Installed' : 'Install App';
+        }
 
         window.addEventListener('beforeinstallprompt', (event) => {
             event.preventDefault();
             deferredInstallPrompt = event;
-            const labelEl = document.getElementById('installAppLabel');
-            if (labelEl) labelEl.textContent = 'Install App';
+            syncInstallLabel();
         });
 
         window.addEventListener('appinstalled', () => {
             deferredInstallPrompt = null;
+            syncInstallLabel();
             showToast('ScopeShield app installed', 'success');
         });
 
@@ -617,19 +837,18 @@
             }
         };
 
-        // --- Quick Drawer Controls ---
         window.openQuickDrawer = () => {
             const backdrop = document.getElementById('quickDrawerBackdrop');
             if (!backdrop) return;
             backdrop.classList.remove('hidden');
-            backdrop.classList.add('flex');
+            backdrop.classList.add('flex', 'is-open');
         };
 
         window.closeQuickDrawer = () => {
             const backdrop = document.getElementById('quickDrawerBackdrop');
             if (!backdrop) return;
             backdrop.classList.add('hidden');
-            backdrop.classList.remove('flex');
+            backdrop.classList.remove('flex', 'is-open');
         };
 
         document.addEventListener('keydown', (e) => {
@@ -638,7 +857,6 @@
             }
         });
 
-        // --- Theme Toggle (Light / Dark Mode with Persistence) ---
         function applyTheme(theme) {
             const htmlEl = document.documentElement;
             const iconEl = document.getElementById('themeIcon');
@@ -665,7 +883,6 @@
             showToast(nextTheme === 'dark' ? 'Dark Mode Enabled' : 'Light Mode Enabled', 'success');
         };
 
-        // Apply saved theme immediately on load
         (function initTheme() {
             const savedTheme = localStorage.getItem('scopeShieldTheme');
             if (savedTheme === 'dark' || savedTheme === 'light') {
@@ -673,29 +890,27 @@
             }
         })();
 
-        // --- Custom Toast Notification System ---
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
-            
-            toast.className = `toast-enter flex items-center gap-3 px-5 py-3.5 border shadow-xl surface-card`;
-            
+            toast.className = 'toast-enter flex items-center gap-3 px-5 py-3.5 border surface-card';
+
             let iconSvg = '';
             if (type === 'success') {
                 toast.style.borderColor = 'var(--success)';
-                iconSvg = `<div class="w-7 h-7 rounded-lg text-white flex items-center justify-center shrink-0" style="background-color: var(--success);"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg></div>`;
+                iconSvg = `<div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background-color: var(--success); color: #FFFFFF;"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg></div>`;
             } else if (type === 'error') {
                 toast.style.borderColor = 'var(--danger)';
-                iconSvg = `<div class="w-7 h-7 rounded-lg text-white flex items-center justify-center shrink-0" style="background-color: var(--danger);"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></div>`;
+                iconSvg = `<div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background-color: var(--danger); color: #FFFFFF;"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></div>`;
             }
 
             toast.innerHTML = `
                 ${iconSvg}
                 <span class="font-bold tracking-tight text-sm text-[var(--text-primary)]">${escapeHtml(message)}</span>
             `;
-            
+
             container.appendChild(toast);
-            
+
             setTimeout(() => {
                 toast.classList.remove('toast-enter');
                 toast.classList.add('toast-exit');
@@ -703,7 +918,6 @@
             }, 3000);
         }
 
-        // --- Form Draft Auto-Save & Restore ---
         const DRAFT_KEY = 'scopeShieldFormDraft';
         const FORM_FIELD_IDS = ['mode', 'client_name', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes'];
 
@@ -760,7 +974,6 @@
             }
         }
 
-        // --- Shared Text / WhatsApp Change Request Ingestion ---
         function ingestSharedChangeRequest() {
             const params = new URLSearchParams(window.location.search);
             const incomingText = (params.get('notes') || params.get('text') || params.get('shared_notes') || '').trim();
@@ -793,6 +1006,9 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            window.closeQuickDrawer();
+            syncInstallLabel();
+
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('/sw.js').catch((err) => {
                     console.warn('Service worker registration failed:', err);
@@ -809,16 +1025,8 @@
                     el.addEventListener('change', saveFormDraft);
                 }
             });
-
-            const signOutBtn = document.getElementById('signOut');
-            if (signOutBtn) {
-                signOutBtn.addEventListener('click', () => {
-                    clearSavedDraft({ resetFields: true });
-                });
-            }
         });
 
-        // DOM Elements
         const notesInput = document.getElementById('notes');
         const charCount = document.getElementById('charCount');
         const form = document.getElementById('scopeForm');
@@ -838,6 +1046,7 @@
             emptyState.classList.toggle('hidden', visible);
             resultsWrapper.classList.toggle('hidden', !visible);
             resultsWrapper.classList.toggle('flex', visible);
+            resultsWrapper.classList.toggle('is-visible', visible);
         }
 
         window.addEventListener('scope:access', event => {
@@ -852,7 +1061,6 @@
 
             if (wasSignedOut) {
                 clearSavedDraft({ resetFields: true });
-                ingestSharedChangeRequest();
             }
 
             const savedScope = scopeStorageKey && sessionStorage.getItem(scopeStorageKey);
@@ -860,7 +1068,6 @@
             setResultsVisible(Boolean(savedScope));
         });
 
-        // Character Counter
         notesInput.addEventListener('input', (e) => {
             const currentLength = e.target.value.length;
             charCount.textContent = `${currentLength} / 5000`;
@@ -887,20 +1094,20 @@
             submitBtn.disabled = true;
             btnIcon.classList.add('hidden');
             loadingSkeleton.classList.remove('hidden');
-            loadingSkeleton.classList.add('flex');
-            
+            loadingSkeleton.classList.add('flex', 'is-visible');
+
             const loadingPhrases = [
                 "Analyzing job site notes...",
                 "Structuring boundaries...",
                 "Finalizing payment milestones..."
             ];
-            
+
             let phraseIndex = 0;
-            btnText.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ${loadingPhrases[0]}`;
-            
+            btnText.innerHTML = `<svg class="animate-spin w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ${loadingPhrases[0]}`;
+
             const loadingInterval = setInterval(() => {
                 phraseIndex = (phraseIndex + 1) % loadingPhrases.length;
-                btnText.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ${loadingPhrases[phraseIndex]}`;
+                btnText.innerHTML = `<svg class="animate-spin w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ${loadingPhrases[phraseIndex]}`;
             }, 2000);
 
             const payload = {
@@ -941,27 +1148,25 @@
                 clearInterval(loadingInterval);
                 activeGeneration = undefined;
                 loadingSkeleton.classList.add('hidden');
-                loadingSkeleton.classList.remove('flex');
+                loadingSkeleton.classList.remove('flex', 'is-visible');
                 btnText.innerText = originalBtnText;
                 btnIcon.classList.remove('hidden');
                 submitBtn.disabled = !scopeStorageKey;
             }
         });
 
-        // Persist inline edits to sessionStorage
         function syncSavedScope() {
             if (scopeStorageKey && generatedContent.innerHTML.trim() !== '') {
                 sessionStorage.setItem(scopeStorageKey, generatedContent.innerHTML);
             }
         }
 
-        // Toggle Individual Line Item
         window.toggleItem = (btn) => {
             const li = btn.parentElement;
             const isIncluded = li.getAttribute('data-included') === 'true';
             li.setAttribute('data-included', !isIncluded);
             const content = li.querySelector('.item-content');
-            
+
             if (isIncluded) {
                 content.classList.add('line-through', 'opacity-45');
                 btn.classList.add('opacity-30');
@@ -972,7 +1177,6 @@
             syncSavedScope();
         };
 
-        // Restore All Struck-Through Items
         window.restoreAllItems = () => {
             const items = generatedContent.querySelectorAll('li[data-included="false"]');
             if (items.length === 0) {
@@ -990,7 +1194,6 @@
             showToast("All items restored", "success");
         };
 
-        // Add Custom Line Item to Any Section
         window.addCustomItem = (listId, icon, iconColorClass) => {
             const list = document.getElementById(listId);
             if (!list) return;
@@ -1003,11 +1206,11 @@
                 .replace(/>/g, '&gt;');
 
             const li = document.createElement('li');
-            li.className = 'flex items-start gap-3 group/item transition-all';
+            li.className = 'flex items-start gap-3 transition-all';
             li.setAttribute('data-included', 'true');
             li.innerHTML = `
-                <button type="button" onclick="toggleItem(this)" class="${iconColorClass} font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">${icon}</button>
-                <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${safeText}</span>
+                <button type="button" onclick="toggleItem(this)" class="${iconColorClass} font-bold mt-0.5 cursor-pointer" title="Click to toggle item">${icon}</button>
+                <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${safeText}</span>
             `;
             list.appendChild(li);
             syncSavedScope();
@@ -1018,74 +1221,73 @@
             return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         }
 
-        // Render Data
         function renderResults(data) {
             const d = data.deliverables?.length ? data.deliverables : ["No deliverables specified."];
             const e = data.exclusions?.length ? data.exclusions : ["No exclusions specified."];
             const p = data.payment_milestones?.length ? data.payment_milestones : ["No milestones specified."];
             const msg = data.client_message || "No message generated.";
 
-            let html = `
-                <div class="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-bold pb-4 border-b border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 no-print">
+            const html = `
+                <div class="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-bold pb-4 border-b flex flex-wrap items-center justify-between gap-2 no-print">
                     <span class="dropbox-text px-3 py-1 rounded-full font-bold" style="background-color: var(--accent-soft);">Standard Flow</span>
                     <div class="flex items-center gap-3">
                         <span>✏️ CLICK TEXT TO EDIT &nbsp;&middot;&nbsp; 🖱️ CLICK ICON TO TOGGLE</span>
-                        <button type="button" onclick="restoreAllItems()" class="underline hover:text-[var(--accent)] cursor-pointer">Restore All</button>
+                        <button type="button" onclick="restoreAllItems()" class="underline cursor-pointer dropbox-text">Restore All</button>
                     </div>
                 </div>
-                
-                <div class="group">
+
+                <div>
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight">Included Deliverables</h4>
-                        <button type="button" onclick="addCustomItem('list-deliverables', '→', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider dropbox-text hover:underline cursor-pointer">+ Add Item</button>
+                        <button type="button" onclick="addCustomItem('list-deliverables', '→', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">+ Add Item</button>
                     </div>
-                    <ul id="list-deliverables" class="list-none space-y-3">
+                    <ul id="list-deliverables" class="space-y-3">
                         ${d.map(item => `
-                        <li class="flex items-start gap-3 group/item transition-all" data-included="true">
-                            <button type="button" onclick="toggleItem(this)" class="dropbox-text font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">→</button> 
-                            <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
+                        <li class="flex items-start gap-3" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="dropbox-text font-bold mt-0.5 cursor-pointer" title="Click to toggle item">→</button> 
+                            <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}
                     </ul>
                 </div>
-                
-                <div class="group border-t border-[var(--border-color)] pt-8">
+
+                <div class="border-t pt-8">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--danger);"></span> Out of Scope</h4>
-                        <button type="button" onclick="addCustomItem('list-exclusions', '✕', 'text-[#E02424]')" class="no-print text-xs font-bold uppercase tracking-wider text-[#E02424] hover:underline cursor-pointer">+ Add Exclusion</button>
+                        <button type="button" onclick="addCustomItem('list-exclusions', '✕', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--danger);">+ Add Exclusion</button>
                     </div>
-                    <ul id="list-exclusions" class="list-none space-y-3">
+                    <ul id="list-exclusions" class="space-y-3">
                         ${e.map(item => `
-                        <li class="flex items-start gap-3 group/item transition-all" data-included="true">
-                            <button type="button" onclick="toggleItem(this)" class="text-[#E02424] font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">✕</button> 
-                            <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
+                        <li class="flex items-start gap-3" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--danger);" title="Click to toggle item">✕</button> 
+                            <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}
                     </ul>
                 </div>
 
-                <div class="group border-t border-[var(--border-color)] pt-8">
+                <div class="border-t pt-8">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--success);"></span> Payment Milestones</h4>
-                        <button type="button" onclick="addCustomItem('list-milestones', '$', 'text-[#057A55]')" class="no-print text-xs font-bold uppercase tracking-wider text-[#057A55] hover:underline cursor-pointer">+ Add Milestone</button>
+                        <button type="button" onclick="addCustomItem('list-milestones', '$', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--success);">+ Add Milestone</button>
                     </div>
-                    <ul id="list-milestones" class="list-none space-y-3">
+                    <ul id="list-milestones" class="space-y-3">
                         ${p.map(item => `
-                        <li class="flex items-start gap-3 group/item transition-all" data-included="true">
-                            <button type="button" onclick="toggleItem(this)" class="text-[#057A55] font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">$</button> 
-                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
+                        <li class="flex items-start gap-3" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--success);" title="Click to toggle item">$</button> 
+                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}
                     </ul>
                 </div>
 
-                <div class="group border-t border-[var(--border-color)] pt-8">
+                <div class="border-t pt-8">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight dropbox-text">Client Message</h4>
-                        <span class="text-[11px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full subtle-box text-[var(--text-secondary)] no-print">Text Bubble</span>
+                        <span class="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full subtle-box text-[var(--text-secondary)] no-print">Text Bubble</span>
                     </div>
-                    <div class="max-w-[92%] rounded-2xl rounded-bl-sm p-5 border border-[var(--border-color)] shadow-sm transition-colors" style="background-color: var(--accent-soft);">
-                        <p id="editable-message" class="text-base text-[var(--text-primary)] whitespace-pre-wrap outline-none focus:bg-[var(--bg-surface)] rounded-lg p-2 -m-2 transition-colors leading-relaxed font-medium" contenteditable="true" onblur="syncSavedScope()" title="Click to edit">"${escapeHtml(msg)}"</p>
-                        <div class="mt-3 pt-2.5 border-t border-[var(--border-color)] flex items-center justify-between text-[11px] font-semibold text-[var(--text-secondary)] no-print">
+                    <div class="max-w-[92%] rounded-2xl rounded-bl-sm p-5 border" style="background-color: var(--accent-soft);">
+                        <p id="editable-message" class="text-base text-[var(--text-primary)] whitespace-pre-wrap outline-none rounded-lg p-2 -m-2 leading-relaxed font-medium" contenteditable="true" onblur="syncSavedScope()" title="Click to edit">"${escapeHtml(msg)}"</p>
+                        <div class="mt-3 pt-2.5 border-t flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] no-print">
                             <span>Tap text to edit before sending</span>
-                            <button type="button" onclick="draftSMS()" class="dropbox-text font-bold uppercase tracking-wider hover:underline cursor-pointer">Send via SMS →</button>
+                            <button type="button" onclick="draftSMS()" class="dropbox-text font-bold uppercase tracking-wider underline cursor-pointer">Send via SMS →</button>
                         </div>
                     </div>
                 </div>
@@ -1093,17 +1295,16 @@
             generatedContent.innerHTML = html;
         }
 
-        // Extract only 'included' elements (Unchanged contract format)
         function buildFinalDocument() {
             let text = "";
-            
+
             const extractList = (title, listId, icon) => {
                 const list = document.getElementById(listId);
                 if (!list) return "";
-                
+
                 const items = Array.from(list.querySelectorAll('li')).filter(li => li.getAttribute('data-included') === 'true');
                 if (items.length === 0) return "";
-                
+
                 let result = title + "\n";
                 items.forEach(li => {
                     const content = li.querySelector('.item-content').innerText.trim();
@@ -1115,7 +1316,7 @@
             text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
             text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
             text += extractList("PAYMENT MILESTONES", "list-milestones", "$");
-            
+
             const msgElement = document.getElementById('editable-message');
             if (msgElement) {
                 const msg = msgElement.innerText.replace(/^"|"$/g, '').trim();
@@ -1123,7 +1324,7 @@
                     text += "CLIENT MESSAGE\n" + msg;
                 }
             }
-            
+
             return text.trim();
         }
 

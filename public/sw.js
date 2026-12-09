@@ -1,7 +1,6 @@
-const CACHE_NAME = 'scopeshield-v4-2026-12-09';
+const CACHE_NAME = 'scopeshield-v6-2026-12-09';
 const STATIC_ASSETS = [
   '/',
-  '/index.html',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png'
@@ -33,7 +32,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('/index.html'))
+      fetch(request).catch(() => caches.match('/'))
     );
     return;
   }
