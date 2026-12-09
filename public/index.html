@@ -298,8 +298,8 @@
                         <h3 class="font-bold">Unlock premium generation</h3>
                         <p class="my-3 text-sm text-[var(--text-secondary)]">Use your account email at checkout. After paying, sign out and back in to refresh your access.</p>
                         <div class="flex flex-wrap gap-3">
-                            <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" class="dropbox-blue px-4 py-2 font-semibold">Subscribe ($19/mo)</a>
-                            <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" class="surface-card px-4 py-2 font-semibold">Buy 5-Pack ($29)</a>
+                            <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" class="dropbox-blue px-4 py-2 font-semibold">Subscribe ($19/mo)</a>
+                            <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" class="surface-card px-4 py-2 font-semibold">Buy 5-Pack ($29)</a>
                         </div>
                     </div>
                 </section>
@@ -510,7 +510,7 @@
 
             toast.innerHTML = `
                 ${iconSvg}
-                <span class="font-bold tracking-tight text-sm text-[var(--text-primary)]">${message}</span>
+                <span class="font-bold tracking-tight text-sm text-[var(--text-primary)]">${escapeHtml(message)}</span>
             `;
             
             container.appendChild(toast);
@@ -680,15 +680,15 @@
                     signal: generation.signal
                 });
 
+                const result = await response.json().catch(() => null);
                 if (generation.signal.aborted) return;
-                if (response.status === 401 || response.status === 403) {
-                    showToast('Sign in again with an active premium account.', 'error');
+                if (!response.ok || !result || result.error) {
+                    const fallback = response.status === 401 || response.status === 403
+                        ? 'Sign in again with an active premium account.'
+                        : 'Could not generate a scope. Please try again.';
+                    showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : fallback, 'error');
                     return;
                 }
-                if (!response.ok) throw new Error('Scope request failed');
-
-                const result = await response.json();
-                if (generation.signal.aborted) return;
                 renderResults(result);
                 syncSavedScope();
                 setResultsVisible(true);
@@ -778,9 +778,9 @@
 
         // Render Data
         function renderResults(data) {
-            const d = data.deliverables || ["No deliverables specified."];
-            const e = data.exclusions || ["No exclusions specified."];
-            const p = data.payment_milestones || ["No milestones specified."];
+            const d = data.deliverables?.length ? data.deliverables : ["No deliverables specified."];
+            const e = data.exclusions?.length ? data.exclusions : ["No exclusions specified."];
+            const p = data.payment_milestones?.length ? data.payment_milestones : ["No milestones specified."];
             const msg = data.client_message || "No message generated.";
 
             let html = `
