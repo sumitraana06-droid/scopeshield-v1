@@ -30,7 +30,7 @@ function renderAccount(user, message) {
         : !user ? 'Sign in or create an account to get started.'
         : !verified ? 'Confirm your email before purchasing premium access.'
         : `${premium ? 'Premium access active' : 'Signed in'} · ${user.email}`);
-    window.dispatchEvent(new CustomEvent('scope:access', { detail: Boolean(premium && !callback) }));
+    window.dispatchEvent(new CustomEvent('scope:access', { detail: premium && !callback ? user.id : null }));
 }
 
 async function runAction(action, failureMessage) {
