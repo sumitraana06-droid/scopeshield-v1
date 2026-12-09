@@ -526,6 +526,23 @@
         const DRAFT_KEY = 'scopeShieldFormDraft';
         const FORM_FIELD_IDS = ['mode', 'client_name', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes'];
 
+        function clearSavedDraft({ resetFields = false } = {}) {
+            localStorage.removeItem(DRAFT_KEY);
+            clearTimeout(window._draftBadgeTimer);
+            const badge = document.getElementById('draftSavedBadge');
+            if (badge) badge.classList.add('opacity-0');
+
+            if (resetFields) {
+                const formEl = document.getElementById('scopeForm');
+                const countEl = document.getElementById('charCount');
+                if (formEl) formEl.reset();
+                if (countEl) {
+                    countEl.textContent = '0 / 5000';
+                    countEl.style.color = 'var(--text-primary)';
+                }
+            }
+        }
+
         function saveFormDraft() {
             const draft = {};
             FORM_FIELD_IDS.forEach(id => {
@@ -578,6 +595,13 @@
                     el.addEventListener('change', saveFormDraft);
                 }
             });
+
+            const signOutBtn = document.getElementById('signOut');
+            if (signOutBtn) {
+                signOutBtn.addEventListener('click', () => {
+                    clearSavedDraft({ resetFields: true });
+                });
+            }
         });
 
         // DOM Elements
@@ -603,6 +627,7 @@
         }
 
         window.addEventListener('scope:access', event => {
+            const wasSignedOut = !event.detail;
             const nextStorageKey = event.detail ? 'scopeShieldResult:' + event.detail : null;
             if (nextStorageKey === scopeStorageKey) return;
 
@@ -610,6 +635,10 @@
             if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
             scopeStorageKey = nextStorageKey;
             submitBtn.disabled = !scopeStorageKey || Boolean(activeGeneration);
+
+            if (wasSignedOut) {
+                clearSavedDraft({ resetFields: true });
+            }
 
             const savedScope = scopeStorageKey && sessionStorage.getItem(scopeStorageKey);
             generatedContent.innerHTML = savedScope || '';
@@ -627,9 +656,7 @@
         window.startNewScope = () => {
             activeGeneration?.abort();
             if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
-            localStorage.removeItem(DRAFT_KEY);
-            form.reset();
-            charCount.textContent = '0 / 5000';
+            clearSavedDraft({ resetFields: true });
             generatedContent.innerHTML = '';
             setResultsVisible(false);
             showToast('Ready for a new scope', 'success');
