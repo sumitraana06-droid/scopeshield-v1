@@ -21,7 +21,6 @@
             --accent-contrast: #FFFFFF;
             --accent-soft: rgba(0, 97, 254, 0.10);
             --shadow-color: #1E1E1E;
-            --overlay-bg: rgba(255, 255, 255, 0.92);
             --fade-from: #FFFFFF;
             --success: #057A55;
             --danger: #E02424;
@@ -41,7 +40,6 @@
             --accent-contrast: #0D0F12;
             --accent-soft: rgba(212, 175, 55, 0.14);
             --shadow-color: #D4AF37;
-            --overlay-bg: rgba(13, 15, 18, 0.92);
             --fade-from: #16191F;
             --success: #10B981;
             --danger: #F87171;
@@ -56,14 +54,6 @@
         }
 
         .font-mono-num { font-family: 'JetBrains Mono', monospace; }
-
-        .blurred-results {
-            filter: blur(6px);
-            pointer-events: none;
-            user-select: none;
-            transition: filter 0.35s ease, opacity 0.35s ease;
-            opacity: 0.6;
-        }
 
         [contenteditable="true"]:hover {
             background-color: var(--accent-soft);
@@ -277,6 +267,35 @@
                     </p>
                 </div>
 
+                <section class="surface-card mb-8 p-5 no-print" aria-labelledby="accountHeading">
+                    <h2 id="accountHeading" class="text-lg font-bold">ScopeShield account</h2>
+                    <p id="accountStatus" role="status" class="mt-2 text-sm text-[var(--text-secondary)]">Loading secure sign-in…</p>
+                    <form id="accountForm" hidden class="mt-4 space-y-4">
+                        <div id="accountEmailField">
+                            <label for="accountEmail">Email</label>
+                            <input id="accountEmail" class="input-field" type="email" autocomplete="email" required>
+                        </div>
+                        <div>
+                            <label for="accountPassword">Password</label>
+                            <input id="accountPassword" class="input-field" type="password" autocomplete="current-password" required>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4">
+                            <button id="signIn" type="submit" class="dropbox-blue px-4 py-2 font-semibold">Sign in</button>
+                            <button id="signUp" type="submit" class="dropbox-text font-semibold">Create account</button>
+                            <button id="resetPassword" type="button" class="dropbox-text text-sm font-semibold">Forgot password?</button>
+                        </div>
+                    </form>
+                    <button id="signOut" type="button" hidden class="mt-4 dropbox-text font-semibold">Sign out</button>
+                    <div id="checkoutOptions" hidden class="mt-4 border-t border-[var(--border-color)] pt-4">
+                        <h3 class="font-bold">Unlock premium generation</h3>
+                        <p class="my-3 text-sm text-[var(--text-secondary)]">Use your account email at checkout. After paying, sign out and back in to refresh your access.</p>
+                        <div class="flex flex-wrap gap-3">
+                            <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" class="dropbox-blue px-4 py-2 font-semibold">Subscribe ($19/mo)</a>
+                            <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" class="surface-card px-4 py-2 font-semibold">Buy 5-Pack ($29)</a>
+                        </div>
+                    </div>
+                </section>
+
                 <form id="scopeForm" class="space-y-6">
                     
                     <!-- Row 1: Mode & Client -->
@@ -349,14 +368,14 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="submitBtn" class="w-full dropbox-blue font-semibold py-5 px-6 flex justify-center items-center gap-3 text-lg hover-lift border border-transparent hover:border-[var(--border-strong)] cursor-pointer">
+                    <button type="submit" id="submitBtn" disabled class="w-full dropbox-blue font-semibold py-5 px-6 flex justify-center items-center gap-3 text-lg hover-lift border border-transparent hover:border-[var(--border-strong)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                         <span id="btnText">Generate Scope Boundaries</span>
                         <svg id="btnIcon" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
                 </form>
             </div>
 
-            <!-- Right Column: Outputs & Dual-Pricing Paywall -->
+            <!-- Right Column: Outputs -->
             <div id="rightPanel" class="lg:col-span-7 relative surface-card min-h-[700px] flex flex-col animate-slide-in delay-2">
                 
                 <!-- Initial Empty State -->
@@ -398,37 +417,11 @@
                 <!-- Results Area -->
                 <div id="resultsWrapper" class="hidden relative h-full flex-col p-6 md:p-12">
                     
-                    <!-- Blurred Content -->
-                    <div id="generatedContent" class="blurred-results space-y-9 pb-36 flex-1">
+                    <div id="generatedContent" class="space-y-9 pb-36 flex-1">
                         <!-- Content dynamically injected here -->
                     </div>
 
-                    <!-- Dual-Pricing Paywall Overlay -->
-                    <div id="paywallOverlay" class="absolute inset-0 flex flex-col items-center justify-center backdrop-blur-sm z-10 transition-all duration-500" style="background-color: var(--overlay-bg);">
-                        <div class="surface-card p-8 md:p-10 shadow-2xl text-center max-w-md w-full mx-4 relative overflow-hidden animate-fade-up">
-                            <!-- Minimal top accent bar -->
-                            <div class="absolute top-0 left-0 right-0 h-1 dropbox-blue"></div>
-                            
-                            <h3 class="text-3xl font-black text-[var(--text-primary)] mb-4 tracking-tight" id="paywallTitle">Scope Ready.</h3>
-                            <p class="text-[var(--text-secondary)] mb-8 leading-relaxed font-medium" id="paywallDesc">We've structured your boundaries, payment milestones, and client script. Unlock your results to send.</p>
-                            
-                            <div class="flex flex-col gap-4 mb-6 w-full" id="paywallButtons">
-                                <!-- Standard Stripe Payment Link (Redirects to Checkout and back) -->
-                                <a href="https://buy.stripe.com/test_9B67sE3JTe6p4Ln7Ce4ko05" rel="noopener noreferrer" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-4 px-4 hover-lift text-lg">
-                                    Subscribe ($19/mo)
-                                </a>
-                                
-                                <!-- Standard Stripe Payment Link -->
-                                <a href="https://buy.stripe.com/test_aFacMY94d3rL6Tvg8K4ko06" rel="noopener noreferrer" id="linkPack" class="block w-full surface-card hover:border-[var(--border-strong)] text-[var(--text-primary)] font-semibold py-4 px-4 hover-lift text-lg">
-                                    Buy 5-Pack ($29)
-                                </a>
-                            </div>
-                            <button type="button" onclick="removePaywall()" id="paywallUnlockCode" class="text-xs uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--accent)] font-bold transition-colors border-b border-transparent hover:border-[var(--accent)] pb-1 mt-2 cursor-pointer">Already purchased? Enter Code</button>
-                        </div>
-                    </div>
-
-                    <!-- Action Buttons (Revealed after Paywall is removed) -->
-                    <div id="actionButtons" class="hidden absolute bottom-0 left-0 right-0 z-20 p-5 md:p-6 action-fade-bar pt-12 no-print">
+                    <div class="absolute bottom-0 left-0 right-0 z-20 p-5 md:p-6 action-fade-bar pt-12 no-print">
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3.5 px-3 transition-colors flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 💬 SMS
@@ -454,6 +447,7 @@
         </footer>
     </div>
 
+    <script type="module" src="/account.bundle.js"></script>
     <script>
         // --- Theme Toggle (Light / Dark Mode with Persistence) ---
         function applyTheme(theme) {
@@ -560,7 +554,6 @@
             }
         }
 
-        // --- Restore state and check for successful payment ---
         window.addEventListener('DOMContentLoaded', () => {
             restoreFormDraft();
 
@@ -571,51 +564,6 @@
                     el.addEventListener('change', saveFormDraft);
                 }
             });
-
-            const savedScope = sessionStorage.getItem('savedScope');
-            const urlParams = new URLSearchParams(window.location.search);
-            const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
-
-            if (savedScope) {
-                document.getElementById('generatedContent').innerHTML = savedScope;
-                
-                document.getElementById('emptyState').classList.add('hidden');
-                const resultsWrapper = document.getElementById('resultsWrapper');
-                resultsWrapper.classList.remove('hidden');
-                resultsWrapper.classList.add('flex');
-                
-                if (urlParams.get('success') === 'true' || window.location.href.includes('success=true') || window.location.href.includes('success')) {
-                    localStorage.setItem('scopeShieldVIP', 'true');
-                    
-                    document.getElementById('paywallTitle').innerText = "Payment Successful.";
-                    document.getElementById('paywallDesc').innerHTML = "Unlocking your secure scope boundaries<span class='animate-pulse'>...</span>";
-                    document.getElementById('paywallTitle').style.color = 'var(--success)';
-                    document.getElementById('paywallButtons').style.display = 'none';
-                    document.getElementById('paywallUnlockCode').style.display = 'none';
-                    
-                    window.history.replaceState({}, document.title, window.location.pathname);
-
-                    setTimeout(() => {
-                        const overlay = document.getElementById('paywallOverlay');
-                        overlay.classList.add('opacity-0', 'pointer-events-none');
-                        setTimeout(() => overlay.classList.add('hidden'), 500);
-                        
-                        document.getElementById('generatedContent').classList.remove('blurred-results');
-                        document.getElementById('actionButtons').classList.remove('hidden');
-                        showToast("Scope Unlocked!", "success");
-                    }, 2000);
-                } 
-                else if (isDeviceUnlocked) {
-                    document.getElementById('paywallOverlay').classList.add('hidden');
-                    document.getElementById('generatedContent').classList.remove('blurred-results');
-                    document.getElementById('actionButtons').classList.remove('hidden');
-                } 
-                else {
-                    document.getElementById('paywallOverlay').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                    document.getElementById('generatedContent').classList.add('blurred-results');
-                    document.getElementById('actionButtons').classList.add('hidden');
-                }
-            }
         });
 
         // DOM Elements
@@ -629,12 +577,30 @@
         const loadingSkeleton = document.getElementById('loadingSkeleton');
         const resultsWrapper = document.getElementById('resultsWrapper');
         const generatedContent = document.getElementById('generatedContent');
-        const paywallOverlay = document.getElementById('paywallOverlay');
-        const actionButtons = document.getElementById('actionButtons');
         const copyBtn = document.getElementById('copyBtn');
 
-        // Make.com Webhook URL (Unchanged)
-        const MAKE_WEBHOOK_URL = 'https://hook.us2.make.com/yz4rgd9pjjx5u0461d6w4tc5v4rwtuf2'; 
+        let scopeStorageKey = null;
+        let activeGeneration;
+
+        function setResultsVisible(visible) {
+            emptyState.classList.toggle('hidden', visible);
+            resultsWrapper.classList.toggle('hidden', !visible);
+            resultsWrapper.classList.toggle('flex', visible);
+        }
+
+        window.addEventListener('scope:access', event => {
+            const nextStorageKey = event.detail ? 'scopeShieldResult:' + event.detail : null;
+            if (nextStorageKey === scopeStorageKey) return;
+
+            activeGeneration?.abort();
+            if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
+            scopeStorageKey = nextStorageKey;
+            submitBtn.disabled = !scopeStorageKey || Boolean(activeGeneration);
+
+            const savedScope = scopeStorageKey && sessionStorage.getItem(scopeStorageKey);
+            generatedContent.innerHTML = savedScope || '';
+            setResultsVisible(Boolean(savedScope));
+        });
 
         // Character Counter
         notesInput.addEventListener('input', (e) => {
@@ -644,39 +610,23 @@
             else { charCount.style.color = 'var(--text-primary)'; }
         });
 
-        // Start New Scope (Clears current output & form draft without touching VIP unlock)
         window.startNewScope = () => {
-            sessionStorage.removeItem('savedScope');
+            activeGeneration?.abort();
+            if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
             localStorage.removeItem(DRAFT_KEY);
             form.reset();
             charCount.textContent = '0 / 5000';
             generatedContent.innerHTML = '';
-            resultsWrapper.classList.add('hidden');
-            resultsWrapper.classList.remove('flex');
-            emptyState.classList.remove('hidden');
+            setResultsVisible(false);
             showToast('Ready for a new scope', 'success');
         };
 
-        // Paywall Unlock (Unchanged logic)
-        window.removePaywall = () => {
-            const code = prompt("Enter your Unlock Code from your email receipt:");
-            if (code === "SCOPE-PRO-5") {
-                localStorage.setItem('scopeShieldVIP', 'true');
-                
-                paywallOverlay.classList.add('opacity-0', 'pointer-events-none');
-                setTimeout(() => paywallOverlay.classList.add('hidden'), 500);
-                generatedContent.classList.remove('blurred-results');
-                actionButtons.classList.remove('hidden');
-                showToast("Code Accepted. Scope Unlocked.", "success");
-            } else if (code) {
-                showToast("Invalid Unlock Code", "error");
-            }
-        };
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!scopeStorageKey || activeGeneration) return;
 
-        // Form Submission (Exact same webhook payload & response handling)
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            
+            const generation = new AbortController();
+            activeGeneration = generation;
             const originalBtnText = btnText.innerText;
             submitBtn.disabled = true;
             btnIcon.classList.add('hidden');
@@ -709,92 +659,43 @@
             };
 
             try {
-                const response = await fetch(MAKE_WEBHOOK_URL, {
+                const response = await fetch('/api/generate-scope', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    signal: generation.signal
                 });
-                
-                if (!response.ok) throw new Error('Network response was not ok');
-                
-                const rawText = await response.text();
-                let responseData;
-                
-                try {
-                    responseData = JSON.parse(rawText);
-                    if (typeof responseData === 'string') {
-                        responseData = JSON.parse(responseData);
-                    }
-                } catch (parseError) {
-                    console.error("JSON Parsing Error. Raw response was:", rawText);
-                    throw new Error("Make.com returned invalid JSON format.");
-                }
 
-                renderResults(responseData);
-                sessionStorage.setItem('savedScope', generatedContent.innerHTML);
-                
-                emptyState.classList.add('hidden');
-                resultsWrapper.classList.remove('hidden');
-                resultsWrapper.classList.add('flex');
-                
-                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
-                if (!isDeviceUnlocked) {
-                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                    generatedContent.classList.add('blurred-results');
-                    actionButtons.classList.add('hidden');
-                } else {
-                    paywallOverlay.classList.add('hidden');
-                    generatedContent.classList.remove('blurred-results');
-                    actionButtons.classList.remove('hidden');
-                    showToast("Scope Generated Successfully", "success");
+                if (generation.signal.aborted) return;
+                if (response.status === 401 || response.status === 403) {
+                    showToast('Sign in again with an active premium account.', 'error');
+                    return;
                 }
-                
-                // Reset Paywall UI
-                document.getElementById('paywallTitle').innerText = "Scope Ready.";
-                document.getElementById('paywallTitle').style.color = 'var(--text-primary)';
-                document.getElementById('paywallDesc').innerText = "We've structured your boundaries, payment milestones, and client script. Unlock your results to send.";
-                document.getElementById('paywallButtons').style.display = 'flex';
-                document.getElementById('paywallUnlockCode').style.display = 'inline-block';
+                if (!response.ok) throw new Error('Scope request failed');
 
-            } catch (error) {
-                showToast(error.message || "Connection failed. Please check your network.", "error");
-                console.error(error);
-                const mockData = {
-                    deliverables: ["Error: Could not connect to Make.com properly."],
-                    exclusions: ["Check your Make.com Webhook Response module."],
-                    payment_milestones: ["Make sure it is returning valid JSON."],
-                    client_message: "Please check the browser console for details."
-                };
-                renderResults(mockData);
-                
-                emptyState.classList.add('hidden');
-                resultsWrapper.classList.remove('hidden');
-                resultsWrapper.classList.add('flex');
-                
-                const isDeviceUnlocked = localStorage.getItem('scopeShieldVIP') === 'true';
-                if (!isDeviceUnlocked) {
-                    paywallOverlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-                    generatedContent.classList.add('blurred-results');
-                    actionButtons.classList.add('hidden');
-                } else {
-                    paywallOverlay.classList.add('hidden');
-                    generatedContent.classList.remove('blurred-results');
-                    actionButtons.classList.remove('hidden');
-                }
+                const result = await response.json();
+                if (generation.signal.aborted) return;
+                renderResults(result);
+                syncSavedScope();
+                setResultsVisible(true);
+                showToast('Scope generated successfully.', 'success');
+            } catch {
+                if (!generation.signal.aborted) showToast('Could not generate a scope. Please try again.', 'error');
             } finally {
                 clearInterval(loadingInterval);
+                activeGeneration = undefined;
                 loadingSkeleton.classList.add('hidden');
                 loadingSkeleton.classList.remove('flex');
                 btnText.innerText = originalBtnText;
                 btnIcon.classList.remove('hidden');
-                submitBtn.disabled = false;
+                submitBtn.disabled = !scopeStorageKey;
             }
         });
 
         // Persist inline edits to sessionStorage
         function syncSavedScope() {
-            if (generatedContent && generatedContent.innerHTML.trim() !== '') {
-                sessionStorage.setItem('savedScope', generatedContent.innerHTML);
+            if (scopeStorageKey && generatedContent.innerHTML.trim() !== '') {
+                sessionStorage.setItem(scopeStorageKey, generatedContent.innerHTML);
             }
         }
 
@@ -857,6 +758,10 @@
             showToast("Line item added", "success");
         };
 
+        function escapeHtml(value) {
+            return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        }
+
         // Render Data
         function renderResults(data) {
             const d = data.deliverables || ["No deliverables specified."];
@@ -882,7 +787,7 @@
                         ${d.map(item => `
                         <li class="flex items-start gap-3 group/item transition-all" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="dropbox-text font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">→</button> 
-                            <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${item}</span>
+                            <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}
                     </ul>
                 </div>
@@ -896,7 +801,7 @@
                         ${e.map(item => `
                         <li class="flex items-start gap-3 group/item transition-all" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="text-[#E02424] font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">✕</button> 
-                            <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${item}</span>
+                            <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}
                     </ul>
                 </div>
@@ -910,7 +815,7 @@
                         ${p.map(item => `
                         <li class="flex items-start gap-3 group/item transition-all" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="text-[#057A55] font-bold mt-0.5 cursor-pointer hover:scale-125 transition-transform" title="Click to toggle item">$</button> 
-                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${item}</span>
+                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none focus:bg-[var(--bg-subtle)] p-1 -ml-1 transition-colors flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}
                     </ul>
                 </div>
@@ -918,7 +823,7 @@
                 <div class="group border-t border-[var(--border-color)] pt-8">
                     <h4 class="font-black text-xl text-[var(--text-primary)] mb-4 uppercase tracking-tight dropbox-text">Client Message</h4>
                     <div class="subtle-box p-6 border-l-4" style="border-left-color: var(--accent);">
-                        <p id="editable-message" class="text-base text-[var(--text-primary)] whitespace-pre-wrap outline-none focus:bg-[var(--bg-surface)] p-2 -m-2 transition-colors leading-relaxed font-medium" contenteditable="true" onblur="syncSavedScope()" title="Click to edit">"${msg}"</p>
+                        <p id="editable-message" class="text-base text-[var(--text-primary)] whitespace-pre-wrap outline-none focus:bg-[var(--bg-surface)] p-2 -m-2 transition-colors leading-relaxed font-medium" contenteditable="true" onblur="syncSavedScope()" title="Click to edit">"${escapeHtml(msg)}"</p>
                     </div>
                 </div>
             `;
