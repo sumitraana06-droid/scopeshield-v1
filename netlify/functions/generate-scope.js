@@ -1,4 +1,5 @@
 import { getIdentityConfig, verifyRequestOrigin } from '@netlify/identity';
+import accessRequired from '../../public/access-required.json' with { type: 'json' };
 import { json, PREMIUM_ROLE } from '../lib/security.js';
 
 const FIELD_LIMITS = {
@@ -12,17 +13,44 @@ const FIELD_LIMITS = {
   notes: 5000,
 };
 
+const LIST_FIELDS = ['deliverables', 'exclusions', 'payment_milestones'];
+
+function unwrapScope(value) {
+  for (let depth = 0; depth < 5; depth++) {
+    if (typeof value === 'string') {
+      value = JSON.parse(value);
+    } else if (Array.isArray(value) && value.length === 1) {
+      [value] = value;
+    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+      if (value.error || Object.hasOwn(value, 'client_message') || LIST_FIELDS.some(field => Object.hasOwn(value, field))) {
+        return value;
+      }
+      value = value.body ?? value.data ?? value.result;
+    } else {
+      break;
+    }
+  }
+  return null;
+}
+
+function normalizeList(value) {
+  const items = typeof value === 'string' ? value.split(/\r?\n/) : value;
+  return Array.isArray(items)
+    ? items.filter(item => typeof item === 'string').map(item => item.trim()).filter(Boolean)
+    : [];
+}
+
 export default async (request, context) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+
+  const token = context.cookies.get('nf_jwt');
+  if (!token) return json(accessRequired, 401);
 
   try {
     verifyRequestOrigin(request);
   } catch {
     return json({ error: 'Cross-origin request refused.' }, 403);
   }
-
-  const token = context.cookies.get('nf_jwt');
-  if (!token) return json({ error: 'Sign in to generate a scope.' }, 401);
 
   try {
     const { url } = getIdentityConfig();
@@ -72,7 +100,7 @@ export default async (request, context) => {
 
   let webhook;
   try {
-    webhook = new URL(Netlify.env.get('MAKE_WEBHOOK_URL'));
+    webhook = new URL(process.env.MAKE_WEBHOOK_URL);
     if (webhook.protocol !== 'https:' || webhook.username || webhook.password) throw new Error();
   } catch {
     return json({ error: 'Scope generation is not configured.' }, 503);
@@ -86,13 +114,19 @@ export default async (request, context) => {
       redirect: 'error',
       signal: AbortSignal.timeout(25_000),
     });
-    if (!upstream.ok) return json({ error: 'Scope generation failed. Try again.' }, 502);
-    const envelope = await upstream.json();
-    const scope = typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
-    if (!scope || typeof scope !== 'object' || Array.isArray(scope)) {
-      return json({ error: 'Invalid scope response.' }, 502);
+    const scope = unwrapScope(await upstream.json());
+    if (scope?.error) {
+      const detail = typeof scope.error === 'string' ? scope.error : scope.error?.message ?? scope.message;
+      const message = typeof detail === 'string' ? detail.replace(/https?:\/\/\S+/gi, '[URL]').trim().slice(0, 300) : '';
+      return json({ error: message || 'Scope generation failed. Try again.' }, 502);
     }
-    return json(scope);
+    if (!upstream.ok) return json({ error: 'Scope generation failed. Try again.' }, 502);
+    if (!scope) return json({ error: 'Invalid scope response.' }, 502);
+
+    return json({
+      ...Object.fromEntries(LIST_FIELDS.map(field => [field, normalizeList(scope[field])])),
+      client_message: typeof scope.client_message === 'string' ? scope.client_message.trim() : '',
+    });
   } catch {
     return json({ error: 'Scope generation failed. Try again.' }, 502);
   }
