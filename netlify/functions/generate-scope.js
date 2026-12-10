@@ -1,6 +1,5 @@
-import { getIdentityConfig, verifyRequestOrigin } from '@netlify/identity';
-import accessRequired from '../../public/access-required.json' with { type: 'json' };
-import { json, PREMIUM_ROLE } from '../lib/security.js';
+import { verifyRequestOrigin } from '@netlify/identity';
+import { json } from '../lib/security.js';
 
 const FIELD_LIMITS = {
   mode: 40,
@@ -40,38 +39,13 @@ function normalizeList(value) {
     : [];
 }
 
-export default async (request, context) => {
+export default async (request) => {
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
 
-  const token = context.cookies.get('nf_jwt');
-  if (!token) return json(accessRequired, 401);
-
   try {
-    verifyRequestOrigin(request);
+    if (request.headers.has('origin')) verifyRequestOrigin(request);
   } catch {
     return json({ error: 'Cross-origin request refused.' }, 403);
-  }
-
-  try {
-    const { url } = getIdentityConfig();
-    const identity = await fetch(`${url}/user`, {
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: 'error',
-      signal: AbortSignal.timeout(5000),
-    });
-    if (identity.status === 401 || identity.status === 403 || identity.status === 404) {
-      return json({ error: 'Sign in again to generate a scope.' }, 401);
-    }
-    if (!identity.ok) return json({ error: 'Sign-in verification unavailable.' }, 503);
-
-    const account = await identity.json();
-    if (!account.id || !account.confirmed_at) return json({ error: 'Verify your email before continuing.' }, 403);
-    const roles = account.app_metadata?.roles;
-    if (!Array.isArray(roles) || !roles.includes(PREMIUM_ROLE)) {
-      return json({ error: 'Premium access is required.' }, 403);
-    }
-  } catch {
-    return json({ error: 'Sign-in verification unavailable.' }, 503);
   }
 
   if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
@@ -100,7 +74,7 @@ export default async (request, context) => {
 
   let webhook;
   try {
-    webhook = new URL(process.env.MAKE_WEBHOOK_URL);
+    webhook = new URL(globalThis.Netlify?.env?.get('MAKE_WEBHOOK_URL') || process.env.MAKE_WEBHOOK_URL);
     if (webhook.protocol !== 'https:' || webhook.username || webhook.password) throw new Error();
   } catch {
     return json({ error: 'Scope generation is not configured.' }, 503);
@@ -114,13 +88,9 @@ export default async (request, context) => {
       redirect: 'error',
       signal: AbortSignal.timeout(25_000),
     });
+    if (!upstream.ok) return json({ error: 'Scope generation service could not complete the request. Try again.' }, 502);
     const scope = unwrapScope(await upstream.json());
-    if (scope?.error) {
-      const detail = typeof scope.error === 'string' ? scope.error : scope.error?.message ?? scope.message;
-      const message = typeof detail === 'string' ? detail.replace(/https?:\/\/\S+/gi, '[URL]').trim().slice(0, 300) : '';
-      return json({ error: message || 'Scope generation failed. Try again.' }, 502);
-    }
-    if (!upstream.ok) return json({ error: 'Scope generation failed. Try again.' }, 502);
+    if (scope?.error) return json({ error: 'Scope generation service could not complete the request. Try again.' }, 502);
     if (!scope) return json({ error: 'Invalid scope response.' }, 502);
 
     return json({

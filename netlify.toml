@@ -10,10 +10,3 @@
   to = "/.netlify/functions/generate-scope"
   status = 200
   force = true
-  conditions = { Role = ["premium-user"] }
-
-[[redirects]]
-  from = "/api/generate-scope"
-  to = "/.netlify/functions/generate-scope"
-  status = 200
-  force = true
