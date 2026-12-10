@@ -6,7 +6,7 @@
     <title>ScopeShield | Instant Scopes & Change Orders</title>
     <link rel="canonical" href="https://getscopeshield.app/">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#0061FE">
+    <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -33,6 +33,7 @@
             --success: #057A55;
             --danger: #E02424;
             --ambient-glow: rgba(0, 97, 254, 0.06);
+            --grid-line: rgba(22, 24, 29, 0.035);
         }
 
         html.dark {
@@ -55,6 +56,7 @@
             --success: #10B981;
             --danger: #F87171;
             --ambient-glow: rgba(212, 175, 55, 0.07);
+            --grid-line: rgba(212, 175, 55, 0.045);
         }
 
         *, *::before, *::after {
@@ -73,7 +75,10 @@
             background-color: var(--bg-canvas);
             background-image:
                 radial-gradient(900px 420px at 12% -5%, var(--ambient-glow), transparent 65%),
-                radial-gradient(760px 380px at 92% 8%, var(--ambient-glow), transparent 60%);
+                radial-gradient(760px 380px at 92% 8%, var(--ambient-glow), transparent 60%),
+                linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
             color: var(--text-primary);
             overflow-x: hidden;
             transition: background-color 0.25s ease, color 0.25s ease;
@@ -549,10 +554,24 @@
             display: none;
         }
 
+        .items-start-grid {
+            align-items: start;
+        }
+
+        .scope-section-reveal {
+            animation: fadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
         @media (min-width: 1024px) {
-            .desktop-pane {
-                max-height: calc(100dvh - 9.5rem);
-                padding-bottom: 1.5rem;
+            #leftPanel.desktop-pane {
+                max-height: none;
+                overflow: visible;
+                padding-bottom: 1rem;
+            }
+            #rightPanel.desktop-pane {
+                position: sticky;
+                top: 2rem;
+                max-height: calc(100dvh - 4rem);
                 overflow-y: auto;
                 overscroll-behavior: contain;
             }
@@ -668,8 +687,12 @@
                     <span>Field-Ready Scope & Change Order Engine</span>
                     <span id="tierStatusBadge" class="font-mono-num px-2 py-0.5 rounded-full text-[10px]" style="background-color: var(--bg-surface); color: var(--text-primary);">Preview</span>
                 </div>
-                <h1 class="brand-heading text-5xl md:text-6xl font-black tracking-tighter text-[var(--text-primary)] mb-2.5">
-                    ScopeShield.
+                <h1 class="brand-heading text-5xl md:text-6xl font-black tracking-tighter text-[var(--text-primary)] mb-2.5 flex items-center gap-3">
+                    <svg class="w-10 h-10 shrink-0 dropbox-text" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                        <path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
+                        <path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>ScopeShield.</span>
                 </h1>
                 <p class="text-base md:text-xl text-[var(--text-secondary)] font-medium max-w-2xl leading-relaxed tracking-tight">
                     Stop scope creep. Generate instant, textable boundaries from the job site.
@@ -698,19 +721,19 @@
         </header>
 
         <!-- Two Column Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start-grid">
             
             <!-- Left Column: Input Form -->
             <div id="leftPanel" class="lg:col-span-5 desktop-pane pr-0 lg:pr-2 animate-fade-up delay-1">
                 <!-- Privacy Promise -->
-                <div class="surface-card p-4 mb-5 flex items-start gap-3.5">
+                <div class="surface-card p-5 mb-6 flex items-start gap-4">
                     <span class="text-2xl animate-float">🔒</span>
                     <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
                         <strong class="text-[var(--text-primary)]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
                     </p>
                 </div>
 
-                <section class="surface-card mb-5 p-4 no-print" aria-labelledby="accountHeading">
+                <section class="surface-card mb-6 p-5 no-print" aria-labelledby="accountHeading">
                     <h2 id="accountHeading" class="text-lg font-bold">ScopeShield account</h2>
                     <p id="accountStatus" role="status" class="mt-2 text-sm text-[var(--text-secondary)]">Loading secure sign-in…</p>
                     <form id="accountForm" hidden class="mt-4 space-y-4">
@@ -739,7 +762,7 @@
                     </div>
                 </section>
 
-                <form id="scopeForm" class="space-y-5">
+                <form id="scopeForm" class="space-y-6">
                     
                     <!-- Row 1: Mode & Client -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -839,7 +862,10 @@
                 <!-- Initial Empty State -->
                 <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center p-8 text-center">
                     <div class="w-24 h-24 subtle-box flex items-center justify-center mb-8 animate-float">
-                        <svg class="w-10 h-10 text-[var(--text-primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        <svg class="w-10 h-10 dropbox-text" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                            <path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+                            <path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
                     </div>
                     <h3 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] mb-2">Awaiting Input</h3>
                     <p class="text-[var(--text-secondary)] max-w-md">Your structured deliverables, out-of-scope boundaries, milestones, and client message will appear here.</p>
@@ -1137,17 +1163,20 @@
             const htmlEl = document.documentElement;
             const iconEl = document.getElementById('themeIcon');
             const labelEl = document.getElementById('themeLabel');
+            const themeMeta = document.getElementById('themeColorMeta') || document.querySelector('meta[name="theme-color"]');
 
             if (theme === 'dark') {
                 htmlEl.classList.remove('light');
                 htmlEl.classList.add('dark');
                 if (iconEl) iconEl.textContent = '☀️';
                 if (labelEl) labelEl.textContent = 'Light Mode';
+                if (themeMeta) themeMeta.setAttribute('content', '#0D0F12');
             } else {
                 htmlEl.classList.remove('dark');
                 htmlEl.classList.add('light');
                 if (iconEl) iconEl.textContent = '🌙';
                 if (labelEl) labelEl.textContent = 'Dark Mode';
+                if (themeMeta) themeMeta.setAttribute('content', '#F7F5F2');
             }
         }
 
@@ -1776,7 +1805,7 @@
                     </div>
                 </div>
 
-                <div>
+                <div class="scope-section-reveal" style="animation-delay: 0.04s;">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight">Included Deliverables</h4>
                         <button type="button" onclick="addCustomItem('list-deliverables', '→', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">+ Add Item</button>
@@ -1790,7 +1819,7 @@
                     </ul>
                 </div>
 
-                <div class="border-t pt-8">
+                <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.10s;">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--danger);"></span> Out of Scope</h4>
                         <button type="button" onclick="addCustomItem('list-exclusions', '✕', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--danger);">+ Add Exclusion</button>
@@ -1804,7 +1833,7 @@
                     </ul>
                 </div>
 
-                <div class="border-t pt-8">
+                <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.16s;">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--success);"></span> Payment Milestones</h4>
                         <button type="button" onclick="addCustomItem('list-milestones', '$', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--success);">+ Add Milestone</button>
@@ -1818,7 +1847,7 @@
                     </ul>
                 </div>
 
-                <div class="border-t pt-8">
+                <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.22s;">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight dropbox-text">Client Message</h4>
                         <span class="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full subtle-box text-[var(--text-secondary)] no-print">Text Bubble</span>
