@@ -12,7 +12,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ScopeShield">
     <link rel="apple-touch-icon" href="/icon-192.png">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-canvas: #F7F5F2;
@@ -91,6 +90,11 @@
             list-style: none;
         }
 
+        :where(button, input, select, textarea) { font: inherit; color: inherit; }
+        :where(button) { border: 0; background: none; }
+        :where(a) { color: inherit; text-decoration: none; }
+        :where(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
         .font-mono-num {
             font-family: 'JetBrains Mono', monospace;
             font-variant-numeric: tabular-nums;
@@ -124,6 +128,7 @@
         .flex { display: flex; }
         .inline-flex { display: inline-flex; }
         .inline-block { display: inline-block; }
+        .block { display: block; }
         .grid { display: grid; }
         .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
         .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -135,12 +140,14 @@
         .justify-between { justify-content: space-between; }
         .justify-center { justify-content: center; }
         .gap-2 { gap: 0.5rem; }
+        .gap-2\.5 { gap: 0.625rem; }
         .gap-3 { gap: 0.75rem; }
         .gap-4 { gap: 1rem; }
         .gap-6 { gap: 1.5rem; }
         .gap-8 { gap: 2rem; }
         .space-y-2 > * + * { margin-top: 0.5rem; }
         .space-y-3 > * + * { margin-top: 0.75rem; }
+        .space-y-4 > * + * { margin-top: 1rem; }
         .space-y-5 > * + * { margin-top: 1.25rem; }
         .space-y-6 > * + * { margin-top: 1.5rem; }
         .space-y-8 > * + * { margin-top: 2rem; }
@@ -148,6 +155,8 @@
         .p-4 { padding: 1rem; }
         .p-5 { padding: 1.25rem; }
         .p-6 { padding: 1.5rem; }
+        .p-8 { padding: 2rem; }
+        .mx-auto { margin-inline: auto; }
         .mx-4 { margin-left: 1rem; margin-right: 1rem; }
         .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
         .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
@@ -156,8 +165,13 @@
         .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
         .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
         .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+        .py-2\.5 { padding-block: 0.625rem; }
         .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .py-3\.5 { padding-block: 0.875rem; }
         .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+        .px-5 { padding-inline: 1.25rem; }
+        .pt-1 { padding-top: 0.25rem; }
+        .pt-2 { padding-top: 0.5rem; }
         .pb-3 { padding-bottom: 0.75rem; }
         .pb-4 { padding-bottom: 1rem; }
         .pb-7 { padding-bottom: 1.75rem; }
@@ -199,9 +213,13 @@
         .border-b { border-bottom: 1px solid var(--border-color); }
         .border { border: 1px solid var(--border-color); }
         .border-transparent { border-color: transparent; }
+        .bg-\[var\(--bg-surface\)\] { background-color: var(--bg-surface); }
         .text-left { text-align: left; }
         .text-center { text-align: center; }
         .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-\[11px\] { font-size: 0.6875rem; }
+        .text-\[var\(--text-primary\)\], .hover\:text-\[var\(--text-primary\)\]:hover { color: var(--text-primary); }
+        .text-\[var\(--text-secondary\)\] { color: var(--text-secondary); }
         .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
         .text-base { font-size: 1rem; line-height: 1.5rem; }
         .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
@@ -236,15 +254,17 @@
         .z-10 { z-index: 10; }
         .z-20 { z-index: 20; }
         .opacity-0 { opacity: 0; }
+        .opacity-25 { opacity: 0.25; }
         .opacity-30 { opacity: 0.3; }
         .opacity-45 { opacity: 0.45; }
+        .opacity-75 { opacity: 0.75; }
         .line-through { text-decoration: line-through; }
 
         .w-2 { width: 0.5rem; }
         .h-2 { height: 0.5rem; }
         .w-3 { width: 0.75rem; }
         .h-3 { height: 0.75rem; }
-        .w-4, .h-4 { width: 1rem; height: 1rem; }
+        .w-4 { width: 1rem; }
         .w-5, .h-5 { width: 1.25rem; height: 1.25rem; }
         .w-7, .h-7 { width: 1.75rem; height: 1.75rem; }
         .w-10, .h-10 { width: 2.5rem; height: 2.5rem; }
@@ -266,6 +286,7 @@
             .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         }
         @media (min-width: 768px) {
+            .md\:p-5 { padding: 1.25rem; }
             .md\:p-8 { padding: 2rem; }
             .md\:p-10 { padding: 2.5rem; }
             .md\:p-12 { padding: 3rem; }
@@ -291,7 +312,7 @@
             .lg\:col-span-7 { grid-column: span 7 / span 7; }
         }
 
-        .hidden { display: none !important; }
+        [hidden], .hidden { display: none !important; }
         .flex.is-visible { display: flex !important; }
 
         .input-field {
@@ -409,10 +430,12 @@
             0% { background-position: -200% 0; }
             100% { background-position: 200% 0; }
         }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
         .animate-fade-up { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
         .animate-slide-in { animation: slideInRight 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; }
         .animate-float { animation: float 4s ease-in-out infinite; }
+        .animate-spin { animation: spin 1s linear infinite; }
         .toast-enter { animation: slideInToast 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
         .toast-exit { animation: fadeOut 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
@@ -440,16 +463,13 @@
         }
 
         #quickDrawerBackdrop {
-            display: none;
+            display: flex;
+            justify-content: flex-end;
             position: fixed;
             inset: 0;
             z-index: 50;
             background-color: rgba(0, 0, 0, 0.55);
             backdrop-filter: blur(8px);
-        }
-        #quickDrawerBackdrop.is-open {
-            display: flex !important;
-            justify-content: flex-end;
         }
         #quickDrawerPanel {
             background-color: var(--bg-surface);
@@ -502,7 +522,7 @@
                 color: #1E1E1E !important;
                 padding: 0 !important;
             }
-            header, #leftPanel, #paywallOverlay, #actionButtons, #toast-container, #quickDrawerBackdrop, footer, .no-print {
+            header, #leftPanel, #paywallOverlay, #generatedContent[inert], #actionButtons, #toast-container, #quickDrawerBackdrop, footer, .no-print {
                 display: none !important;
             }
             #rightPanel {
@@ -528,12 +548,12 @@
         }
     </style>
 </head>
-<body class="min-h-screen p-4 md:p-8 lg:p-12 selection:bg-[#0061FE] selection:text-white">
+<body>
 
     <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <!-- Quick-Add & Scope Controls Drawer -->
-    <div id="quickDrawerBackdrop" class="hidden fixed inset-0 z-50 justify-end no-print" onclick="closeQuickDrawer()">
+    <div id="quickDrawerBackdrop" class="no-print" hidden onclick="closeQuickDrawer()">
         <aside id="quickDrawerPanel" class="w-full max-w-md h-full p-6 md:p-8 flex flex-col justify-between overflow-y-auto" onclick="event.stopPropagation()">
             <div class="space-y-6">
                 <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-4">
@@ -780,12 +800,12 @@
                 <!-- Results Area -->
                 <div id="resultsWrapper" class="hidden relative h-full flex-col p-6 md:p-10">
                     
-                    <div id="generatedContent" class="space-y-8 pb-36 flex-1">
+                    <div id="generatedContent" class="space-y-8 pb-36 flex-1" inert>
                         <!-- Content dynamically injected here -->
                     </div>
 
                     <!-- Paywall Overlay for Unauthenticated / Locked Visitors -->
-                    <div id="paywallOverlay" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center p-6 rounded-[14px] no-print">
+                    <div id="paywallOverlay" class="hidden absolute inset-0 z-10 flex flex-col items-center p-6 md:p-10 rounded-[14px] no-print">
                         <div class="surface-card p-6 max-w-sm w-full mx-4 text-center space-y-4">
                             <h3 class="text-xl font-bold text-[var(--text-primary)]">Scope Generated</h3>
                             <p class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full scope.</p>
@@ -800,7 +820,7 @@
                         </div>
                     </div>
 
-                    <div id="actionButtons" class="sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
+                    <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 💬 SMS
@@ -826,7 +846,6 @@
         </footer>
     </div>
 
-    <script type="module" src="/account.bundle.js"></script>
     <script>
         let deferredInstallPrompt = null;
 
@@ -869,17 +888,11 @@
         };
 
         window.openQuickDrawer = () => {
-            const backdrop = document.getElementById('quickDrawerBackdrop');
-            if (!backdrop) return;
-            backdrop.classList.remove('hidden');
-            backdrop.classList.add('flex', 'is-open');
+            document.getElementById('quickDrawerBackdrop').hidden = false;
         };
 
         window.closeQuickDrawer = () => {
-            const backdrop = document.getElementById('quickDrawerBackdrop');
-            if (!backdrop) return;
-            backdrop.classList.add('hidden');
-            backdrop.classList.remove('flex', 'is-open');
+            document.getElementById('quickDrawerBackdrop').hidden = true;
         };
 
         document.addEventListener('keydown', (e) => {
@@ -1085,8 +1098,10 @@
         const paywallOverlay = document.getElementById('paywallOverlay');
         const actionButtons = document.getElementById('actionButtons');
         const copyBtn = document.getElementById('copyBtn');
+        const signOutButton = document.getElementById('signOut');
 
         let scopeStorageKey = null;
+        let signedIn = false;
         let activeGeneration;
 
         function isUnlocked() {
@@ -1098,6 +1113,7 @@
             if (!paywallOverlay || !generatedContent || !actionButtons) return;
             paywallOverlay.classList.toggle('hidden', unlocked);
             generatedContent.classList.toggle('blurred-results', !unlocked);
+            generatedContent.inert = !unlocked;
             actionButtons.classList.toggle('hidden', !unlocked);
         }
 
@@ -1132,16 +1148,18 @@
         }
 
         window.addEventListener('scope:access', event => {
-            const wasSignedOut = !event.detail;
+            const nextSignedIn = !signOutButton.hidden;
+            const didSignOut = signedIn && !nextSignedIn;
             const nextStorageKey = event.detail ? 'scopeShieldResult:' + event.detail : null;
-            if (nextStorageKey === scopeStorageKey) return;
+            signedIn = nextSignedIn;
+            if (nextStorageKey === scopeStorageKey && !didSignOut) return;
 
-            activeGeneration?.abort();
+            if (scopeStorageKey || didSignOut) activeGeneration?.abort();
             if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
             scopeStorageKey = nextStorageKey;
             submitBtn.disabled = Boolean(activeGeneration);
 
-            if (wasSignedOut) {
+            if (!nextStorageKey) {
                 clearSavedDraft({ resetFields: true });
                 sessionStorage.removeItem(GUEST_SCOPE_KEY);
                 generatedContent.innerHTML = '';
@@ -1219,15 +1237,13 @@
                 const result = await response.json().catch(() => null);
                 if (generation.signal.aborted) return;
                 if (!response.ok || !result || result.error) {
-                    const fallback = response.status === 401 || response.status === 403
-                        ? 'Sign in again with an active premium account.'
-                        : 'Could not generate a scope. Please try again.';
-                    showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : fallback, 'error');
+                    showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not generate a scope. Please try again.', 'error');
                     return;
                 }
                 renderResults(result);
                 syncSavedScope();
                 setResultsVisible(true);
+                resultsWrapper.scrollIntoView({ block: 'start' });
                 showToast(isUnlocked() ? 'Scope generated successfully.' : 'Scope preview ready — unlock to view full text.', 'success');
             } catch {
                 if (!generation.signal.aborted) showToast('Could not generate a scope. Please try again.', 'error');
@@ -1451,6 +1467,11 @@
             if (!isUnlocked()) return;
             window.print();
         };
+
+        document.getElementById('accountForm').addEventListener('submit', event => event.preventDefault());
+        import('/account.bundle.js').catch(() => {
+            document.getElementById('accountStatus').textContent = 'Sign-in could not load. You can still generate a scope preview.';
+        });
     </script>
 </body>
 </html>
