@@ -551,7 +551,8 @@
 
         @media (min-width: 1024px) {
             .desktop-pane {
-                max-height: calc(100dvh - 10rem);
+                max-height: calc(100dvh - 9.5rem);
+                padding-bottom: 1.5rem;
                 overflow-y: auto;
                 overscroll-behavior: contain;
             }
@@ -713,14 +714,14 @@
             <!-- Left Column: Input Form -->
             <div id="leftPanel" class="lg:col-span-5 desktop-pane pr-0 lg:pr-2 animate-fade-up delay-1">
                 <!-- Privacy Promise -->
-                <div class="surface-card p-5 mb-6 flex items-start gap-4">
+                <div class="surface-card p-4 mb-5 flex items-start gap-3.5">
                     <span class="text-2xl animate-float">🔒</span>
                     <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
                         <strong class="text-[var(--text-primary)]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
                     </p>
                 </div>
 
-                <section class="surface-card mb-6 p-5 no-print" aria-labelledby="accountHeading">
+                <section class="surface-card mb-5 p-4 no-print" aria-labelledby="accountHeading">
                     <h2 id="accountHeading" class="text-lg font-bold">ScopeShield account</h2>
                     <p id="accountStatus" role="status" class="mt-2 text-sm text-[var(--text-secondary)]">Loading secure sign-in…</p>
                     <form id="accountForm" hidden class="mt-4 space-y-4">
