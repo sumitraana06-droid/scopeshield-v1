@@ -321,7 +321,13 @@
         .w-10\/12 { width: 83.3333%; }
         .w-11\/12 { width: 91.6667%; }
 
+        .max-w-xl { max-width: 36rem; }
+        .text-\[10px\] { font-size: 0.625rem; }
+        .mb-1 { margin-bottom: 0.25rem; }
+        .mt-6 { margin-top: 1.5rem; }
+
         @media (min-width: 640px) {
+            .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         }
         @media (min-width: 768px) {
@@ -847,6 +853,27 @@
                     </div>
                     <h3 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] mb-2">Awaiting Input</h3>
                     <p class="text-[var(--text-secondary)] max-w-md">Your structured deliverables, out-of-scope boundaries, milestones, and client message will appear here.</p>
+
+                    <div class="mt-6 w-full max-w-xl text-left subtle-box p-4 no-print">
+                        <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b">
+                            <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before &amp; After Preview</span>
+                            <button type="button" onclick="loadSampleNote()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">
+                                Load Sample →
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed">
+                            <div class="p-3 rounded-lg border bg-[var(--bg-surface)]">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">Before (Client Text)</p>
+                                <p class="text-[var(--text-primary)]">"Can we add 4 hallway pot lights and swap the vanity faucet while you're here?"</p>
+                            </div>
+                            <div class="p-3 rounded-lg border bg-[var(--bg-surface)]">
+                                <p class="text-[10px] font-bold uppercase tracking-wider dropbox-text mb-1">After (ScopeShield)</p>
+                                <p class="text-[var(--text-primary)] font-medium">→ 4 pot lights + faucet swap</p>
+                                <p class="text-[var(--text-secondary)]">✕ Panel upgrades &amp; permits</p>
+                                <p class="text-[var(--text-secondary)]">💬 Firm approval text ready</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Live Loading Skeleton Overlay -->
@@ -939,7 +966,7 @@
         </div>
 
         <footer class="mt-16 border-t pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
-            <p>ScopeShield &copy; 2026</p>
+            <p>ScopeShield &copy; 2026 &middot; <a href="mailto:support@scopeshield.app" class="underline">support@scopeshield.app</a></p>
             <p class="mt-2 md:mt-0">Not formal legal advice. Always review before sending.</p>
         </footer>
     </div>
@@ -1048,6 +1075,18 @@
             el.focus();
             triggerHaptic(8);
             saveFormDraft();
+        };
+
+        window.loadSampleNote = () => {
+            const sampleText = "Client texted: hey can we add 4 hallway pot lights and swap the bathroom vanity faucet while you're here?";
+            if (!applyIncomingChangeNotes(sampleText)) return;
+            const priceEl = document.getElementById('price');
+            const timelineEl = document.getElementById('timeline');
+            if (priceEl && !priceEl.value.trim()) priceEl.value = '$850';
+            if (timelineEl && !timelineEl.value.trim()) timelineEl.value = '3 Days';
+            saveFormDraft();
+            triggerHaptic(10);
+            showToast('Sample loaded — tap Generate', 'success');
         };
 
         function syncInstallLabel() {
