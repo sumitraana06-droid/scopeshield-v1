@@ -1,103 +1,135 @@
-import { verifyRequestOrigin } from '@netlify/identity';
-import { json } from '../lib/security.js';
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 12;
+const ipHits = new Map();
 
-const FIELD_LIMITS = {
-  mode: 40,
-  tone: 100,
-  language: 100,
-  client_name: 500,
-  price: 100,
-  timeline: 500,
-  payment_split: 500,
-  notes: 5000,
-};
+function getClientIp(request, context) {
+  return (
+    request.headers.get("x-nf-client-connection-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    context?.ip ||
+    "unknown"
+  );
+}
 
-const LIST_FIELDS = ['deliverables', 'exclusions', 'payment_milestones'];
+function isRateLimited(ip) {
+  const now = Date.now();
+  const entry = ipHits.get(ip);
 
-function unwrapScope(value) {
-  for (let depth = 0; depth < 5; depth++) {
-    if (typeof value === 'string') {
-      value = JSON.parse(value);
-    } else if (Array.isArray(value) && value.length === 1) {
-      [value] = value;
-    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      if (value.error || Object.hasOwn(value, 'client_message') || LIST_FIELDS.some(field => Object.hasOwn(value, field))) {
-        return value;
+  if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
+    ipHits.set(ip, { windowStart: now, count: 1 });
+    return false;
+  }
+
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return true;
+  }
+
+  entry.count += 1;
+  return false;
+}
+
+export default async (request, context) => {
+  if (request.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const clientIp = getClientIp(request, context);
+  if (isRateLimited(clientIp)) {
+    return new Response(
+      JSON.stringify({
+        error: "Too many scope requests right now. Please wait a few minutes and try again.",
+      }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": "600",
+        },
       }
-      value = value.body ?? value.data ?? value.result;
-    } else {
-      break;
+    );
+  }
+
+  const webhookUrl =
+    (typeof Netlify !== "undefined" && Netlify.env?.get("MAKE_WEBHOOK_URL")) ||
+    process.env.MAKE_WEBHOOK_URL;
+
+  if (!webhookUrl) {
+    return new Response(JSON.stringify({ error: "Webhook URL is not configured." }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON request body." }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const isAuthenticated = Boolean(context?.clientContext?.user);
+
+  try {
+    const upstreamResponse = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...body,
+        preview_mode: !isAuthenticated,
+      }),
+    });
+
+    const rawText = await upstreamResponse.text();
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return new Response(
+        JSON.stringify({ error: "Could not generate a scope. Please try again." }),
+        { status: 502, headers: { "Content-Type": "application/json" } }
+      );
     }
-  }
-  return null;
-}
 
-function normalizeList(value) {
-  const items = typeof value === 'string' ? value.split(/\r?\n/) : value;
-  return Array.isArray(items)
-    ? items.filter(item => typeof item === 'string').map(item => item.trim()).filter(Boolean)
-    : [];
-}
+    if (!upstreamResponse.ok || parsed?.error) {
+      return new Response(
+        JSON.stringify({
+          error:
+            typeof parsed?.error === "string" && parsed.error.trim()
+              ? parsed.error
+              : "Could not generate a scope. Please try again.",
+        }),
+        {
+          status: upstreamResponse.ok ? 400 : upstreamResponse.status,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
 
-export default async (request) => {
-  if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
+    const payload = Array.isArray(parsed) ? parsed[0] || {} : parsed;
+    const normalized = {
+      deliverables: Array.isArray(payload.deliverables) ? payload.deliverables : [],
+      exclusions: Array.isArray(payload.exclusions) ? payload.exclusions : [],
+      payment_milestones: Array.isArray(payload.payment_milestones)
+        ? payload.payment_milestones
+        : [],
+      client_message:
+        typeof payload.client_message === "string" ? payload.client_message : "",
+    };
 
-  try {
-    if (request.headers.has('origin')) verifyRequestOrigin(request);
-  } catch {
-    return json({ error: 'Cross-origin request refused.' }, 403);
-  }
-
-  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    return json({ error: 'Send an application/json request.' }, 415);
-  }
-
-  let submitted;
-  try {
-    const body = await request.arrayBuffer();
-    if (body.byteLength > 48_000) return json({ error: 'Scope request is too large.' }, 413);
-    submitted = JSON.parse(new TextDecoder().decode(body));
-  } catch {
-    return json({ error: 'Invalid JSON request.' }, 400);
-  }
-  if (!submitted || typeof submitted !== 'object' || Array.isArray(submitted)) {
-    return json({ error: 'Send a JSON object.' }, 400);
-  }
-
-  const payload = {};
-  for (const [field, limit] of Object.entries(FIELD_LIMITS)) {
-    const value = submitted[field] ?? '';
-    if (typeof value !== 'string' || value.length > limit) return json({ error: 'Invalid scope fields.' }, 400);
-    payload[field] = value;
-  }
-  if (!payload.notes.trim()) return json({ error: 'Job site notes are required.' }, 400);
-
-  let webhook;
-  try {
-    webhook = new URL(globalThis.Netlify?.env?.get('MAKE_WEBHOOK_URL') || process.env.MAKE_WEBHOOK_URL);
-    if (webhook.protocol !== 'https:' || webhook.username || webhook.password) throw new Error();
-  } catch {
-    return json({ error: 'Scope generation is not configured.' }, 503);
-  }
-
-  try {
-    const upstream = await fetch(webhook, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      redirect: 'error',
-      signal: AbortSignal.timeout(25_000),
-    });
-    if (!upstream.ok) return json({ error: 'Scope generation service could not complete the request. Try again.' }, 502);
-    const scope = unwrapScope(await upstream.json());
-    if (scope?.error) return json({ error: 'Scope generation service could not complete the request. Try again.' }, 502);
-    if (!scope) return json({ error: 'Invalid scope response.' }, 502);
-
-    return json({
-      ...Object.fromEntries(LIST_FIELDS.map(field => [field, normalizeList(scope[field])])),
-      client_message: typeof scope.client_message === 'string' ? scope.client_message.trim() : '',
+    return new Response(JSON.stringify(normalized), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
     });
   } catch {
-    return json({ error: 'Scope generation failed. Try again.' }, 502);
+    return new Response(
+      JSON.stringify({ error: "Could not generate a scope. Please try again." }),
+      { status: 502, headers: { "Content-Type": "application/json" } }
+    );
   }
 };
