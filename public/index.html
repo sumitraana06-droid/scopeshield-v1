@@ -649,17 +649,6 @@
                     </div>
                 </div>
 
-                <div class="subtle-box p-4 space-y-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
-                    <p class="font-bold uppercase tracking-wider text-[var(--text-primary)]">1-Tap Phone Shortcut (iOS / Android)</p>
-                    <p>Set up a Home Screen, Back-Tap, or Quick Tile shortcut (iOS Shortcuts or Android MacroDroid/Tasker) to read your clipboard and open this link with URL-encoded clipboard text:</p>
-                    <div class="surface-card p-2.5 text-[11px] font-mono-num text-[var(--text-primary)] break-all">
-                        https://getscopeshield.app/?mode=Change%20Order&amp;notes=
-                    </div>
-                    <button type="button" onclick="copyShortcutLink()" class="surface-card px-3 py-2 text-xs font-bold uppercase tracking-wider dropbox-text cursor-pointer">
-                        📋 Copy Shortcut Base URL
-                    </button>
-                    <p>Copying messages on your phone will never clear your saved ScopeShield draft unless you launch this shortcut or click Reset.</p>
-                </div>
             </div>
 
             <div class="pt-6 border-t border-[var(--border-color)] flex items-center justify-between gap-3">
@@ -1136,16 +1125,6 @@
 
         window.closeQuickDrawer = () => {
             document.getElementById('quickDrawerBackdrop').hidden = true;
-        };
-
-        window.copyShortcutLink = () => {
-            const shortcutBase = 'https://getscopeshield.app/?mode=Change%20Order&notes=';
-            navigator.clipboard.writeText(shortcutBase).then(() => {
-                triggerHaptic(10);
-                showToast('Shortcut base URL copied', 'success');
-            }).catch(() => {
-                showToast('Could not copy shortcut URL', 'error');
-            });
         };
 
         document.addEventListener('keydown', (e) => {
