@@ -667,9 +667,10 @@
         <!-- Header -->
         <header class="mb-10 md:mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 border-b pb-7 animate-fade-up">
             <div>
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest subtle-box dropbox-text mb-3">
+                <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest subtle-box dropbox-text mb-3">
                     <span class="w-2 h-2 rounded-full" style="background-color: var(--accent);"></span>
                     <span>Field-Ready Scope & Change Order Engine</span>
+                    <span id="tierStatusBadge" class="font-mono-num px-2 py-0.5 rounded-full text-[10px]" style="background-color: var(--bg-surface); color: var(--text-primary);">Preview</span>
                 </div>
                 <h1 class="brand-heading text-5xl md:text-6xl font-black tracking-tighter text-[var(--text-primary)] mb-2.5">
                     ScopeShield.
@@ -904,8 +905,8 @@
                     <!-- Paywall Overlay for Unauthenticated / Locked Visitors -->
                     <div id="paywallOverlay" class="hidden absolute inset-0 z-10 flex flex-col items-center p-6 md:p-10 rounded-[14px] no-print">
                         <div class="surface-card p-6 max-w-sm w-full mx-4 text-center space-y-4">
-                            <h3 class="text-xl font-bold text-[var(--text-primary)]">Scope Generated</h3>
-                            <p class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full scope.</p>
+                            <h3 id="paywallTitle" class="text-xl font-bold text-[var(--text-primary)]">Scope Generated</h3>
+                            <p id="paywallMessage" class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full scope.</p>
                             <div class="space-y-3 pt-1">
                                 <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19/mo)</a>
                                 <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" id="linkPack" class="block w-full surface-card font-semibold py-3 px-4 hover-lift">Buy 5-Pack ($29)</a>
@@ -945,6 +946,83 @@
 
     <script>
         let deferredInstallPrompt = null;
+
+        const PLAN_KEY = 'scopeShieldPlan';
+        const CREDITS_KEY = 'scopeShieldCredits';
+        const PACK_SIZE = 5;
+
+        function getPlan() {
+            return localStorage.getItem(PLAN_KEY) || '';
+        }
+
+        function getPackCredits() {
+            const raw = localStorage.getItem(CREDITS_KEY);
+            if (raw === null) return null;
+            const parsed = Number.parseInt(raw, 10);
+            return Number.isNaN(parsed) ? 0 : Math.max(0, parsed);
+        }
+
+        function grantMonthlyAccess() {
+            localStorage.setItem(PLAN_KEY, 'monthly');
+            localStorage.setItem('scopeShieldVIP', 'true');
+            localStorage.removeItem(CREDITS_KEY);
+            updateTierStatusBadge();
+        }
+
+        function grantPackCredits(count = PACK_SIZE) {
+            const current = getPackCredits() || 0;
+            const nextCredits = current + count;
+            localStorage.setItem(PLAN_KEY, 'pack5');
+            localStorage.setItem(CREDITS_KEY, String(nextCredits));
+            localStorage.setItem('scopeShieldVIP', 'true');
+            updateTierStatusBadge();
+            return nextCredits;
+        }
+
+        function consumePackCreditIfApplicable() {
+            if (scopeStorageKey || getPlan() === 'monthly') return;
+            if (getPlan() === 'pack5') {
+                const remaining = Math.max(0, (getPackCredits() || 0) - 1);
+                localStorage.setItem(CREDITS_KEY, String(remaining));
+                if (remaining <= 0) {
+                    localStorage.removeItem('scopeShieldVIP');
+                }
+                updateTierStatusBadge();
+            }
+        }
+
+        function syncPaywallCopy() {
+            const titleEl = document.getElementById('paywallTitle');
+            const msgEl = document.getElementById('paywallMessage');
+            const isPackExhausted = !scopeStorageKey && getPlan() === 'pack5' && (getPackCredits() || 0) <= 0;
+
+            if (titleEl) {
+                titleEl.textContent = isPackExhausted ? '5-Pack Scopes Used' : 'Scope Generated';
+            }
+            if (msgEl) {
+                msgEl.textContent = isPackExhausted
+                    ? 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29) or subscribe for unlimited scopes ($19/mo).'
+                    : 'Sign in with an active account or unlock premium access to view, edit, and export your full scope.';
+            }
+        }
+
+        function updateTierStatusBadge() {
+            const badgeEl = document.getElementById('tierStatusBadge');
+            if (!badgeEl) return;
+
+            if (scopeStorageKey || getPlan() === 'monthly') {
+                badgeEl.textContent = 'Pro Unlimited';
+                return;
+            }
+
+            if (getPlan() === 'pack5') {
+                const credits = getPackCredits() || 0;
+                badgeEl.textContent = credits > 0 ? `${credits} of 5 left` : '5-Pack Empty';
+                return;
+            }
+
+            badgeEl.textContent = 'Preview';
+        }
 
         function triggerHaptic(ms = 10) {
             try {
@@ -1228,10 +1306,26 @@
             ingestSharedChangeRequest();
 
             const params = new URLSearchParams(window.location.search);
-            if (params.get('success') === 'true') {
-                localStorage.setItem('scopeShieldVIP', 'true');
+            const packParam = params.get('pack');
+            const planParam = params.get('plan');
+            const successParam = params.get('success');
+            let didUpdateAccessFromUrl = false;
+
+            if (packParam === '5') {
+                const totalCredits = grantPackCredits(PACK_SIZE);
+                didUpdateAccessFromUrl = true;
+                showToast(`5-Pack active: ${totalCredits} scopes ready`, 'success');
+            } else if (planParam === 'monthly' || successParam === 'true') {
+                grantMonthlyAccess();
+                didUpdateAccessFromUrl = true;
+                showToast('Monthly subscription unlocked', 'success');
+            }
+
+            if (didUpdateAccessFromUrl) {
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
+
+            updateTierStatusBadge();
 
             const guestScope = sessionStorage.getItem(GUEST_SCOPE_KEY);
             if (!scopeStorageKey && guestScope) {
@@ -1270,11 +1364,19 @@
         let activeGeneration;
 
         function isUnlocked() {
-            return Boolean(scopeStorageKey) || localStorage.getItem('scopeShieldVIP') === 'true';
+            if (Boolean(scopeStorageKey) || getPlan() === 'monthly') {
+                return true;
+            }
+            if (getPlan() === 'pack5') {
+                return (getPackCredits() || 0) > 0;
+            }
+            return localStorage.getItem('scopeShieldVIP') === 'true';
         }
 
         function applyPaywallState() {
             const unlocked = isUnlocked();
+            syncPaywallCopy();
+            updateTierStatusBadge();
             if (!paywallOverlay || !generatedContent || !actionButtons) return;
             paywallOverlay.classList.toggle('hidden', unlocked);
             generatedContent.classList.toggle('blurred-results', !unlocked);
@@ -1295,11 +1397,11 @@
         window.removePaywall = () => {
             const code = prompt("Enter your Unlock Code:");
             if (code === "SCOPE-PRO-5") {
-                localStorage.setItem('scopeShieldVIP', 'true');
+                const totalCredits = grantPackCredits(PACK_SIZE);
                 triggerHaptic(15);
                 runWithViewTransition(() => applyPaywallState());
                 syncSavedScope();
-                showToast("Scope unlocked", "success");
+                showToast(`5-Pack unlocked (${totalCredits} scopes)`, "success");
             } else if (code !== null) {
                 showToast("Invalid unlock code", "error");
             }
@@ -1324,6 +1426,7 @@
             if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
             scopeStorageKey = nextStorageKey;
             submitBtn.disabled = Boolean(activeGeneration);
+            updateTierStatusBadge();
 
             if (!nextStorageKey) {
                 clearSavedDraft({ resetFields: true });
@@ -1417,6 +1520,7 @@
                     showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not generate a scope. Please try again.', 'error');
                     return;
                 }
+                consumePackCreditIfApplicable();
                 runWithViewTransition(() => {
                     renderResults(result);
                     syncSavedScope();
@@ -1424,7 +1528,12 @@
                 });
                 triggerHaptic(14);
                 resultsWrapper.scrollIntoView({ block: 'start' });
-                showToast(isUnlocked() ? 'Scope generated successfully.' : 'Scope preview ready — unlock to view full text.', 'success');
+                if (!scopeStorageKey && getPlan() === 'pack5') {
+                    const left = getPackCredits() || 0;
+                    showToast(left > 0 ? `Scope generated (${left} of 5 left)` : '5-Pack used up — unlock to view full text.', 'success');
+                } else {
+                    showToast(isUnlocked() ? 'Scope generated successfully.' : 'Scope preview ready — unlock to view full text.', 'success');
+                }
             } catch {
                 if (!generation.signal.aborted) showToast('Could not generate a scope. Please try again.', 'error');
             } finally {
