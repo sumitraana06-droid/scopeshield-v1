@@ -837,7 +837,8 @@
                     <div>
                         <div class="flex items-center justify-between mb-2">
                             <label for="notes" class="mb-0">Job Site Notes *</label>
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button type="button" id="dictateBtn" onclick="toggleVoiceDictation()" class="dropbox-text text-xs font-bold uppercase tracking-wider underline cursor-pointer no-print">🎤 Dictate</button>
                                 <button type="button" onclick="pasteClipboardToNotes()" class="dropbox-text text-xs font-bold uppercase tracking-wider underline cursor-pointer no-print">📋 Paste Change Text</button>
                                 <span id="draftSavedBadge" class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] opacity-0">Draft saved</span>
                             </div>
@@ -1974,6 +1975,142 @@
             triggerHaptic(10);
             populatePrintHeader();
             window.print();
+        };
+
+        // --- Cross-Tab Instant Sync via BroadcastChannel (Theme & Shared Notes) ---
+        const scopeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('scopeShieldSync') : null;
+
+        function broadcastTabEvent(payload) {
+            try {
+                scopeChannel?.postMessage(payload);
+            } catch {}
+        }
+
+        if (scopeChannel) {
+            scopeChannel.onmessage = (event) => {
+                const msg = event?.data;
+                if (!msg || typeof msg !== 'object') return;
+
+                if (msg.type === 'theme' && (msg.theme === 'dark' || msg.theme === 'light')) {
+                    applyTheme(msg.theme);
+                } else if (msg.type === 'shared_notes' && typeof msg.notes === 'string' && msg.notes.trim()) {
+                    applyIncomingChangeNotes(msg.notes);
+                    showToast('Change request synced from another tab', 'success');
+                }
+            };
+        }
+
+        // --- On-Site Voice Dictation (Appends cleanly into #notes without overwriting) ---
+        let activeRecognition = null;
+        let isDictating = false;
+
+        function setDictateUi(recording) {
+            isDictating = recording;
+            const btn = document.getElementById('dictateBtn');
+            if (!btn) return;
+            btn.textContent = recording ? '⏹ Stop Dictating' : '🎤 Dictate';
+        }
+
+        window.toggleVoiceDictation = () => {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                showToast('Voice dictation is not supported in this browser', 'error');
+                return;
+            }
+
+            if (isDictating && activeRecognition) {
+                activeRecognition.stop();
+                return;
+            }
+
+            const notesEl = document.getElementById('notes');
+            const countEl = document.getElementById('charCount');
+            if (!notesEl) return;
+
+            const recognition = new SpeechRec();
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            const langMap = {
+                'English': 'en-US',
+                'Spanish': 'es-ES',
+                'French': 'fr-CA',
+                'German': 'de-DE'
+            };
+            const selectedLang = document.getElementById('language')?.value || 'English';
+            recognition.lang = langMap[selectedLang] || 'en-US';
+
+            const baseText = notesEl.value.trim();
+            const prefix = baseText ? baseText + ' ' : '';
+            let finalTranscript = '';
+
+            recognition.onstart = () => {
+                activeRecognition = recognition;
+                setDictateUi(true);
+                triggerHaptic(10);
+                showToast('Listening — speak job site notes...', 'success');
+            };
+
+            recognition.onresult = (event) => {
+                let interimTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0]?.transcript || '';
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                const combined = (prefix + finalTranscript + interimTranscript).trim().slice(0, 5000);
+                notesEl.value = combined;
+                if (countEl) {
+                    countEl.textContent = `${combined.length} / 5000`;
+                    countEl.style.color = combined.length >= 4900 ? 'var(--danger)' : 'var(--text-primary)';
+                }
+                saveFormDraft();
+            };
+
+            recognition.onerror = (event) => {
+                if (event?.error !== 'aborted') {
+                    showToast('Microphone unavailable or permission denied', 'error');
+                }
+            };
+
+            recognition.onend = () => {
+                activeRecognition = null;
+                setDictateUi(false);
+                const finalVal = (notesEl.value || '').trim();
+                if (finalVal) {
+                    saveFormDraft();
+                    broadcastTabEvent({ type: 'shared_notes', notes: finalVal });
+                }
+            };
+
+            try {
+                recognition.start();
+            } catch {
+                setDictateUi(false);
+                showToast('Could not start voice dictation', 'error');
+            }
+        };
+
+        // Hook cross-tab broadcast into theme toggle and shared change-request ingestion
+        const _prevToggleTheme = window.toggleTheme;
+        window.toggleTheme = () => {
+            _prevToggleTheme();
+            const activeTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+            broadcastTabEvent({ type: 'theme', theme: activeTheme });
+        };
+
+        const _prevIngestShared = ingestSharedChangeRequest;
+        ingestSharedChangeRequest = function wrappedIngestSharedChangeRequest() {
+            const params = new URLSearchParams(window.location.search);
+            const incomingText = (params.get('notes') || params.get('text') || params.get('shared_notes') || '').trim();
+            const incomingUrl = (params.get('url') || '').trim();
+            const combinedText = [incomingText, incomingUrl].filter(Boolean).join('\n').slice(0, 5000);
+            _prevIngestShared();
+            if (combinedText) {
+                broadcastTabEvent({ type: 'shared_notes', notes: combinedText });
+            }
         };
 
         document.getElementById('accountForm').addEventListener('submit', event => event.preventDefault());
