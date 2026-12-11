@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <title>Review &amp; approve | ScopeShield</title>
+    <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var isPhone = window.matchMedia('(max-width: 767px)').matches;
+            document.documentElement.className = isPhone ? 'dark' : 'light';
+            document.getElementById('themeColorMeta').setAttribute('content', isPhone ? '#0D0F12' : '#F7F5F2');
+        })();
+    </script>
+    <style>
+        :root { --bg: #F7F5F2; --surface: #FFFFFF; --subtle: #F1EFEA; --border: #D6D3CD; --text: #16181D; --text2: #5A5F6B; --accent: #0061FE; --accent-hover: #0050D1; --on-accent: #FFFFFF; --soft: rgba(0,97,254,0.10); --ok: #057A55; --bad: #E02424; --grid: rgba(22,24,29,0.035); --glow: rgba(0,97,254,0.06); }
+        html.dark { --bg: #0D0F12; --surface: #15181E; --subtle: #1C2028; --border: #2A303C; --text: #F3F4F6; --text2: #9CA3AF; --accent: #D4AF37; --accent-hover: #E5C158; --on-accent: #0D0F12; --soft: rgba(212,175,55,0.14); --ok: #10B981; --bad: #F87171; --grid: rgba(212,175,55,0.045); --glow: rgba(212,175,55,0.08); }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased;
+            background-color: var(--bg); background-image: radial-gradient(800px 380px at 50% -10%, var(--glow), transparent 65%), linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px); background-size: 100% 100%, 28px 28px, 28px 28px; }
+        .wrap { max-width: 640px; margin: 0 auto; }
+        .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: -0.03em; font-size: 15px; margin: 8px 4px 20px; }
+        .brand svg { color: var(--accent); }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 24px 48px -30px rgba(0,0,0,0.35); padding: 24px; animation: rise .8s cubic-bezier(.16,1,.3,1) both; }
+        .card + .card { margin-top: 14px; animation-delay: .1s; }
+        @keyframes rise { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+        .eyebrow { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text2); }
+        h1 { margin: 6px 0 0; font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.035em; }
+        .money { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+        .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+        .fact { background: var(--subtle); border: 1px solid var(--border); border-radius: 14px; padding: 12px; min-width: 0; }
+        .fact span { display: block; font-size: 11px; color: var(--text2); font-weight: 600; }
+        .fact strong { display: block; margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
+        .totals { margin-top: 12px; border-radius: 14px; padding: 12px 14px; background: var(--soft); font-size: 14px; display: grid; gap: 4px; }
+        .totals div { display: flex; justify-content: space-between; gap: 12px; }
+        .totals .grand { font-weight: 800; font-size: 16px; padding-top: 6px; border-top: 1px solid var(--border); margin-top: 4px; }
+        .doc { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); white-space: pre-wrap; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+        .from { margin-top: 16px; font-size: 13px; color: var(--text2); white-space: pre-wrap; }
+        label.field { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); margin-bottom: 8px; }
+        input[type=text] { width: 100%; font: 500 17px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; outline: none; transition: border-color .2s, box-shadow .2s; }
+        input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+        .consent { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+        .consent input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--accent); flex-shrink: 0; }
+        .btn { margin-top: 18px; width: 100%; min-height: 58px; border: 0; border-radius: 18px; background: var(--accent); color: var(--on-accent); font: 700 17px 'Plus Jakarta Sans', sans-serif; cursor: pointer; position: relative; overflow: hidden; box-shadow: 0 16px 34px -16px var(--accent); transition: transform .35s cubic-bezier(.16,1,.3,1), background-color .2s; }
+        .btn:hover { background: var(--accent-hover); transform: translateY(-2px); }
+        .btn:active { transform: scale(.97); }
+        .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+        .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); box-shadow: none; min-height: 48px; font-size: 15px; }
+        .error { color: var(--bad); font-size: 14px; font-weight: 600; margin: 12px 0 0; min-height: 1em; }
+        .small { font-size: 12px; color: var(--text2); line-height: 1.5; margin: 14px 0 0; }
+        .done { text-align: center; }
+        .check { width: 64px; height: 64px; border-radius: 50%; margin: 4px auto 14px; display: flex; align-items: center; justify-content: center; background: var(--ok); color: #fff; animation: pop .6s cubic-bezier(.16,1.4,.3,1) both; }
+        @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+        .receipt { margin-top: 16px; text-align: left; background: var(--subtle); border: 1px solid var(--border); border-radius: 14px; padding: 14px; font-size: 13px; display: grid; gap: 6px; }
+        .receipt div { display: flex; justify-content: space-between; gap: 12px; }
+        .receipt span:first-child { color: var(--text2); }
+        .receipt span:last-child { text-align: right; overflow-wrap: anywhere; }
+        .skeleton { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--subtle) 25%, var(--border) 50%, var(--subtle) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; margin-top: 10px; }
+        @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+        .powered { margin: 22px 4px 8px; text-align: center; font-size: 12px; color: var(--text2); }
+        .powered a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+        .powered a:hover { color: var(--accent); border-color: var(--accent); }
+        [hidden] { display: none !important; }
+        @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .card { padding: 20px; } h1 { font-size: 24px; } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+        @media print { body { background: #fff; color: #000; } .no-print { display: none !important; } .card { box-shadow: none; border-color: #ccc; } }
+    </style>
+</head>
+<body>
+<main class="wrap">
+    <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        ScopeShield
+    </div>
+
+    <section id="loading" class="card" aria-busy="true">
+        <p class="eyebrow">Loading</p>
+        <div class="skeleton" style="width: 70%"></div><div class="skeleton"></div><div class="skeleton" style="width: 85%"></div>
+    </section>
+
+    <section id="notFound" class="card" hidden>
+        <h1>Link not found</h1>
+        <p class="small">This approval link doesn't exist or was typed incorrectly. Ask your contractor to send it again.</p>
+    </section>
+
+    <section id="docCard" class="card" hidden>
+        <p class="eyebrow" id="docKind">Change order</p>
+        <h1 id="docTitle"></h1>
+        <div class="facts">
+            <div class="fact"><span>Price</span><strong id="docPrice" class="money"></strong></div>
+            <div class="fact"><span>Timeline</span><strong id="docTimeline"></strong></div>
+            <div class="fact"><span>Payment</span><strong id="docSplit"></strong></div>
+        </div>
+        <div id="docTotals" class="totals" hidden>
+            <div><span>Original contract</span><span id="tOriginal" class="money"></span></div>
+            <div><span>This change</span><span id="tChange" class="money"></span></div>
+            <div class="grand"><span>New contract total</span><span id="tTotal" class="money"></span></div>
+        </div>
+        <div id="docText" class="doc"></div>
+        <div id="docFrom" class="from" hidden></div>
+    </section>
+
+    <section id="signCard" class="card no-print" hidden>
+        <form id="approveForm" novalidate>
+            <label class="field" for="signerName">Type your full name to sign</label>
+            <input id="signerName" type="text" autocomplete="name" placeholder="Full name" required maxlength="120">
+            <label class="consent"><input id="consent" type="checkbox"> <span>I have read this document, I agree to it, and I agree to sign it electronically.</span></label>
+            <button id="approveBtn" class="btn" type="submit">Approve &amp; sign</button>
+            <p id="formError" class="error" role="alert"></p>
+            <p class="small">Your name, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record. Have a question instead? Contact your contractor before approving.</p>
+        </form>
+    </section>
+
+    <section id="doneCard" class="card done" hidden>
+        <div class="check" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+        <h1>Approved</h1>
+        <p class="small" style="margin-top: 6px">Your contractor can see this approval now. Keep a copy for your records.</p>
+        <div class="receipt">
+            <div><span>Signed by</span><span id="rName"></span></div>
+            <div><span>Date &amp; time</span><span id="rTime"></span></div>
+            <div><span>Reference</span><span id="rRef" class="money"></span></div>
+            <div><span>Document fingerprint</span><span id="rHash" class="money"></span></div>
+        </div>
+        <button class="btn secondary no-print" type="button" onclick="window.print()">Save or print a copy</button>
+    </section>
+
+    <footer class="powered no-print">
+        Secured by <a href="https://getscopeshield.app/?ref=approval" target="_blank" rel="noopener"><strong>ScopeShield</strong></a> · Scopes and signed change orders for contractors
+    </footer>
+</main>
+
+<script>
+    const id = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
+    const $ = s => document.getElementById(s);
+    let current = null;
+
+    function show(el, on = true) { el.hidden = !on; }
+    function fmtTime(iso) {
+        try { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch { return iso; }
+    }
+
+    function render(a) {
+        current = a;
+        $('docKind').textContent = a.mode === 'Change Order' ? 'Change order for your approval' : 'Scope of work for your approval';
+        $('docTitle').textContent = a.clientName ? `${a.title} · ${a.clientName}` : a.title;
+        $('docPrice').textContent = a.price || '—';
+        $('docTimeline').textContent = a.timeline || '—';
+        $('docSplit').textContent = a.paymentSplit || '—';
+        const c = a.contract;
+        show($('docTotals'), Boolean(c && c.original && c.total));
+        if (c) { $('tOriginal').textContent = c.original; $('tChange').textContent = c.change; $('tTotal').textContent = c.total; }
+        $('docText').textContent = a.document;
+        $('docFrom').textContent = a.contractor ? `From:\n${a.contractor}` : '';
+        show($('docFrom'), Boolean(a.contractor));
+        show($('loading'), false);
+        show($('docCard'));
+        if (a.status === 'approved' && a.approval) {
+            show($('signCard'), false);
+            $('rName').textContent = a.approval.name;
+            $('rTime').textContent = fmtTime(a.approval.approvedAt);
+            $('rRef').textContent = a.id.slice(0, 8).toUpperCase();
+            $('rHash').textContent = (a.documentHash || '').slice(0, 16);
+            show($('doneCard'));
+        } else {
+            show($('signCard'));
+        }
+    }
+
+    async function load() {
+        try {
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}`, { cache: 'no-store' });
+            const data = await r.json();
+            if (!r.ok || !data.approval) throw new Error();
+            render(data.approval);
+        } catch {
+            show($('loading'), false);
+            show($('notFound'));
+        }
+    }
+
+    $('approveForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const name = $('signerName').value.trim();
+        $('formError').textContent = '';
+        if (name.length < 2) { $('formError').textContent = 'Type your full name to sign.'; $('signerName').focus(); return; }
+        if (!$('consent').checked) { $('formError').textContent = 'Tick the box to confirm you agree.'; return; }
+        $('approveBtn').disabled = true;
+        $('approveBtn').textContent = 'Signing…';
+        try {
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/approve`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash }),
+            });
+            const data = await r.json();
+            if (!r.ok || !data.approval) throw new Error(data.error || 'Could not save your approval. Please try again.');
+            if (navigator.vibrate) navigator.vibrate(18);
+            render(data.approval);
+            $('doneCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) {
+            $('formError').textContent = err.message;
+            $('approveBtn').disabled = false;
+            $('approveBtn').textContent = 'Approve & sign';
+        }
+    });
+
+    load();
+</script>
+</body>
+</html>
