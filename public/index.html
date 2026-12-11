@@ -939,7 +939,7 @@
                     <h3 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] mb-2">Awaiting Input</h3>
                     <p class="text-[var(--text-secondary)] max-w-md">Your structured deliverables, out-of-scope boundaries, milestones, and client message will appear here.</p>
 
-                    <div class="mt-6 w-full max-w-xl text-left subtle-box p-4 no-print">
+                    <div id="sampleShowcase" class="mt-6 w-full max-w-xl text-left subtle-box p-4 no-print">
                         <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b">
                             <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before &amp; After Preview</span>
                             <button type="button" id="loadSampleBtn" onclick="loadSampleNote()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">
@@ -1570,8 +1570,10 @@
         }
 
         function syncEmptyStateControls() {
-            if (loadSampleBtn) {
-                loadSampleBtn.hidden = hasPaidAccess();
+            // Paying customers don't need the sale pitch: hide the sample box.
+            const sampleShowcase = document.getElementById('sampleShowcase');
+            if (sampleShowcase) {
+                sampleShowcase.hidden = hasPaidAccess();
             }
             if (alreadyPaidAccountNotice) {
                 alreadyPaidAccountNotice.hidden = hasPaidAccess();
