@@ -10,3 +10,9 @@
   to = "/.netlify/functions/generate-scope"
   status = 200
   force = true
+
+# Client approval links: /approve/<id> opens the approval page.
+[[redirects]]
+  from = "/approve/*"
+  to = "/approve.html"
+  status = 200

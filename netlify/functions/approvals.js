@@ -1,0 +1,181 @@
+import { getStore } from '@netlify/blobs';
+import { createHash, randomBytes } from 'node:crypto';
+import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitlements.js';
+import { json } from '../lib/security.js';
+
+// Client approval links.
+//
+// A paying contractor turns a finished scope into a link. The client opens it
+// on any phone, types their name, ticks the consent box and taps Approve. We
+// keep an audit record of what was approved (the exact text and its SHA-256
+// fingerprint), who typed their name, when, from which IP address and device.
+// That is the evidence electronic-signature laws such as the US ESIGN Act /
+// UETA and Canada's provincial electronic commerce acts look for: intent to
+// sign, consent to do business electronically, and a record tied to the
+// document. It is not legal advice; contractors should confirm local rules.
+
+const MAX_TEXT = 20000;
+const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+
+const approvals = () => getStore({ name: 'approvals', consistency: 'strong' });
+const ownerIndex = () => getStore({ name: 'approvals-by-owner', consistency: 'strong' });
+
+const clean = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const fingerprint = text => createHash('sha256').update(text, 'utf8').digest('hex');
+const ownerKey = email => encodeURIComponent(normalizeEmail(email));
+
+function publicView(record) {
+    return {
+        id: record.id,
+        status: record.status,
+        title: record.title,
+        mode: record.mode,
+        clientName: record.clientName,
+        price: record.price,
+        timeline: record.timeline,
+        paymentSplit: record.paymentSplit,
+        contract: record.contract,
+        document: record.document,
+        contractor: record.contractor,
+        documentHash: record.documentHash,
+        createdAt: record.createdAt,
+        approval: record.approval
+            ? { name: record.approval.name, approvedAt: record.approval.approvedAt }
+            : null,
+    };
+}
+
+async function createApproval(request) {
+    const user = await getVerifiedUser(request);
+    if (!user) return json({ error: 'Sign in to send approval links.' }, 401);
+    const access = await resolveAccess(user);
+    if (access.plan === 'none' && !access.record?.packSessions?.length) {
+        return json({ error: 'Approval links are part of ScopeShield Premium.' }, 402);
+    }
+
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+
+    const document = clean(body.document, MAX_TEXT);
+    if (document.length < 20) return json({ error: 'Generate a scope before sending it for approval.' }, 400);
+
+    const id = randomBytes(16).toString('base64url');
+    const record = {
+        id,
+        owner: user.email,
+        status: 'pending',
+        title: clean(body.title, 140) || 'Scope of work',
+        mode: body.mode === 'Change Order' ? 'Change Order' : 'New Scope',
+        clientName: clean(body.clientName, 120),
+        price: clean(body.price, 60),
+        timeline: clean(body.timeline, 120),
+        paymentSplit: clean(body.paymentSplit, 120),
+        contract: body.contract && typeof body.contract === 'object' ? {
+            original: clean(body.contract.original, 60),
+            change: clean(body.contract.change, 60),
+            total: clean(body.contract.total, 60),
+        } : null,
+        contractor: clean(body.contractor, 400),
+        document,
+        documentHash: fingerprint(document),
+        createdAt: new Date().toISOString(),
+        approval: null,
+    };
+
+    await approvals().setJSON(id, record, { onlyIfNew: true });
+
+    // Keep a short list per contractor so the app can show statuses.
+    const index = ownerIndex();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const existing = await index.getWithMetadata(ownerKey(user.email), { type: 'json' });
+        const ids = [id, ...((existing?.data?.ids) || [])].slice(0, 100);
+        const result = existing
+            ? await index.setJSON(ownerKey(user.email), { ids }, { onlyIfMatch: existing.etag })
+            : await index.setJSON(ownerKey(user.email), { ids }, { onlyIfNew: true });
+        if (result.modified) break;
+    }
+
+    const url = new URL(`/approve/${id}`, request.url).href;
+    return json({ id, url, approval: publicView(record) }, 201);
+}
+
+async function listMine(request) {
+    const user = await getVerifiedUser(request);
+    if (!user) return json({ error: 'Sign in to see your approvals.' }, 401);
+    const entry = await ownerIndex().get(ownerKey(user.email), { type: 'json' });
+    const ids = (entry?.ids || []).slice(0, 30);
+    const records = await Promise.all(ids.map(id => approvals().get(id, { type: 'json' })));
+    return json({
+        approvals: records.filter(Boolean).map(record => ({
+            id: record.id,
+            status: record.status,
+            title: record.title,
+            clientName: record.clientName,
+            price: record.price,
+            createdAt: record.createdAt,
+            approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt } : null,
+            url: new URL(`/approve/${record.id}`, request.url).href,
+        })),
+    });
+}
+
+async function readOne(id, request) {
+    const record = await approvals().get(id, { type: 'json' });
+    if (!record) return json({ error: 'This approval link was not found.' }, 404);
+    return json({ approval: publicView(record) });
+}
+
+async function approve(id, request, context) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+    const name = clean(body.name, 120);
+    if (name.length < 2) return json({ error: 'Type your full name to approve.' }, 400);
+    if (body.consent !== true) return json({ error: 'Tick the box to confirm you agree.' }, 400);
+
+    const store = approvals();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const existing = await store.getWithMetadata(id, { type: 'json' });
+        if (!existing) return json({ error: 'This approval link was not found.' }, 404);
+        const record = existing.data;
+        if (record.status === 'approved') return json({ approval: publicView(record), alreadyApproved: true });
+        if (body.documentHash && body.documentHash !== record.documentHash) {
+            return json({ error: 'This document changed. Reload the page and review it again.' }, 409);
+        }
+        record.status = 'approved';
+        record.approval = {
+            name,
+            approvedAt: new Date().toISOString(),
+            ip: request.headers.get('x-nf-client-connection-ip') || context?.ip || '',
+            userAgent: clean(request.headers.get('user-agent'), 300),
+            consentText: 'I have read this document, agree to it, and agree to sign it electronically.',
+            documentHash: record.documentHash,
+        };
+        const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
+        if (result.modified) return json({ approval: publicView(record) });
+    }
+    return json({ error: 'Could not save your approval. Please try again.' }, 503);
+}
+
+export default async (request, context) => {
+    const id = context?.params?.id;
+    const isApprove = new URL(request.url).pathname.endsWith('/approve');
+    try {
+        if (!id) {
+            if (request.method === 'POST') return await createApproval(request);
+            if (request.method === 'GET') return await listMine(request);
+            return json({ error: 'Method not allowed.' }, 405);
+        }
+        if (!ID_PATTERN.test(id)) return json({ error: 'This approval link was not found.' }, 404);
+        if (isApprove) {
+            if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+            return await approve(id, request, context);
+        }
+        if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+        return await readOne(id, request);
+    } catch (error) {
+        console.error('Approvals error', error?.message);
+        return json({ error: 'Something went wrong. Please try again.' }, 503);
+    }
+};
+
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve'] };

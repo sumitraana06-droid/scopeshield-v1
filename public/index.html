@@ -660,10 +660,48 @@
         @keyframes listenPulse { 0% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 0 var(--accent-soft); } 100% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 14px transparent; } }
         #notes.is-listening { border-color: var(--accent); animation: listenPulse 1.6s ease-out infinite; }
 
+        /* ===== Three-step layout ===== */
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+        .step-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+        .step-num { width: 30px; height: 30px; flex-shrink: 0; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font: 800 14px 'Plus Jakarta Sans', sans-serif; background: var(--accent); color: var(--accent-contrast); box-shadow: 0 8px 18px -10px var(--accent); }
+        .step-title { font-size: 1.125rem; font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; }
+        .step-sub { margin-top: 2px; font-size: 0.8125rem; color: var(--text-secondary); }
+        .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--bg-subtle); border: 1px solid var(--border-color); }
+        .segmented button { min-height: 44px; border-radius: 10px; font-weight: 700; font-size: 0.875rem; color: var(--text-secondary); cursor: pointer; transition: background-color .25s ease, color .25s ease, box-shadow .25s ease, transform .2s ease; }
+        .segmented button[aria-pressed="true"] { background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 8px 18px -12px rgba(0,0,0,.4); }
+        .field-label, label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.08em; }
+        .notes-wrap { border: 1px solid var(--border-color); border-radius: 14px; background: var(--bg-surface); transition: border-color .2s ease, box-shadow .2s ease; }
+        .notes-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+        .notes-wrap .input-field { border: 0; box-shadow: none; transform: none; background: transparent; min-height: 130px; }
+        .notes-tools { display: flex; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid var(--border-color); }
+        .tool-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 12px; font-size: 0.8125rem; font-weight: 700; color: var(--text-primary); background: var(--bg-subtle); border: 1px solid var(--border-color); cursor: pointer; transition: transform .3s cubic-bezier(.16,1,.3,1), background-color .2s ease, border-color .2s ease; }
+        .tool-btn:hover { border-color: var(--accent); }
+        .tool-btn.tool-primary { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+        .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .choice-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; color: var(--text-secondary); border: 1px solid var(--border-color); background: var(--bg-surface); cursor: pointer; transition: all .25s cubic-bezier(.16,1,.3,1); }
+        .choice-chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+        .contract-totals { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); display: grid; gap: 4px; font-size: 0.875rem; animation: riseIn .5s cubic-bezier(.16,1,.3,1) both; }
+        .contract-totals > div { display: flex; justify-content: space-between; gap: 12px; }
+        .contract-totals .grand { font-weight: 800; padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--border-color); }
+        .more-card { padding: 0; }
+        .more-card summary { list-style: none; cursor: pointer; padding: 16px 20px; font-size: 0.875rem; font-weight: 700; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; }
+        .more-card summary::-webkit-details-marker { display: none; }
+        .more-card summary::after { content: "+"; font-size: 1.25rem; font-weight: 500; transition: transform .3s ease; }
+        .more-card[open] summary::after { transform: rotate(45deg); }
+        .privacy-line { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.75rem; color: var(--text-secondary); padding-top: 4px; }
+        .approval-panel { margin: 0 0 16px; padding: 16px; border-radius: 18px; border: 1px solid var(--border-color); background: var(--bg-subtle); animation: riseIn .6s cubic-bezier(.16,1,.3,1) both; }
+        .approval-state { font-weight: 800; letter-spacing: -0.02em; display: inline-flex; align-items: center; gap: 8px; }
+        .approval-state::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: statusPulse 1.6s ease-out infinite; }
+        .approval-panel.is-approved { border-color: var(--success); }
+        .approval-panel.is-approved .approval-state { color: var(--success); }
+        .approval-panel.is-approved .approval-state::before { background: var(--success); animation: none; }
+        @keyframes statusPulse { 0% { box-shadow: 0 0 0 0 var(--accent-soft); } 100% { box-shadow: 0 0 0 10px transparent; } }
+        .approval-link { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px dashed var(--border-color); font-size: 0.75rem; overflow-wrap: anywhere; color: var(--text-secondary); }
+
         /* Phone layout: compact header, icon buttons, thumb-reach Generate button */
         @media (max-width: 767px) {
             body { padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); }
-            header .brand-heading { font-size: 2.5rem; }
+            header .brand-heading { font-size: 1.5rem; }
             header .header-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
             header .header-actions > button { justify-content: center; padding: 0.75rem 0.5rem; min-height: 48px; }
             header .header-actions .btn-label { display: none; }
@@ -804,6 +842,13 @@
                     </div>
                 </div>
 
+                <div class="subtle-box p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Signatures</p>
+                        <button type="button" onclick="loadApprovalList()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text cursor-pointer">Refresh</button>
+                    </div>
+                    <ul id="approvalList" class="space-y-2 text-sm"><li class="text-[var(--text-secondary)]">Sign in to see what clients have signed.</li></ul>
+                </div>
             </div>
 
             <div class="pt-6 border-t border-[var(--border-color)] flex items-center justify-between gap-3">
@@ -816,23 +861,17 @@
     <div class="max-w-7xl mx-auto">
         
         <!-- Header -->
-        <header class="mb-10 md:mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 border-b pb-7 animate-fade-up">
-            <div>
-                <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest subtle-box dropbox-text mb-3">
-                    <span class="w-2 h-2 rounded-full" style="background-color: var(--accent);"></span>
-                    <span>Field-Ready Scope & Change Order Engine</span>
-                    <span id="tierStatusBadge" class="font-mono-num px-2 py-0.5 rounded-full text-[10px]" style="background-color: var(--bg-surface); color: var(--text-primary);">Preview</span>
-                </div>
-                <h1 class="brand-heading text-5xl md:text-6xl font-black tracking-tighter text-[var(--text-primary)] mb-2.5 flex items-center gap-3">
-                    <svg class="w-10 h-10 shrink-0 dropbox-text" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-                        <path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/>
-                        <path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <header class="app-bar mb-6 md:mb-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-fade-up">
+            <div class="flex flex-col gap-1.5">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-7 h-7 shrink-0 dropbox-text" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                        <path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
+                        <path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <span>ScopeShield.</span>
-                </h1>
-                <p class="text-base md:text-xl text-[var(--text-secondary)] font-medium max-w-2xl leading-relaxed tracking-tight">
-                    Stop scope creep. Generate instant, textable boundaries from the job site.
-                </p>
+                    <h1 class="brand-heading text-2xl md:text-3xl text-[var(--text-primary)]">ScopeShield</h1>
+                    <span id="tierStatusBadge" class="font-mono-num px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider dropbox-text" style="background-color: var(--accent-soft);">Preview</span>
+                </div>
+                <p class="text-sm md:text-base text-[var(--text-secondary)] font-medium tracking-tight">Turn "while you're here…" into a signed change order in under a minute.</p>
             </div>
 
             <!-- Theme, App Install & Quick Controls -->
@@ -845,9 +884,9 @@
                     <span id="themeIcon" class="leading-none inline-flex"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
                     <span id="themeLabel" class="btn-label">Dark Mode</span>
                 </button>
-                <button type="button" onclick="openQuickDrawer()" aria-label="Quick drawer" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
+                <button type="button" onclick="openQuickDrawer()" aria-label="Tools and approvals" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
-                    <span class="btn-label">Quick Drawer</span>
+                    <span class="btn-label">Tools</span>
                 </button>
                 <button type="button" id="newScopeBtn" onclick="startNewScope()" aria-label="New scope" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
@@ -861,15 +900,7 @@
             
             <!-- Left Column: Input Form -->
             <div id="leftPanel" class="lg:col-span-5 desktop-pane pr-0 lg:pr-2 animate-fade-up delay-1">
-                <!-- Privacy Promise -->
-                <div class="surface-card p-5 mb-6 flex items-start gap-4">
-                    <span class="text-2xl animate-float dropbox-text inline-flex"><svg class="ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-                    <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
-                        <strong class="text-[var(--text-primary)]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
-                    </p>
-                </div>
-
-                <section class="surface-card mb-6 p-5 no-print" aria-labelledby="accountHeading">
+                <section class="surface-card mb-4 p-5 no-print account-card" aria-labelledby="accountHeading">
                     <h2 id="accountHeading" class="text-lg font-bold">ScopeShield account</h2>
                     <p id="accountStatus" role="status" class="mt-2 text-sm text-[var(--text-secondary)]">Loading secure sign-in…</p>
                     <p id="alreadyPaidAccountNotice" class="mt-2 text-xs font-bold text-[var(--text-primary)] leading-relaxed">
@@ -904,98 +935,129 @@
                     </div>
                 </section>
 
-                <form id="scopeForm" class="space-y-6">
-                    
-                    <!-- Row 1: Mode & Client -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="mode">Mode *</label>
-                            <select id="mode" class="input-field cursor-pointer" required>
-                                <option value="New Scope">New Scope of Work</option>
-                                <option value="Change Order">Client Asked for Extra Work</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="client_name">Client / Project</label>
-                            <input type="text" id="client_name" placeholder="Optional" class="input-field">
-                        </div>
-                    </div>
+                <form id="scopeForm" class="space-y-4">
 
-                    <!-- Row 2: Localization -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="language">Language</label>
-                            <select id="language" class="input-field cursor-pointer">
-                                <option value="English">English</option>
-                                <option value="Spanish">Spanish</option>
-                                <option value="French">French</option>
-                                <option value="German">German</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label for="tone">Email Tone</label>
-                            <select id="tone" class="input-field cursor-pointer">
-                                <option value="Firm & Polite">Firm & Polite (Direct)</option>
-                                <option value="Collaborative">Collaborative (Options)</option>
-                                <option value="Office Manager">Office Manager (Admin)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Row 3: Pricing, Timeline & Payment Split -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
-                            <label for="price">Total Rate *</label>
-                            <input type="text" id="price" placeholder="$2,500" required class="input-field font-mono-num">
-                            <div class="flex flex-wrap gap-1.5 mt-1.5 no-print">
-                                <button type="button" onclick="applyFieldPreset('price', '$500')" class="preset-chip font-mono-num">$500</button>
-                                <button type="button" onclick="applyFieldPreset('price', '$1,500')" class="preset-chip font-mono-num">$1.5k</button>
-                                <button type="button" onclick="applyFieldPreset('price', '$2,500')" class="preset-chip font-mono-num">$2.5k</button>
-                                <button type="button" onclick="applyFieldPreset('price', '$5,000')" class="preset-chip font-mono-num">$5k</button>
+                    <!-- Step 1: what changed -->
+                    <section class="surface-card step-card p-5 md:p-6" aria-labelledby="step1Title">
+                        <div class="step-head">
+                            <span class="step-num" aria-hidden="true">1</span>
+                            <div>
+                                <h2 id="step1Title" class="step-title">What changed?</h2>
+                                <p class="step-sub">Talk it through, paste the client's text, or type.</p>
                             </div>
                         </div>
-                        <div>
-                            <label for="timeline">Timeline *</label>
-                            <input type="text" id="timeline" placeholder="2 Weeks" required class="input-field">
-                            <div class="flex flex-wrap gap-1.5 mt-1.5 no-print">
-                                <button type="button" onclick="applyFieldPreset('timeline', 'Same Day')" class="preset-chip">1 Day</button>
-                                <button type="button" onclick="applyFieldPreset('timeline', '3 Days')" class="preset-chip">3 Days</button>
-                                <button type="button" onclick="applyFieldPreset('timeline', '1 Week')" class="preset-chip">1 Wk</button>
-                                <button type="button" onclick="applyFieldPreset('timeline', '2 Weeks')" class="preset-chip">2 Wks</button>
+                        <div class="segmented no-print" role="group" aria-label="Document type">
+                            <button type="button" data-set-mode="Change Order" aria-pressed="false">Change order</button>
+                            <button type="button" data-set-mode="New Scope" aria-pressed="true">New job scope</button>
+                        </div>
+                        <select id="mode" class="sr-only" required tabindex="-1" aria-hidden="true">
+                            <option value="New Scope">New Scope of Work</option>
+                            <option value="Change Order">Client Asked for Extra Work</option>
+                        </select>
+                        <div class="mt-4">
+                            <label for="client_name">Client or job</label>
+                            <input type="text" id="client_name" placeholder="e.g. Jane R. — 14 Oak St" autocomplete="off" class="input-field">
+                        </div>
+                        <div class="mt-4">
+                            <label for="notes">What they asked for *</label>
+                            <div class="notes-wrap">
+                                <textarea id="notes" rows="5" maxlength="5000" required placeholder="&quot;Can you add 4 pot lights in the hallway and swap the vanity faucet while you're here?&quot;" class="input-field resize-none"></textarea>
+                                <div class="notes-tools no-print">
+                                    <button type="button" id="dictateBtn" onclick="toggleVoiceDictation()" class="tool-btn tool-primary"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="dictate-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="dictateLabel">Dictate</span></button>
+                                    <button type="button" onclick="pasteClipboardToNotes()" class="tool-btn"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Paste text</button>
+                                    <span class="flex-1"></span>
+                                    <span id="draftSavedBadge" class="text-[11px] font-semibold text-[var(--text-secondary)] opacity-0">Saved</span>
+                                    <span id="charCount" class="text-[11px] font-bold font-mono-num text-[var(--text-secondary)]">0 / 5000</span>
+                                </div>
                             </div>
                         </div>
-                        <div>
-                            <label for="payment_split">Payment Split</label>
-                            <select id="payment_split" class="input-field cursor-pointer">
+                    </section>
+
+                    <!-- Step 2: price and timing -->
+                    <section class="surface-card step-card p-5 md:p-6" aria-labelledby="step2Title">
+                        <div class="step-head">
+                            <span class="step-num" aria-hidden="true">2</span>
+                            <div>
+                                <h2 id="step2Title" class="step-title">Price &amp; timing</h2>
+                                <p class="step-sub">Locked into the document exactly as you type it.</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="price" id="priceLabel">Price *</label>
+                                <input type="text" id="price" placeholder="$850" required inputmode="decimal" class="input-field font-mono-num">
+                                <div class="flex flex-wrap gap-1.5 mt-2 no-print">
+                                    <button type="button" onclick="applyFieldPreset('price', '$500')" class="preset-chip font-mono-num">$500</button>
+                                    <button type="button" onclick="applyFieldPreset('price', '$1,500')" class="preset-chip font-mono-num">$1.5k</button>
+                                    <button type="button" onclick="applyFieldPreset('price', '$2,500')" class="preset-chip font-mono-num">$2.5k</button>
+                                    <button type="button" onclick="applyFieldPreset('price', '$5,000')" class="preset-chip font-mono-num">$5k</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="timeline">Timeline *</label>
+                                <input type="text" id="timeline" placeholder="3 days" required class="input-field">
+                                <div class="flex flex-wrap gap-1.5 mt-2 no-print">
+                                    <button type="button" onclick="applyFieldPreset('timeline', 'Same Day')" class="preset-chip">Today</button>
+                                    <button type="button" onclick="applyFieldPreset('timeline', '3 Days')" class="preset-chip">3 days</button>
+                                    <button type="button" onclick="applyFieldPreset('timeline', '1 Week')" class="preset-chip">1 wk</button>
+                                    <button type="button" onclick="applyFieldPreset('timeline', '2 Weeks')" class="preset-chip">2 wks</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <p class="field-label" id="splitLabel">Payment</p>
+                            <div class="chip-row no-print" role="group" aria-labelledby="splitLabel">
+                                <button type="button" class="choice-chip" data-split="50% Upfront / 50% on Completion" aria-pressed="true">50 / 50</button>
+                                <button type="button" class="choice-chip" data-split="100% Upfront" aria-pressed="false">100% upfront</button>
+                                <button type="button" class="choice-chip" data-split="33% Upfront / 33% Midway / 34% Final" aria-pressed="false">3 milestones</button>
+                                <button type="button" class="choice-chip" data-split="Custom (See Raw Notes)" aria-pressed="false">Custom</button>
+                            </div>
+                            <select id="payment_split" class="sr-only" tabindex="-1" aria-hidden="true">
                                 <option value="50% Upfront / 50% on Completion">50% / 50%</option>
                                 <option value="100% Upfront">100% Upfront</option>
                                 <option value="33% Upfront / 33% Midway / 34% Final">33% / 33% / 34%</option>
                                 <option value="Custom (See Raw Notes)">Custom</option>
                             </select>
                         </div>
-                    </div>
-
-                    <!-- Raw Notes -->
-                    <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <label for="notes" class="mb-0">Job Site Notes *</label>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <button type="button" id="dictateBtn" onclick="toggleVoiceDictation()" class="dropbox-text text-xs font-bold uppercase tracking-wider cursor-pointer no-print inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="dictate-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="dictateLabel">Dictate</span></button>
-                                <button type="button" onclick="pasteClipboardToNotes()" class="dropbox-text text-xs font-bold uppercase tracking-wider cursor-pointer no-print inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Paste Change Text</button>
-                                <span id="draftSavedBadge" class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] opacity-0">Draft saved</span>
+                        <div id="originalContractField" class="mt-4" hidden>
+                            <label for="original_contract">Original contract amount</label>
+                            <input type="text" id="original_contract" placeholder="$12,000 (optional)" inputmode="decimal" class="input-field font-mono-num">
+                            <div id="contractTotals" class="contract-totals" hidden aria-live="polite">
+                                <div><span>Original</span><span id="ctOriginal" class="font-mono-num"></span></div>
+                                <div><span>This change</span><span id="ctChange" class="font-mono-num"></span></div>
+                                <div class="grand"><span>New contract total</span><span id="ctTotal" class="font-mono-num"></span></div>
                             </div>
                         </div>
-                        <textarea id="notes" rows="5" maxlength="5000" required placeholder="What did the client just ask for? Type messy notes here or share a text/WhatsApp message... (Ctrl/Cmd + Enter to generate)" class="input-field resize-none"></textarea>
-                        <div class="flex justify-between items-center mt-2.5">
-                            <p class="text-xs text-[var(--text-secondary)] uppercase tracking-wider font-semibold">Max 5,000 chars · ⌘/Ctrl+Enter</p>
-                            <p id="charCount" class="text-xs font-bold font-mono-num text-[var(--text-primary)]">0 / 5000</p>
+                    </section>
+
+                    <details class="surface-card more-card no-print">
+                        <summary>Message language &amp; tone</summary>
+                        <div class="grid grid-cols-2 gap-3 px-5 pb-5">
+                            <div>
+                                <label for="language">Language</label>
+                                <select id="language" class="input-field cursor-pointer">
+                                    <option value="English">English</option>
+                                    <option value="Spanish">Spanish</option>
+                                    <option value="French">French</option>
+                                    <option value="German">German</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="tone">Tone</label>
+                                <select id="tone" class="input-field cursor-pointer">
+                                    <option value="Firm & Polite">Firm &amp; polite</option>
+                                    <option value="Collaborative">Collaborative</option>
+                                    <option value="Office Manager">Office manager</option>
+                                </select>
+                            </div>
                         </div>
-                    </div>
+                    </details>
 
                     <button type="submit" id="submitBtn" class="sheen w-full dropbox-blue font-semibold py-4 px-6 rounded-[12px] flex justify-center items-center gap-3 text-base md:text-lg hover-lift border border-transparent cursor-pointer">
-                        <span id="btnText">Generate Scope Boundaries</span>
+                        <span id="btnText">Build scope</span>
                         <svg id="btnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
+                    <p class="privacy-line"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> We never train AI on your client data. Your notes aren't stored.</p>
                 </form>
             </div>
 
@@ -1104,6 +1166,23 @@
                         <!-- Content dynamically injected here -->
                     </div>
 
+                    <!-- Approval status for the link sent to the client -->
+                    <div id="approvalPanel" class="approval-panel no-print" hidden aria-live="polite">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p id="approvalState" class="approval-state">Waiting for client</p>
+                                <p id="approvalDetail" class="text-sm text-[var(--text-secondary)] mt-1">Link ready. Send it by text — they approve with one tap.</p>
+                            </div>
+                            <button type="button" onclick="checkApprovalStatus(true)" class="tool-btn" aria-label="Check approval status"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                        </div>
+                        <div class="approval-link"><span id="approvalUrl" class="font-mono-num"></span></div>
+                        <div class="grid grid-cols-3 gap-2 mt-3" id="approvalActions">
+                            <button type="button" onclick="textApprovalLink()" class="tool-btn tool-primary justify-center"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Text it</button>
+                            <button type="button" onclick="shareApprovalLink()" class="tool-btn justify-center"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
+                            <button type="button" onclick="copyApprovalLink()" class="tool-btn justify-center"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>Copy</button>
+                        </div>
+                    </div>
+
                     <!-- Unlock panel shown under a locked preview -->
                     <div id="paywallOverlay" class="hidden z-10 flex flex-col items-center p-4 md:p-5 pt-10 no-print">
                         <div class="surface-card p-6 max-w-sm w-full text-center space-y-4">
@@ -1123,6 +1202,9 @@
                     </div>
 
                     <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
+                        <button type="button" id="sendApprovalBtn" onclick="sendForApproval()" class="sheen w-full dropbox-blue rounded-[16px] font-bold py-4 px-4 mb-3 flex items-center justify-center gap-2.5 text-base cursor-pointer">
+                            <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><span id="sendApprovalLabel">Send for signature</span>
+                        </button>
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>SMS</span>
@@ -1133,7 +1215,7 @@
                             <button type="button" onclick="printScope()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>Print / PDF</span>
                             </button>
-                            <button type="button" id="copyBtn" onclick="copyResults()" class="dropbox-blue rounded-[10px] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" id="copyBtn" onclick="copyResults()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy Text</span>
                             </button>
                         </div>
@@ -1306,6 +1388,7 @@
         window.openQuickDrawer = () => {
             triggerHaptic(8);
             document.getElementById('quickDrawerBackdrop').hidden = false;
+            if (typeof loadApprovalList === 'function') loadApprovalList();
         };
 
         window.closeQuickDrawer = () => {
@@ -1457,9 +1540,77 @@
             return [line1, line2].filter(Boolean).join('\n');
         }
 
+        // ---- Step controls: document type, payment chips, running contract total ----
+        function parseMoney(value) {
+            const cleaned = String(value || '').replace(/[^0-9.]/g, '');
+            if (!cleaned) return null;
+            const n = Number.parseFloat(cleaned);
+            return Number.isFinite(n) ? n : null;
+        }
+
+        function formatMoney(n, like = '$') {
+            const symbol = (String(like).match(/^[^0-9\s.,-]+/) || ['$'])[0];
+            const hasCents = Math.round(n * 100) % 100 !== 0;
+            return symbol + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+        }
+
+        function getContractTotals() {
+            if (document.getElementById('mode')?.value !== 'Change Order') return null;
+            const priceRaw = document.getElementById('price')?.value || '';
+            const originalRaw = document.getElementById('original_contract')?.value || '';
+            const original = parseMoney(originalRaw);
+            const change = parseMoney(priceRaw);
+            if (original === null || change === null) return null;
+            return {
+                original: formatMoney(original, originalRaw.trim() || priceRaw.trim()),
+                change: '+' + formatMoney(change, priceRaw.trim()),
+                total: formatMoney(original + change, originalRaw.trim() || priceRaw.trim()),
+            };
+        }
+
+        function syncFormControls() {
+            const mode = document.getElementById('mode')?.value || 'New Scope';
+            const isChange = mode === 'Change Order';
+            document.querySelectorAll('[data-set-mode]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.setMode === mode)));
+            const split = document.getElementById('payment_split')?.value;
+            document.querySelectorAll('[data-split]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.split === split)));
+            const originalField = document.getElementById('originalContractField');
+            if (originalField) originalField.hidden = !isChange;
+            const priceLabel = document.getElementById('priceLabel');
+            if (priceLabel) priceLabel.textContent = isChange ? 'Change price *' : 'Price *';
+            const btnTextEl = document.getElementById('btnText');
+            if (btnTextEl && !document.getElementById('submitBtn')?.disabled) {
+                btnTextEl.textContent = isChange ? 'Build change order' : 'Build scope';
+            }
+            const totals = getContractTotals();
+            const totalsEl = document.getElementById('contractTotals');
+            if (totalsEl) {
+                totalsEl.hidden = !totals;
+                if (totals) {
+                    document.getElementById('ctOriginal').textContent = totals.original;
+                    document.getElementById('ctChange').textContent = totals.change;
+                    document.getElementById('ctTotal').textContent = totals.total;
+                }
+            }
+        }
+
+        document.addEventListener('click', event => {
+            const modeBtn = event.target.closest?.('[data-set-mode]');
+            const splitBtn = event.target.closest?.('[data-split]');
+            if (modeBtn) {
+                document.getElementById('mode').value = modeBtn.dataset.setMode;
+                triggerHaptic(8);
+                saveFormDraft();
+            } else if (splitBtn) {
+                document.getElementById('payment_split').value = splitBtn.dataset.split;
+                triggerHaptic(8);
+                saveFormDraft();
+            }
+        });
+
         const DRAFT_KEY = 'scopeShieldFormDraft';
         const GUEST_SCOPE_KEY = 'scopeShieldGuestScope';
-        const FORM_FIELD_IDS = ['mode', 'client_name', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes'];
+        const FORM_FIELD_IDS = ['mode', 'client_name', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes', 'original_contract'];
 
         function clearSavedDraft({ resetFields = false } = {}) {
             localStorage.removeItem(DRAFT_KEY);
@@ -1471,6 +1622,7 @@
                 const formEl = document.getElementById('scopeForm');
                 const countEl = document.getElementById('charCount');
                 if (formEl) formEl.reset();
+                syncFormControls();
                 if (countEl) {
                     countEl.textContent = '0 / 5000';
                     countEl.style.color = 'var(--text-primary)';
@@ -1491,6 +1643,7 @@
                 clearTimeout(window._draftBadgeTimer);
                 window._draftBadgeTimer = setTimeout(() => badge.classList.add('opacity-0'), 1400);
             }
+            syncFormControls();
         }
 
         function restoreFormDraft() {
@@ -1509,6 +1662,7 @@
                 if (notesEl && countEl) {
                     countEl.textContent = `${notesEl.value.length} / 5000`;
                 }
+                syncFormControls();
             } catch (e) {
                 console.warn('Could not restore form draft:', e);
             }
@@ -1610,6 +1764,10 @@
 
             updateTierStatusBadge();
             syncEmptyStateControls();
+            syncFormControls();
+            activeApproval = readActiveApproval();
+            renderApprovalPanel();
+            if (activeApproval && activeApproval.status !== 'approved') startApprovalPolling();
 
             FORM_FIELD_IDS.forEach(id => {
                 const el = document.getElementById(id);
@@ -1673,6 +1831,7 @@
             paywallOverlay.classList.toggle('hidden', unlocked);
             generatedContent.inert = !unlocked;
             actionButtons.classList.toggle('hidden', !unlocked);
+            if (!unlocked) document.getElementById('approvalPanel')?.setAttribute('hidden', '');
         }
 
         let lastAnnouncedStatus = '';
@@ -1844,6 +2003,7 @@
             clearSavedDraft({ resetFields: true });
             generatedContent.innerHTML = '';
             resultLocked = true;
+            clearApproval();
             runWithViewTransition(() => setResultsVisible(false));
             triggerHaptic(8);
             showToast('Ready for a new scope', 'success');
@@ -1902,6 +2062,7 @@
                     return;
                 }
                 resultLocked = result.locked !== false;
+                clearApproval();
                 runWithViewTransition(() => {
                     renderResults(result);
                     syncSavedScope();
@@ -2230,6 +2391,11 @@
                 return result + "\n\n";
             };
 
+            const contractTotals = getContractTotals();
+            if (contractTotals) {
+                text += `CONTRACT TOTAL\nOriginal contract: ${contractTotals.original}\nThis change order: ${contractTotals.change}\nNew contract total: ${contractTotals.total}\n\n\n`;
+            }
+
             text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
             text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
             text += extractList("PAYMENT MILESTONES", "list-milestones", "$");
@@ -2324,6 +2490,178 @@
             triggerHaptic(10);
             populatePrintHeader();
             window.print();
+        };
+
+        // ---- Client signatures: send a link, the client signs on their phone ----
+        const APPROVAL_KEY = 'scopeShieldActiveApproval';
+        let activeApproval = null;
+        let approvalPollTimer = null;
+
+        function readActiveApproval() {
+            try { return JSON.parse(sessionStorage.getItem(APPROVAL_KEY) || 'null'); } catch { return null; }
+        }
+
+        function clearApproval() {
+            activeApproval = null;
+            sessionStorage.removeItem(APPROVAL_KEY);
+            clearInterval(approvalPollTimer);
+            renderApprovalPanel();
+        }
+
+        function renderApprovalPanel() {
+            const panel = document.getElementById('approvalPanel');
+            const sendBtn = document.getElementById('sendApprovalBtn');
+            if (!panel) return;
+            panel.hidden = !activeApproval;
+            if (sendBtn) sendBtn.hidden = Boolean(activeApproval);
+            if (!activeApproval) return;
+            const approved = activeApproval.status === 'approved';
+            panel.classList.toggle('is-approved', approved);
+            document.getElementById('approvalUrl').textContent = activeApproval.url;
+            document.getElementById('approvalState').textContent = approved ? 'Signed by client' : 'Waiting for signature';
+            document.getElementById('approvalDetail').textContent = approved
+                ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
+                : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
+        }
+
+        function approvalMessage() {
+            const client = (document.getElementById('client_name')?.value || '').trim().split(/[\s—-]/)[0];
+            const isChange = document.getElementById('mode')?.value === 'Change Order';
+            const price = (document.getElementById('price')?.value || '').trim();
+            const timeline = (document.getElementById('timeline')?.value || '').trim();
+            const what = isChange ? 'change order' : 'scope of work';
+            const facts = [price, timeline].filter(Boolean).join(', ');
+            return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You can read and sign it here: ${activeApproval?.url || ''}`;
+        }
+
+        window.sendForApproval = async () => {
+            if (!isUnlocked()) return;
+            if (!currentAccess.signedIn) {
+                showToast('Sign in to send documents for signature', 'error');
+                window.focusAccountSignIn('signin');
+                return;
+            }
+            const btn = document.getElementById('sendApprovalBtn');
+            const label = document.getElementById('sendApprovalLabel');
+            btn.disabled = true;
+            label.textContent = 'Creating secure link…';
+            try {
+                const mode = document.getElementById('mode')?.value;
+                const clientName = (document.getElementById('client_name')?.value || '').trim();
+                const response = await fetch('/api/approvals', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                    body: JSON.stringify({
+                        title: mode === 'Change Order' ? 'Change order' : 'Scope of work',
+                        mode,
+                        clientName,
+                        price: document.getElementById('price')?.value || '',
+                        timeline: document.getElementById('timeline')?.value || '',
+                        paymentSplit: document.getElementById('payment_split')?.value || '',
+                        contract: getContractTotals(),
+                        contractor: formatContractorSignatureLines(),
+                        document: buildFinalDocument(),
+                    }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
+                activeApproval = { id: data.id, url: data.url, status: 'pending' };
+                sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
+                triggerHaptic(16);
+                renderApprovalPanel();
+                startApprovalPolling();
+                showToast('Signing link ready — text it to your client', 'success');
+            } catch (err) {
+                showToast(err.message || 'Could not create the signing link.', 'error');
+            } finally {
+                btn.disabled = false;
+                label.textContent = 'Send for signature';
+            }
+        };
+
+        window.textApprovalLink = () => {
+            if (!activeApproval) return;
+            triggerHaptic(10);
+            window.location.href = `sms:?&body=${encodeURIComponent(approvalMessage())}`;
+        };
+
+        window.shareApprovalLink = async () => {
+            if (!activeApproval) return;
+            if (navigator.share) {
+                try { await navigator.share({ title: 'Please review and sign', text: approvalMessage() }); } catch {}
+            } else {
+                window.copyApprovalLink();
+            }
+        };
+
+        window.copyApprovalLink = async () => {
+            if (!activeApproval) return;
+            try {
+                await navigator.clipboard.writeText(activeApproval.url);
+                showToast('Signing link copied', 'success');
+            } catch {
+                showToast('Could not copy the link', 'error');
+            }
+        };
+
+        window.checkApprovalStatus = async (manual = false) => {
+            if (!activeApproval || !currentAccess.signedIn) return;
+            try {
+                const response = await fetch('/api/approvals', { headers: await authHeaders(), cache: 'no-store' });
+                if (!response.ok) return;
+                const { approvals = [] } = await response.json();
+                const match = approvals.find(a => a.id === activeApproval.id);
+                if (match?.status === 'approved' && activeApproval.status !== 'approved') {
+                    activeApproval = { ...activeApproval, status: 'approved', signedBy: match.approval?.name, signedAt: match.approval?.approvedAt };
+                    sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
+                    clearInterval(approvalPollTimer);
+                    triggerHaptic(30);
+                    showToast(`${match.approval?.name || 'Your client'} signed it`, 'success');
+                } else if (manual) {
+                    showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
+                }
+                renderApprovalPanel();
+            } catch {}
+        };
+
+        function startApprovalPolling() {
+            clearInterval(approvalPollTimer);
+            const startedAt = Date.now();
+            approvalPollTimer = setInterval(() => {
+                if (!activeApproval || activeApproval.status === 'approved' || Date.now() - startedAt > 30 * 60 * 1000) {
+                    clearInterval(approvalPollTimer);
+                    return;
+                }
+                if (document.visibilityState === 'visible') window.checkApprovalStatus();
+            }, 15000);
+        }
+
+        window.loadApprovalList = async () => {
+            const list = document.getElementById('approvalList');
+            if (!list) return;
+            if (!currentAccess.signedIn) {
+                list.innerHTML = '<li class="text-[var(--text-secondary)]">Sign in to see what clients have signed.</li>';
+                return;
+            }
+            try {
+                const response = await fetch('/api/approvals', { headers: await authHeaders(), cache: 'no-store' });
+                const { approvals = [] } = await response.json();
+                if (!approvals.length) {
+                    list.innerHTML = '<li class="text-[var(--text-secondary)]">Nothing sent for signature yet.</li>';
+                    return;
+                }
+                list.innerHTML = approvals.slice(0, 12).map(a => {
+                    const signed = a.status === 'approved';
+                    const who = escapeHtml(a.clientName || a.title || 'Client');
+                    const when = new Date(signed ? a.approval?.approvedAt : a.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
+                    return `<li class="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-color)]">
+                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(a.price || '')} · ${when}</span></a>
+                        <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${signed ? 'color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent);' : 'color: var(--accent); background: var(--accent-soft);'}">${signed ? 'Signed' : 'Waiting'}</span>
+                    </li>`;
+                }).join('');
+            } catch {
+                list.innerHTML = '<li class="text-[var(--text-secondary)]">Could not load signatures right now.</li>';
+            }
         };
 
         const scopeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('scopeShieldSync') : null;
