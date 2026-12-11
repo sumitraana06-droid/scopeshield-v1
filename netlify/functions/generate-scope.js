@@ -1,6 +1,36 @@
+import {
+  consumePackCredit,
+  getVerifiedUser,
+  publicAccess,
+  resolveAccess,
+  updateEntitlement,
+} from "../lib/entitlements.js";
+
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 12;
 const ipHits = new Map();
+
+// What someone who has not paid gets back. Everything else stays on the server.
+const PREVIEW_DELIVERABLES = 2;
+const PREVIEW_EXCLUSIONS = 1;
+
+const FIELD_LIMITS = {
+  mode: 40,
+  tone: 40,
+  language: 40,
+  client_name: 200,
+  price: 60,
+  timeline: 120,
+  payment_split: 120,
+  notes: 5000,
+};
+
+function jsonResponse(body, status = 200, headers = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
+  });
+}
 
 function getClientIp(request, context) {
   return (
@@ -28,27 +58,54 @@ function isRateLimited(ip) {
   return false;
 }
 
+function cleanInput(body) {
+  const clean = {};
+  for (const [field, max] of Object.entries(FIELD_LIMITS)) {
+    const value = body?.[field];
+    clean[field] = typeof value === "string" ? value.slice(0, max) : "";
+  }
+  return clean;
+}
+
+function toPreview(result) {
+  return {
+    deliverables: result.deliverables.slice(0, PREVIEW_DELIVERABLES),
+    exclusions: result.exclusions.slice(0, PREVIEW_EXCLUSIONS),
+    payment_milestones: [],
+    client_message: "",
+    locked: true,
+    hidden: {
+      deliverables: Math.max(0, result.deliverables.length - PREVIEW_DELIVERABLES),
+      exclusions: Math.max(0, result.exclusions.length - PREVIEW_EXCLUSIONS),
+      payment_milestones: result.payment_milestones.length,
+      client_message: Boolean(result.client_message),
+    },
+  };
+}
+
+async function refundPackCredit(email) {
+  try {
+    await updateEntitlement(email, (record) => {
+      record.packCredits = Math.max(0, Number(record.packCredits) || 0) + 1;
+      return record;
+    });
+  } catch {
+    // Best effort; a failed refund is logged by Netlify and can be fixed by hand.
+    console.error("Could not refund pack credit for", email);
+  }
+}
+
 export default async (request, context) => {
   if (request.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
   }
 
   const clientIp = getClientIp(request, context);
   if (isRateLimited(clientIp)) {
-    return new Response(
-      JSON.stringify({
-        error: "Too many scope requests right now. Please wait a few minutes and try again.",
-      }),
-      {
-        status: 429,
-        headers: {
-          "Content-Type": "application/json",
-          "Retry-After": "600",
-        },
-      }
+    return jsonResponse(
+      { error: "Too many scope requests right now. Please wait a few minutes and try again." },
+      429,
+      { "Retry-After": "600" }
     );
   }
 
@@ -57,24 +114,53 @@ export default async (request, context) => {
     process.env.MAKE_WEBHOOK_URL;
 
   if (!webhookUrl) {
-    return new Response(JSON.stringify({ error: "Webhook URL is not configured." }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Webhook URL is not configured." }, 500);
   }
 
   let body;
   try {
-    body = await request.json();
+    body = cleanInput(await request.json());
   } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON request body." }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: "Invalid JSON request body." }, 400);
+  }
+  if (!body.notes.trim()) {
+    return jsonResponse({ error: "Add some job site notes first." }, 400);
   }
 
-  const authUser = context?.clientContext?.user || null;
-  const isAuthenticated = Boolean(authUser);
+  const user = await getVerifiedUser(request);
+  let access;
+  try {
+    access = await resolveAccess(user);
+  } catch {
+    return jsonResponse({ error: "Could not check your account right now. Please try again." }, 503);
+  }
+
+  // Reserve a 5-pack credit before generating, so two tabs can't both spend
+  // the last one. It is refunded if generation fails.
+  let fullAccess = access.plan === "subscription";
+  let creditReserved = false;
+  if (access.plan === "pack") {
+    try {
+      const left = await consumePackCredit(user.email);
+      if (left !== null) {
+        fullAccess = true;
+        creditReserved = true;
+        access = { ...access, credits: left, plan: left > 0 ? "pack" : "none" };
+      } else {
+        access = { ...access, credits: 0, plan: "none" };
+      }
+    } catch {
+      return jsonResponse({ error: "Could not check your account right now. Please try again." }, 503);
+    }
+  }
+
+  const failed = async (message, status) => {
+    if (creditReserved) {
+      await refundPackCredit(user.email);
+      access = { ...access, credits: access.credits + 1, plan: "pack" };
+    }
+    return jsonResponse({ error: message, access: publicAccess(access) }, status);
+  };
 
   try {
     const upstreamResponse = await fetch(webhookUrl, {
@@ -82,10 +168,11 @@ export default async (request, context) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...body,
-        preview_mode: !isAuthenticated,
-        user_email: typeof authUser?.email === "string" ? authUser.email : undefined,
-        user_id: typeof authUser?.sub === "string" ? authUser.sub : undefined,
+        preview_mode: !fullAccess,
+        user_email: user?.email,
+        user_id: user?.id,
       }),
+      signal: AbortSignal.timeout(25000),
     });
 
     const rawText = await upstreamResponse.text();
@@ -93,46 +180,32 @@ export default async (request, context) => {
     try {
       parsed = JSON.parse(rawText);
     } catch {
-      return new Response(
-        JSON.stringify({ error: "Could not generate a scope. Please try again." }),
-        { status: 502, headers: { "Content-Type": "application/json" } }
-      );
+      return await failed("Could not generate a scope. Please try again.", 502);
     }
 
     if (!upstreamResponse.ok || parsed?.error) {
-      return new Response(
-        JSON.stringify({
-          error:
-            typeof parsed?.error === "string" && parsed.error.trim()
-              ? parsed.error
-              : "Could not generate a scope. Please try again.",
-        }),
-        {
-          status: upstreamResponse.ok ? 400 : upstreamResponse.status,
-          headers: { "Content-Type": "application/json" },
-        }
+      return await failed(
+        typeof parsed?.error === "string" && parsed.error.trim()
+          ? parsed.error
+          : "Could not generate a scope. Please try again.",
+        upstreamResponse.ok ? 400 : 502
       );
     }
 
     const payload = Array.isArray(parsed) ? parsed[0] || {} : parsed;
     const normalized = {
-      deliverables: Array.isArray(payload.deliverables) ? payload.deliverables : [],
-      exclusions: Array.isArray(payload.exclusions) ? payload.exclusions : [],
+      deliverables: Array.isArray(payload.deliverables) ? payload.deliverables.map(String) : [],
+      exclusions: Array.isArray(payload.exclusions) ? payload.exclusions.map(String) : [],
       payment_milestones: Array.isArray(payload.payment_milestones)
-        ? payload.payment_milestones
+        ? payload.payment_milestones.map(String)
         : [],
       client_message:
         typeof payload.client_message === "string" ? payload.client_message : "",
     };
 
-    return new Response(JSON.stringify(normalized), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
+    const result = fullAccess ? { ...normalized, locked: false } : toPreview(normalized);
+    return jsonResponse({ ...result, access: publicAccess(access) });
   } catch {
-    return new Response(
-      JSON.stringify({ error: "Could not generate a scope. Please try again." }),
-      { status: 502, headers: { "Content-Type": "application/json" } }
-    );
+    return await failed("Could not generate a scope. Please try again.", 502);
   }
 };

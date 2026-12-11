@@ -1,6 +1,6 @@
 import {
     acceptInvite, getUser, handleAuthCallback, login, logout, onAuthChange,
-    requestPasswordRecovery, signup, updateUser,
+    refreshSession, requestPasswordRecovery, signup, updateUser,
 } from '@netlify/identity';
 
 const form = document.getElementById('accountForm');
@@ -13,10 +13,44 @@ const signOut = document.getElementById('signOut');
 const reset = document.getElementById('resetPassword');
 const checkout = document.getElementById('checkoutOptions');
 let callback;
+let currentUser = null;
+
+function readJwtCookie() {
+    const match = /(?:^|;\s*)nf_jwt=([^;]+)/.exec(document.cookie);
+    if (!match) return null;
+    try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+}
+
+// Used by the page to send the login session with each request. The server
+// checks the token with Netlify Identity before trusting it.
+window.scopeShieldAuth = {
+    signedIn: false,
+    async getToken() {
+        if (!currentUser) return null;
+        try { await refreshSession(); } catch {}
+        return readJwtCookie();
+    },
+};
+
+function describePlan(access) {
+    if (access?.plan === 'subscription') return 'Premium access active';
+    if (access?.plan === 'pack') return `5-Pack: ${access.credits} of ${access.packSize} scopes left`;
+    return 'Signed in';
+}
+
+// The page reports what the server says this account has paid for.
+window.addEventListener('scope:plan', event => {
+    const access = event.detail;
+    if (!currentUser || callback || !currentUser.confirmedAt) return;
+    const paid = access?.plan === 'subscription' || access?.plan === 'pack';
+    checkout.hidden = paid;
+    status.textContent = `${describePlan(access)} · ${currentUser.email}`;
+});
 
 function renderAccount(user, message) {
     const verified = Boolean(user?.confirmedAt);
-    const premium = verified && user.roles?.includes('premium-user');
+    currentUser = user && !callback ? user : null;
+    window.scopeShieldAuth.signedIn = Boolean(currentUser);
     email.required = !callback;
     document.getElementById('accountEmailField').hidden = Boolean(callback);
     password.autocomplete = callback ? 'new-password' : 'current-password';
@@ -25,12 +59,12 @@ function renderAccount(user, message) {
     signUp.hidden = reset.hidden = Boolean(callback);
     form.hidden = Boolean(user && !callback);
     signOut.hidden = !user || Boolean(callback);
-    checkout.hidden = !verified || Boolean(premium) || Boolean(callback);
+    checkout.hidden = !verified || Boolean(callback);
     status.textContent = message ?? (callback ? 'Choose a new password to continue.'
         : !user ? 'Sign in or create an account to get started.'
         : !verified ? 'Confirm your email before purchasing premium access.'
-        : `${premium ? 'Premium access active' : 'Signed in'} · ${user.email}`);
-    window.dispatchEvent(new CustomEvent('scope:access', { detail: premium && !callback ? user.id : null }));
+        : `Signed in · ${user.email}`);
+    window.dispatchEvent(new CustomEvent('scope:access', { detail: { userId: currentUser ? currentUser.id : null } }));
 }
 
 async function runAction(action, failureMessage) {
