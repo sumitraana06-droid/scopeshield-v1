@@ -2583,8 +2583,33 @@
             return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You can read and sign it here: ${activeApproval?.url || ''}`;
         }
 
+        // Ask once, at the moment it's obviously useful, for permission to show
+        // a notification when the client signs.
+        function askToNotifyOnSign() {
+            try {
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().catch(() => {});
+                }
+            } catch {}
+        }
+
+        async function notifySigned(name) {
+            const title = `${name || 'Your client'} signed it`;
+            const body = 'Your change order is signed. Tap to open ScopeShield.';
+            try {
+                if (!('Notification' in window) || Notification.permission !== 'granted') return;
+                const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+                if (reg?.showNotification) {
+                    await reg.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'scopeshield-signed', vibrate: [30, 60, 30] });
+                } else {
+                    new Notification(title, { body, icon: '/icon-192.png' });
+                }
+            } catch {}
+        }
+
         window.sendForApproval = async () => {
             if (!isUnlocked()) return;
+            askToNotifyOnSign();
             if (!currentAccess.signedIn) {
                 showToast('Sign in to send documents for signature', 'error');
                 window.focusAccountSignIn('signin');
@@ -2666,6 +2691,7 @@
                     clearInterval(approvalPollTimer);
                     triggerHaptic(30);
                     showToast(`${match.approval?.name || 'Your client'} signed it`, 'success');
+                    notifySigned(match.approval?.name);
                 } else if (manual) {
                     showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
                 }
@@ -2681,8 +2707,10 @@
                     clearInterval(approvalPollTimer);
                     return;
                 }
-                if (document.visibilityState === 'visible') window.checkApprovalStatus();
-            }, 15000);
+                // Keep checking in the background too, so the notification
+                // arrives while the contractor is in another app.
+                window.checkApprovalStatus();
+            }, 20000);
         }
 
         window.loadApprovalList = async () => {

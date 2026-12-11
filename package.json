@@ -8,6 +8,7 @@
   "dependencies": {
     "@netlify/blobs": "^11.1.13",
     "@netlify/identity": "2.0.1",
+    "nodemailer": "^10.6.6",
     "stripe": "23.2.0"
   },
   "devDependencies": {
