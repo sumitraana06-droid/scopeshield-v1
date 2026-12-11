@@ -2,7 +2,7 @@
 <html lang="en" class="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>ScopeShield | Instant Scopes & Change Orders</title>
     <link rel="canonical" href="https://getscopeshield.app/">
     <link rel="manifest" href="/manifest.json">
@@ -12,6 +12,20 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ScopeShield">
     <link rel="apple-touch-icon" href="/icon-192.png">
+    <script>
+        // Pick the theme before the page paints: a saved choice wins; otherwise
+        // phones and tablets open in dark mode and computers in light mode.
+        (function () {
+            var saved = null;
+            try { saved = localStorage.getItem('scopeShieldTheme'); } catch (e) {}
+            var isPhone = window.matchMedia('(max-width: 767px)').matches ||
+                (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820);
+            var theme = (saved === 'dark' || saved === 'light') ? saved : (isPhone ? 'dark' : 'light');
+            document.documentElement.className = theme;
+            var meta = document.getElementById('themeColorMeta');
+            if (meta) meta.setAttribute('content', theme === 'dark' ? '#0D0F12' : '#F7F5F2');
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -599,6 +613,66 @@
             }
         }
 
+        /* ===== Premium finish ===== */
+        .ico { width: 1em; height: 1em; flex-shrink: 0; display: inline-block; vertical-align: -0.125em; }
+        .brand-heading { font-weight: 800; letter-spacing: -0.045em; }
+        h2, h3, h4 { letter-spacing: -0.02em; }
+        .surface-card { border-radius: 20px; box-shadow: inset 0 1px 0 var(--specular-top), 0 1px 2px rgba(0,0,0,0.04), 0 24px 48px -30px rgba(0,0,0,0.35); }
+        .subtle-box { border-radius: 14px; }
+        .input-field { border-radius: 14px; }
+        .dropbox-blue { box-shadow: 0 14px 30px -16px var(--accent); }
+
+        /* Every tappable surface eases up on hover and presses in on tap */
+        .surface-card, .dropbox-blue, .preset-chip, .dropbox-text, .subtle-box {
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+        }
+        button:active:not(:disabled), a.dropbox-blue:active, a.surface-card:active { transform: scale(0.97); transition-duration: 0.12s; }
+
+        /* Entrances: soft rise with a touch of focus-in */
+        @keyframes riseIn { from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+        .animate-fade-up, .animate-slide-in { animation: riseIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; opacity: 1; }
+        #scopeForm > *, #leftPanel > .surface-card, #leftPanel > section { animation: riseIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+        #leftPanel > :nth-child(1) { animation-delay: 0.10s; } #leftPanel > :nth-child(2) { animation-delay: 0.16s; }
+        #scopeForm > :nth-child(1) { animation-delay: 0.22s; } #scopeForm > :nth-child(2) { animation-delay: 0.28s; }
+        #scopeForm > :nth-child(3) { animation-delay: 0.34s; } #scopeForm > :nth-child(4) { animation-delay: 0.40s; }
+        #scopeForm > :nth-child(5) { animation-delay: 0.46s; }
+
+        /* Slow ambient glow that drifts behind everything */
+        @keyframes glowDrift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-6vw, 5vh, 0) scale(1.12); } }
+        body::before { content: ""; position: fixed; z-index: -1; top: -20vh; right: -15vw; width: 70vw; height: 70vh; border-radius: 50%; background: radial-gradient(closest-side, var(--ambient-glow), transparent); filter: blur(20px); animation: glowDrift 18s ease-in-out infinite; pointer-events: none; }
+        html.dark body::before { background: radial-gradient(closest-side, rgba(212, 175, 55, 0.13), transparent); }
+
+        /* Light sweep across the main buttons */
+        @keyframes sheenSweep { 0%, 65% { left: -60%; } 100% { left: 160%; } }
+        .sheen::after { left: -60%; animation: sheenSweep 4.2s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+
+        /* Theme switch: the new theme spreads out from the toggle in a circle */
+        ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+        ::view-transition-new(root) { animation: themeReveal 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes themeReveal { from { clip-path: circle(0 at var(--vt-x, 90%) var(--vt-y, 0)); } to { clip-path: circle(150vmax at var(--vt-x, 90%) var(--vt-y, 0)); } }
+
+        /* Live dictation: animated level bars and a breathing notes field */
+        .dictate-bars { display: none; align-items: center; gap: 2px; height: 14px; }
+        .is-dictating .dictate-bars { display: inline-flex; }
+        .dictate-bars i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; animation: barBounce 0.9s ease-in-out infinite; transform-origin: center; }
+        .dictate-bars i:nth-child(2) { animation-delay: -0.3s; } .dictate-bars i:nth-child(3) { animation-delay: -0.6s; } .dictate-bars i:nth-child(4) { animation-delay: -0.15s; }
+        @keyframes barBounce { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+        @keyframes listenPulse { 0% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 0 var(--accent-soft); } 100% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 14px transparent; } }
+        #notes.is-listening { border-color: var(--accent); animation: listenPulse 1.6s ease-out infinite; }
+
+        /* Phone layout: compact header, icon buttons, thumb-reach Generate button */
+        @media (max-width: 767px) {
+            body { padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); }
+            header .brand-heading { font-size: 2.5rem; }
+            header .header-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+            header .header-actions > button { justify-content: center; padding: 0.75rem 0.5rem; min-height: 48px; }
+            header .header-actions .btn-label { display: none; }
+            header .header-actions .ico { width: 20px; height: 20px; }
+            #submitBtn { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 15; min-height: 60px; border-radius: 18px; }
+            #toast-container { left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); }
+            .surface-card { border-radius: 22px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after {
                 animation-duration: 0.01ms !important;
@@ -734,7 +808,7 @@
 
             <div class="pt-6 border-t border-[var(--border-color)] flex items-center justify-between gap-3">
                 <button type="button" onclick="startNewScope(); closeQuickDrawer();" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">↺ Reset Scope</button>
-                <button type="button" onclick="copyResults()" class="dropbox-blue px-4 py-2.5 rounded-[10px] text-xs font-bold uppercase tracking-wider cursor-pointer">📋 Copy Final Doc</button>
+                <button type="button" onclick="copyResults()" class="dropbox-blue px-4 py-2.5 rounded-[10px] text-xs font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy Final Doc</button>
             </div>
         </aside>
     </div>
@@ -762,22 +836,22 @@
             </div>
 
             <!-- Theme, App Install & Quick Controls -->
-            <div class="flex flex-wrap items-center gap-3 no-print">
+            <div class="header-actions flex flex-wrap items-center gap-3 no-print">
                 <button type="button" id="installAppBtn" onclick="installScopeShieldApp()" aria-label="Install ScopeShield App" class="dropbox-blue px-4 py-2.5 rounded-[14px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 hover-lift cursor-pointer">
-                    <span>📲</span>
-                    <span id="installAppLabel">Install App</span>
+                    <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+                    <span id="installAppLabel" class="btn-label">Install App</span>
                 </button>
                 <button type="button" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle dark or light theme" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2.5 hover-lift cursor-pointer">
-                    <span id="themeIcon" class="text-base leading-none">🌙</span>
-                    <span id="themeLabel">Dark Mode</span>
+                    <span id="themeIcon" class="leading-none inline-flex"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></span>
+                    <span id="themeLabel" class="btn-label">Dark Mode</span>
                 </button>
-                <button type="button" onclick="openQuickDrawer()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
-                    <span>⚡</span>
-                    <span>Quick Drawer</span>
+                <button type="button" onclick="openQuickDrawer()" aria-label="Quick drawer" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
+                    <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
+                    <span class="btn-label">Quick Drawer</span>
                 </button>
-                <button type="button" id="newScopeBtn" onclick="startNewScope()" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
-                    <span>↺</span>
-                    <span>New Scope</span>
+                <button type="button" id="newScopeBtn" onclick="startNewScope()" aria-label="New scope" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
+                    <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
+                    <span class="btn-label">New Scope</span>
                 </button>
             </div>
         </header>
@@ -789,7 +863,7 @@
             <div id="leftPanel" class="lg:col-span-5 desktop-pane pr-0 lg:pr-2 animate-fade-up delay-1">
                 <!-- Privacy Promise -->
                 <div class="surface-card p-5 mb-6 flex items-start gap-4">
-                    <span class="text-2xl animate-float">🔒</span>
+                    <span class="text-2xl animate-float dropbox-text inline-flex"><svg class="ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
                     <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
                         <strong class="text-[var(--text-primary)]">Privacy First:</strong> We do not train AI on your client data. Your notes are processed securely via API and are never stored.
                     </p>
@@ -906,8 +980,8 @@
                         <div class="flex items-center justify-between mb-2">
                             <label for="notes" class="mb-0">Job Site Notes *</label>
                             <div class="flex flex-wrap items-center gap-3">
-                                <button type="button" id="dictateBtn" onclick="toggleVoiceDictation()" class="dropbox-text text-xs font-bold uppercase tracking-wider underline cursor-pointer no-print">🎤 Dictate</button>
-                                <button type="button" onclick="pasteClipboardToNotes()" class="dropbox-text text-xs font-bold uppercase tracking-wider underline cursor-pointer no-print">📋 Paste Change Text</button>
+                                <button type="button" id="dictateBtn" onclick="toggleVoiceDictation()" class="dropbox-text text-xs font-bold uppercase tracking-wider cursor-pointer no-print inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="dictate-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="dictateLabel">Dictate</span></button>
+                                <button type="button" onclick="pasteClipboardToNotes()" class="dropbox-text text-xs font-bold uppercase tracking-wider cursor-pointer no-print inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Paste Change Text</button>
                                 <span id="draftSavedBadge" class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] opacity-0">Draft saved</span>
                             </div>
                         </div>
@@ -918,7 +992,7 @@
                         </div>
                     </div>
 
-                    <button type="submit" id="submitBtn" class="w-full dropbox-blue font-semibold py-4 px-6 rounded-[12px] flex justify-center items-center gap-3 text-base md:text-lg hover-lift border border-transparent cursor-pointer">
+                    <button type="submit" id="submitBtn" class="sheen w-full dropbox-blue font-semibold py-4 px-6 rounded-[12px] flex justify-center items-center gap-3 text-base md:text-lg hover-lift border border-transparent cursor-pointer">
                         <span id="btnText">Generate Scope Boundaries</span>
                         <svg id="btnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
@@ -956,7 +1030,7 @@
                                 <p class="text-[var(--text-primary)] font-medium">→ 4 pot lights + faucet swap</p>
                                 <p class="text-[var(--text-secondary)]">✕ Panel upgrades &amp; permits</p>
                                 <p class="text-[var(--text-secondary)]">$ $850 extra rate locked</p>
-                                <p class="text-[var(--text-secondary)]">💬 Firm approval text ready</p>
+                                <p class="text-[var(--text-secondary)]">→ Firm approval text ready</p>
                             </div>
                         </div>
                     </div>
@@ -996,7 +1070,7 @@
                     <div id="postUnlockAccountNotice" hidden class="account-save-banner mb-6 no-print">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div class="space-y-1">
-                                <p class="text-xs font-black uppercase tracking-wider dropbox-text">⚠️ Save Your Paid Access Across Devices</p>
+                                <p class="text-xs font-black uppercase tracking-wider dropbox-text"><span class="inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>Save Your Paid Access Across Devices</span></p>
                                 <p class="text-sm font-bold text-[var(--text-primary)] leading-relaxed">
                                     Unlocked on this browser! Create a free ScopeShield account using the <span class="underline">exact same email you used on Stripe</span> so you never lose access if you switch phones or clear browser data.
                                 </p>
@@ -1051,16 +1125,16 @@
                     <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
-                                💬 SMS
+                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>SMS</span>
                             </button>
                             <button type="button" onclick="draftEmail()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
-                                ✉️ Email
+                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6 8.5-6"/></svg><span>Email</span>
                             </button>
                             <button type="button" onclick="printScope()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
-                                🖨️ Print / PDF
+                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>Print / PDF</span>
                             </button>
                             <button type="button" id="copyBtn" onclick="copyResults()" class="dropbox-blue rounded-[10px] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
-                                📋 Copy Text
+                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy Text</span>
                             </button>
                         </div>
                     </div>
@@ -1253,13 +1327,13 @@
             if (theme === 'dark') {
                 htmlEl.classList.remove('light');
                 htmlEl.classList.add('dark');
-                if (iconEl) iconEl.textContent = '☀️';
+                if (iconEl) iconEl.innerHTML = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
                 if (labelEl) labelEl.textContent = 'Light Mode';
                 if (themeMeta) themeMeta.setAttribute('content', '#0D0F12');
             } else {
                 htmlEl.classList.remove('dark');
                 htmlEl.classList.add('light');
-                if (iconEl) iconEl.textContent = '🌙';
+                if (iconEl) iconEl.innerHTML = '<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
                 if (labelEl) labelEl.textContent = 'Dark Mode';
                 if (themeMeta) themeMeta.setAttribute('content', '#F7F5F2');
             }
@@ -1270,15 +1344,18 @@
             const nextTheme = isDark ? 'light' : 'dark';
             localStorage.setItem('scopeShieldTheme', nextTheme);
             triggerHaptic(10);
+            const toggleRect = document.getElementById('themeToggleBtn')?.getBoundingClientRect();
+            if (toggleRect) {
+                document.documentElement.style.setProperty('--vt-x', `${toggleRect.left + toggleRect.width / 2}px`);
+                document.documentElement.style.setProperty('--vt-y', `${toggleRect.top + toggleRect.height / 2}px`);
+            }
             runWithViewTransition(() => applyTheme(nextTheme));
             showToast(nextTheme === 'dark' ? 'Dark Mode Enabled' : 'Light Mode Enabled', 'success');
         };
 
         (function initTheme() {
-            const savedTheme = localStorage.getItem('scopeShieldTheme');
-            if (savedTheme === 'dark' || savedTheme === 'light') {
-                applyTheme(savedTheme);
-            }
+            // The <head> script already chose the theme; sync the toggle to it.
+            applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
         })();
 
         function showToast(message, type = 'success') {
@@ -2044,12 +2121,12 @@
             // Placeholders for the parts the server kept back. No real text is in them.
             const lockedRows = (count, widths = ['w-11/12', 'w-3/4', 'w-4/5', 'w-2/3']) => Array.from({ length: Math.min(Number(count) || 0, 8) }, (_, i) => `
                         <li class="flex items-start gap-3" data-locked="true" aria-label="Locked item">
-                            <span class="font-bold mt-0.5" aria-hidden="true">🔒</span>
+                            <span class="font-bold mt-0.5 text-[var(--text-secondary)] inline-flex" aria-hidden="true"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
                             <div class="h-4 ${widths[i % widths.length]} skeleton-line mt-1.5"></div>
                         </li>`).join('');
             const lockedMessage = `
                     <div class="max-w-[92%] rounded-2xl rounded-bl-sm p-5 border space-y-2.5" style="background-color: var(--accent-soft);" aria-label="Locked client message">
-                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">🔒 Ready-to-send message unlocks with premium</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Ready-to-send message unlocks with premium</p>
                         <div class="h-4 w-full skeleton-line"></div>
                         <div class="h-4 w-11/12 skeleton-line"></div>
                         <div class="h-4 w-2/3 skeleton-line"></div>
@@ -2062,7 +2139,7 @@
                         <span id="scopeMetricsText" class="font-mono-num text-[11px] px-2.5 py-1 rounded-full subtle-box text-[var(--text-primary)]"></span>
                     </div>
                     <div class="flex items-center gap-3">
-                        <span>✏️ CLICK TEXT TO EDIT &nbsp;&middot;&nbsp; 🖱️ CLICK ICON TO TOGGLE</span>
+                        <span>Tap text to edit &nbsp;&middot;&nbsp; Tap an icon to strike it</span>
                         <button type="button" onclick="restoreAllItems()" class="underline cursor-pointer dropbox-text">Restore All</button>
                     </div>
                 </div>
@@ -2278,7 +2355,10 @@
             isDictating = recording;
             const btn = document.getElementById('dictateBtn');
             if (!btn) return;
-            btn.textContent = recording ? '⏹ Stop Dictating' : '🎤 Dictate';
+            btn.classList.toggle('is-dictating', recording);
+            const label = document.getElementById('dictateLabel');
+            if (label) label.textContent = recording ? 'Stop' : 'Dictate';
+            document.getElementById('notes')?.classList.toggle('is-listening', recording);
         }
 
         window.toggleVoiceDictation = () => {
