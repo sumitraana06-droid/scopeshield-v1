@@ -73,7 +73,8 @@ export default async (request, context) => {
     });
   }
 
-  const isAuthenticated = Boolean(context?.clientContext?.user);
+  const authUser = context?.clientContext?.user || null;
+  const isAuthenticated = Boolean(authUser);
 
   try {
     const upstreamResponse = await fetch(webhookUrl, {
@@ -82,6 +83,8 @@ export default async (request, context) => {
       body: JSON.stringify({
         ...body,
         preview_mode: !isAuthenticated,
+        user_email: typeof authUser?.email === "string" ? authUser.email : undefined,
+        user_id: typeof authUser?.sub === "string" ? authUser.sub : undefined,
       }),
     });
 

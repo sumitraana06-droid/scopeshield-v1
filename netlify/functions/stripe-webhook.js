@@ -57,23 +57,29 @@ export default async request => {
   const paymentLink = typeof session.payment_link === 'string' ? session.payment_link : session.payment_link?.id;
   if (!allowedLinks.includes(paymentLink)) return json({ received: true });
 
-  const email = session.customer_details?.email?.trim().toLowerCase();
+  const email = (
+    session.customer_details?.email ||
+    session.customer_email ||
+    ''
+  ).trim().toLowerCase();
   if (!email) return json({ error: 'Checkout email unavailable.' }, 422);
 
   try {
     const match = await findAccount(email);
-    if (!match?.confirmed_at) return json({ error: 'No verified account matches the checkout email.' }, 503);
+    if (!match) {
+      return json({ received: true, pendingAccount: true });
+    }
 
     const account = await admin.getUser(match.id);
     if (!account.confirmedAt || account.email?.toLowerCase() !== email) {
-      return json({ error: 'No verified account matches the checkout email.' }, 503);
+      return json({ received: true, pendingConfirmation: true });
     }
 
     const roles = account.roles ?? [];
     if (!roles.includes(PREMIUM_ROLE)) {
       await admin.updateUser(account.id, { app_metadata: { roles: [...roles, PREMIUM_ROLE] } });
     }
-    return json({ received: true });
+    return json({ received: true, upgraded: true });
   } catch {
     return json({ error: 'Could not update premium access.' }, 503);
   }
