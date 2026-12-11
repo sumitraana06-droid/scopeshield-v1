@@ -586,7 +586,7 @@
             border-bottom-right-radius: 14px;
         }
 
-        .print-only-header {
+        .print-only-header, .print-only-footer {
             display: none;
         }
 
@@ -730,6 +730,23 @@
             header, #leftPanel, #paywallOverlay, #postUnlockAccountNotice, #generatedContent[inert], #actionButtons, #toast-container, #quickDrawerBackdrop, footer, .no-print {
                 display: none !important;
             }
+            *, *::before, *::after { animation: none !important; transition: none !important; transform: none !important; filter: none !important; }
+            body::before { display: none !important; }
+            #rightPanel, #resultsWrapper { position: static !important; min-height: 0 !important; }
+            .print-only-footer {
+                display: flex !important;
+                justify-content: space-between;
+                align-items: center;
+                position: fixed;
+                left: 0.35in;
+                right: 0.35in;
+                bottom: 0.2in;
+                padding-top: 8px;
+                border-top: 1px solid #D6D3CD;
+                font-size: 9pt;
+                color: #5A5F6B;
+            }
+            #resultsWrapper { padding-bottom: 0.6in !important; }
             .print-only-header {
                 display: block !important;
                 border-bottom: 2px solid #16181D;
@@ -1147,7 +1164,7 @@
                     <div id="printHeader" class="print-only-header">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-bold uppercase tracking-widest" style="color: #5A5F6B;">ScopeShield Verified Document</p>
+                                <p class="text-xs font-bold uppercase tracking-widest" style="color: #5A5F6B;"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="vertical-align: -3px; margin-right: 6px"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="#0061FE" stroke-width="2.8" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="#0061FE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>ScopeShield Verified Document</p>
                                 <h2 id="printDocTitle" class="text-2xl font-black tracking-tight">Scope of Work</h2>
                             </div>
                             <div class="text-right text-xs font-mono-num">
@@ -1159,9 +1176,15 @@
                             <span>Rate: <strong id="printDocRate" class="font-mono-num"></strong></span>
                             <span>Timeline: <strong id="printDocTimeline"></strong></span>
                             <span>Payment Terms: <strong id="printDocSplit"></strong></span>
+                            <span id="printDocTotalWrap" hidden>New contract total: <strong id="printDocTotal" class="font-mono-num"></strong> <span style="color: #5A5F6B;">(was <span id="printDocOriginal" class="font-mono-num"></span>)</span></span>
                         </div>
                     </div>
                     
+                    <div id="printFooter" class="print-only-footer" aria-hidden="true">
+                        <span><svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="vertical-align: -3px; margin-right: 6px"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="#0061FE" stroke-width="2.8" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="#0061FE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Prepared with <strong>ScopeShield</strong> · getscopeshield.app</span>
+                        <span id="printFooterRef"></span>
+                    </div>
+
                     <div id="generatedContent" class="space-y-8 pb-36 flex-1" inert>
                         <!-- Content dynamically injected here -->
                     </div>
@@ -2373,7 +2396,11 @@
             updateScopeMetrics();
         }
 
-        function buildFinalDocument() {
+        const BRAND_SIGNOFF = 'Sent with ScopeShield · getscopeshield.app';
+
+        // forApproval: the signing page shows its own branding and the client
+        // signs there, so leave out the "reply APPROVED" receipt and sign-off.
+        function buildFinalDocument({ forApproval = false } = {}) {
             let text = "";
 
             const extractList = (title, listId, icon) => {
@@ -2413,7 +2440,7 @@
                 text += `\n\n—\n${signatureBlock}`;
             }
 
-            const includeReceipt = document.getElementById('includeApprovalReceipt')?.checked !== false;
+            const includeReceipt = !forApproval && document.getElementById('includeApprovalReceipt')?.checked !== false;
             if (includeReceipt && text.trim()) {
                 const issuedAt = new Date().toLocaleString([], {
                     year: 'numeric',
@@ -2423,8 +2450,12 @@
                     minute: '2-digit',
                 });
                 const clientVal = (document.getElementById('client_name')?.value || '').trim();
-                const who = clientVal ? ` for ${clientVal}` : '';
-                text += `\n\n---\nAPPROVAL RECEIPT: Reply "APPROVED" to confirm this scope${who}.\nGenerated: ${issuedAt} · Verified via ScopeShield (getscopeshield.app)`;
+                const who = clientVal ? ` for ${clientVal.replace(/[.\s]+$/, '')}` : '';
+                text += `\n\n---\nAPPROVAL RECEIPT: Reply "APPROVED" to confirm this scope${who}.\nGenerated: ${issuedAt}`;
+            }
+
+            if (!forApproval && text.trim()) {
+                text += `\n\n${BRAND_SIGNOFF}`;
             }
 
             return text.trim();
@@ -2455,6 +2486,15 @@
             if (rateEl) rateEl.textContent = rateVal || '—';
             if (timelineEl) timelineEl.textContent = timelineVal || '—';
             if (splitEl) splitEl.textContent = splitVal || '—';
+            const totals = getContractTotals();
+            const totalWrap = document.getElementById('printDocTotalWrap');
+            if (totalWrap) {
+                totalWrap.hidden = !totals;
+                if (totals) {
+                    document.getElementById('printDocTotal').textContent = totals.total;
+                    document.getElementById('printDocOriginal').textContent = totals.original;
+                }
+            }
         }
 
         window.draftSMS = () => {
@@ -2480,7 +2520,11 @@
             if (!isUnlocked()) return;
             triggerHaptic(10);
             const finalDoc = buildFinalDocument();
-            const subject = encodeURIComponent("Scope of Work Details");
+            const isChange = document.getElementById('mode')?.value === 'Change Order';
+            const clientVal = (document.getElementById('client_name')?.value || '').trim();
+            const business = (getContractorProfile().profileCompany || '').trim();
+            const subjectText = `${isChange ? 'Change order' : 'Scope of work'}${clientVal ? ` — ${clientVal}` : ''}${business ? ` | ${business}` : ''}`;
+            const subject = encodeURIComponent(subjectText);
             const body = encodeURIComponent(finalDoc);
             window.location.href = `mailto:?subject=${subject}&body=${body}`;
         };
@@ -2489,6 +2533,11 @@
             if (!isUnlocked()) return;
             triggerHaptic(10);
             populatePrintHeader();
+            const refEl = document.getElementById('printFooterRef');
+            if (refEl) {
+                const ref = activeApproval?.id ? `Ref ${activeApproval.id.slice(0, 8).toUpperCase()}` : '';
+                refEl.textContent = [ref, new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })].filter(Boolean).join(' · ');
+            }
             window.print();
         };
 
@@ -2560,7 +2609,7 @@
                         paymentSplit: document.getElementById('payment_split')?.value || '',
                         contract: getContractTotals(),
                         contractor: formatContractorSignatureLines(),
-                        document: buildFinalDocument(),
+                        document: buildFinalDocument({ forApproval: true }),
                     }),
                 });
                 const data = await response.json().catch(() => ({}));
