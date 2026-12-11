@@ -411,7 +411,6 @@
             transition: background-color 0.25s ease, border-color 0.25s ease;
         }
 
-        /* Bold Post-Unlock Account Banner */
         .account-save-banner {
             background-color: var(--accent-soft);
             border: 2px solid var(--accent);
@@ -1417,6 +1416,7 @@
             }
 
             updateTierStatusBadge();
+            syncEmptyStateControls();
 
             const guestScope = sessionStorage.getItem(GUEST_SCOPE_KEY);
             if (!scopeStorageKey && guestScope) {
@@ -1449,12 +1449,34 @@
         const actionButtons = document.getElementById('actionButtons');
         const copyBtn = document.getElementById('copyBtn');
         const signOutButton = document.getElementById('signOut');
+        const accountStatusEl = document.getElementById('accountStatus');
         const postUnlockAccountNotice = document.getElementById('postUnlockAccountNotice');
         const loadSampleBtn = document.getElementById('loadSampleBtn');
 
         let scopeStorageKey = null;
         let signedIn = false;
         let activeGeneration;
+        let lastAnnouncedStatus = '';
+
+        function notifyStatusLinkSent(text) {
+            const clean = String(text || '').trim();
+            if (!clean || clean === lastAnnouncedStatus) return;
+            const lower = clean.toLowerCase();
+            if (
+                lower.includes('check your inbox') ||
+                lower.includes('confirm your account') ||
+                lower.includes('password reset link')
+            ) {
+                lastAnnouncedStatus = clean;
+                showToast('Confirmation link sent — check your email inbox (and Spam/Junk).', 'success');
+            }
+        }
+
+        if (accountStatusEl && typeof MutationObserver !== 'undefined') {
+            new MutationObserver(() => {
+                notifyStatusLinkSent(accountStatusEl.textContent);
+            }).observe(accountStatusEl, { childList: true, characterData: true, subtree: true });
+        }
 
         function isUnlocked() {
             if (Boolean(scopeStorageKey) || getPlan() === 'monthly') {
@@ -1467,8 +1489,15 @@
         }
 
         function syncEmptyStateControls() {
+            const statusText = (accountStatusEl?.textContent || '').toLowerCase();
+            const isActiveAccountSession =
+                signedIn ||
+                Boolean(scopeStorageKey) ||
+                !signOutButton?.hidden ||
+                statusText.startsWith('signed in') ||
+                statusText.startsWith('premium access active');
             if (loadSampleBtn) {
-                loadSampleBtn.hidden = signedIn;
+                loadSampleBtn.hidden = isActiveAccountSession;
             }
         }
 
@@ -1574,7 +1603,9 @@
         }
 
         window.addEventListener('scope:access', event => {
-            const nextSignedIn = !signOutButton.hidden;
+            const statusText = (accountStatusEl?.textContent || '').toLowerCase();
+            const hasSignedInText = statusText.startsWith('signed in') || statusText.startsWith('premium access active');
+            const nextSignedIn = Boolean(event.detail) || !signOutButton.hidden || hasSignedInText;
             const didSignOut = signedIn && !nextSignedIn;
             const nextStorageKey = event.detail ? 'scopeShieldResult:' + event.detail : null;
             signedIn = nextSignedIn;
@@ -1741,7 +1772,6 @@
             }
         }
 
-        // Auto-sync struck exclusions with the Client Message bubble
         const EXCLUSION_STOP_WORDS = new Set([
             'and', 'or', 'the', 'for', 'with', 'from', 'into', 'that', 'this', 'any', 'all',
             'work', 'required', 'local', 'by', 'of', 'to', 'in', 'on', 'as', 'are', 'is', 'be',
@@ -1788,11 +1818,9 @@
                 const rawText = li.querySelector('.item-content')?.innerText?.trim() || '';
                 if (!rawText) return;
 
-                // Remove full phrase if quoted/verbatim
                 const fullRegex = new RegExp(escapeRegExp(rawText) + '\\s*,?\\s*(?:and\\s+)?', 'gi');
                 updatedMsg = updatedMsg.replace(fullRegex, '');
 
-                // Remove distinct keywords (singular/plural) not covered by remaining active exclusions
                 const keywords = extractExclusionKeywords(rawText).filter(k => !activeKeywords.has(k));
                 keywords.forEach(kw => {
                     const stem = kw.endsWith('s') ? kw.slice(0, -1) : kw;
@@ -1808,7 +1836,6 @@
                 });
             });
 
-            // Clean up punctuation & spacing artifacts after phrase removal
             updatedMsg = updatedMsg
                 .replace(/\s+,/g, ',')
                 .replace(/,\s*,+/g, ',')
@@ -2090,7 +2117,6 @@
             window.print();
         };
 
-        // --- Cross-Tab Instant Sync via BroadcastChannel (Theme & Shared Notes) ---
         const scopeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('scopeShieldSync') : null;
 
         function broadcastTabEvent(payload) {
@@ -2113,7 +2139,6 @@
             };
         }
 
-        // --- On-Site Voice Dictation (Appends cleanly into #notes without overwriting) ---
         let activeRecognition = null;
         let isDictating = false;
 
@@ -2206,7 +2231,6 @@
             }
         };
 
-        // Hook cross-tab broadcast into theme toggle and shared change-request ingestion
         const _prevToggleTheme = window.toggleTheme;
         window.toggleTheme = () => {
             _prevToggleTheme();
