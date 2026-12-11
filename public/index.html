@@ -1458,6 +1458,15 @@
         let activeGeneration;
         let lastAnnouncedStatus = '';
 
+        function hasActiveAccountSessionFromDom() {
+            const statusText = (accountStatusEl?.textContent || '').trim().toLowerCase();
+            return (
+                Boolean(signOutButton && !signOutButton.hidden) ||
+                statusText.startsWith('signed in') ||
+                statusText.startsWith('premium access active')
+            );
+        }
+
         function notifyStatusLinkSent(text) {
             const clean = String(text || '').trim();
             if (!clean || clean === lastAnnouncedStatus) return;
@@ -1472,10 +1481,25 @@
             }
         }
 
+        function handleAccountStatusMutation() {
+            const statusText = accountStatusEl?.textContent || '';
+            notifyStatusLinkSent(statusText);
+            const domSignedIn = hasActiveAccountSessionFromDom();
+            if (domSignedIn !== signedIn) {
+                signedIn = domSignedIn;
+            }
+            syncEmptyStateControls();
+            if (!resultsWrapper?.classList.contains('hidden')) {
+                applyPaywallState();
+            }
+        }
+
         if (accountStatusEl && typeof MutationObserver !== 'undefined') {
-            new MutationObserver(() => {
-                notifyStatusLinkSent(accountStatusEl.textContent);
-            }).observe(accountStatusEl, { childList: true, characterData: true, subtree: true });
+            new MutationObserver(handleAccountStatusMutation).observe(accountStatusEl, {
+                childList: true,
+                characterData: true,
+                subtree: true,
+            });
         }
 
         function isUnlocked() {
@@ -1489,13 +1513,10 @@
         }
 
         function syncEmptyStateControls() {
-            const statusText = (accountStatusEl?.textContent || '').toLowerCase();
             const isActiveAccountSession =
                 signedIn ||
                 Boolean(scopeStorageKey) ||
-                !signOutButton?.hidden ||
-                statusText.startsWith('signed in') ||
-                statusText.startsWith('premium access active');
+                hasActiveAccountSessionFromDom();
             if (loadSampleBtn) {
                 loadSampleBtn.hidden = isActiveAccountSession;
             }
@@ -1603,9 +1624,7 @@
         }
 
         window.addEventListener('scope:access', event => {
-            const statusText = (accountStatusEl?.textContent || '').toLowerCase();
-            const hasSignedInText = statusText.startsWith('signed in') || statusText.startsWith('premium access active');
-            const nextSignedIn = Boolean(event.detail) || !signOutButton.hidden || hasSignedInText;
+            const nextSignedIn = Boolean(event.detail) || hasActiveAccountSessionFromDom();
             const didSignOut = signedIn && !nextSignedIn;
             const nextStorageKey = event.detail ? 'scopeShieldResult:' + event.detail : null;
             signedIn = nextSignedIn;
