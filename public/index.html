@@ -12,6 +12,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ScopeShield">
     <link rel="apple-touch-icon" href="/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
             --bg-canvas: #F7F5F2;
@@ -545,8 +548,11 @@
         }
 
         #paywallOverlay {
-            background-color: var(--glass-bg);
-            backdrop-filter: blur(8px);
+            position: relative;
+            margin-top: -6rem;
+            background: linear-gradient(to top, var(--fade-from) 70%, transparent 100%);
+            border-bottom-left-radius: 14px;
+            border-bottom-right-radius: 14px;
         }
 
         #toast-container {
@@ -583,6 +589,10 @@
                 max-height: none;
                 overflow: visible;
                 padding-bottom: 1rem;
+            }
+            #paywallOverlay {
+                position: sticky;
+                bottom: 0;
             }
             #rightPanel.desktop-pane {
                 position: sticky;
@@ -793,7 +803,7 @@
                     <h2 id="accountHeading" class="text-lg font-bold">ScopeShield account</h2>
                     <p id="accountStatus" role="status" class="mt-2 text-sm text-[var(--text-secondary)]">Loading secure sign-in…</p>
                     <p id="alreadyPaidAccountNotice" class="mt-2 text-xs font-bold text-[var(--text-primary)] leading-relaxed">
-                        IMPORTANT: Already paid without an account? Click <span class="dropbox-text">Create account</span> below using the <span class="underline">exact same email</span> you used on Stripe to save your access across devices.
+                        Already paid? Sign in, or <span class="dropbox-text">Create account</span> with the <span class="underline">same email</span> you used at checkout. Your purchase is applied to that email automatically.
                     </p>
                     <form id="accountForm" hidden class="mt-4 space-y-4">
                         <div id="accountEmailField">
@@ -816,7 +826,7 @@
                     <button id="signOut" type="button" hidden class="mt-4 dropbox-text font-semibold cursor-pointer">Sign out</button>
                     <div id="checkoutOptions" hidden class="mt-4 border-t pt-4">
                         <h3 class="font-bold">Unlock premium generation</h3>
-                        <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Use your exact account email at checkout. After paying, sign out and back in to refresh your access.</p>
+                        <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Use your account email at checkout. Access is added to that email within a minute of paying.</p>
                         <div class="flex flex-wrap gap-3">
                             <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" class="dropbox-blue px-4 py-2 rounded-[10px] font-semibold inline-block">Subscribe ($19/mo)</a>
                             <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" class="surface-card px-4 py-2 font-semibold inline-block">Buy 5-Pack ($29)</a>
@@ -1024,13 +1034,13 @@
                         <!-- Content dynamically injected here -->
                     </div>
 
-                    <!-- Paywall Overlay for Unauthenticated / Locked Visitors -->
-                    <div id="paywallOverlay" class="hidden absolute inset-0 z-10 flex flex-col items-center p-6 md:p-10 rounded-[14px] no-print">
-                        <div class="surface-card p-6 max-w-sm w-full mx-4 text-center space-y-4">
+                    <!-- Unlock panel shown under a locked preview -->
+                    <div id="paywallOverlay" class="hidden z-10 flex flex-col items-center p-4 md:p-5 pt-10 no-print">
+                        <div class="surface-card p-6 max-w-sm w-full text-center space-y-4">
                             <h3 id="paywallTitle" class="text-xl font-bold text-[var(--text-primary)]">Scope Generated</h3>
                             <p id="paywallMessage" class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full scope.</p>
                             <p class="text-xs font-bold text-[var(--text-primary)] subtle-box p-2.5 leading-relaxed">
-                                Tip: Use the same email at Stripe checkout as your ScopeShield account for cross-device access.
+                                Use the same email at checkout as your ScopeShield account. Access is added to that email automatically.
                             </p>
                             <div class="space-y-3 pt-1">
                                 <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19/mo)</a>
@@ -1038,7 +1048,6 @@
                             </div>
                             <div class="pt-2 flex items-center justify-center gap-4 text-xs">
                                 <button type="button" onclick="focusAccountSignIn('signin')" class="dropbox-text font-semibold underline cursor-pointer">Sign in / Create account</button>
-                                <button type="button" onclick="removePaywall()" class="text-[var(--text-secondary)] font-semibold underline cursor-pointer">Have an Unlock Code?</button>
                             </div>
                         </div>
                     </div>
@@ -1072,62 +1081,64 @@
     <script>
         let deferredInstallPrompt = null;
 
-        const PLAN_KEY = 'scopeShieldPlan';
-        const CREDITS_KEY = 'scopeShieldCredits';
-        const PACK_SIZE = 5;
+        // Access is decided by the server (/api/access and /api/generate-scope).
+        // Nothing stored in this browser can unlock a scope.
+        let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false };
+        let resultLocked = true;
 
-        function getPlan() {
-            return localStorage.getItem(PLAN_KEY) || '';
+        function hasPaidAccess() {
+            return currentAccess.plan === 'subscription' || (currentAccess.plan === 'pack' && currentAccess.credits > 0);
         }
 
-        function getPackCredits() {
-            const raw = localStorage.getItem(CREDITS_KEY);
-            if (raw === null) return null;
-            const parsed = Number.parseInt(raw, 10);
-            return Number.isNaN(parsed) ? 0 : Math.max(0, parsed);
-        }
-
-        function grantMonthlyAccess() {
-            localStorage.setItem(PLAN_KEY, 'monthly');
-            localStorage.setItem('scopeShieldVIP', 'true');
-            localStorage.removeItem(CREDITS_KEY);
+        function setAccess(next) {
+            if (!next || typeof next !== 'object') return;
+            currentAccess = { ...currentAccess, ...next };
+            window.dispatchEvent(new CustomEvent('scope:plan', { detail: { ...currentAccess } }));
             updateTierStatusBadge();
+            syncPaywallCopy();
+            if (typeof syncEmptyStateControls === 'function') syncEmptyStateControls();
         }
 
-        function grantPackCredits(count = PACK_SIZE) {
-            const current = getPackCredits() || 0;
-            const nextCredits = current + count;
-            localStorage.setItem(PLAN_KEY, 'pack5');
-            localStorage.setItem(CREDITS_KEY, String(nextCredits));
-            localStorage.setItem('scopeShieldVIP', 'true');
-            updateTierStatusBadge();
-            return nextCredits;
+        async function getAuthToken() {
+            try {
+                if (window.scopeShieldAuth?.getToken) return await window.scopeShieldAuth.getToken();
+            } catch {}
+            return null;
         }
 
-        function consumePackCreditIfApplicable() {
-            if (scopeStorageKey || getPlan() === 'monthly') return;
-            if (getPlan() === 'pack5') {
-                const remaining = Math.max(0, (getPackCredits() || 0) - 1);
-                localStorage.setItem(CREDITS_KEY, String(remaining));
-                if (remaining <= 0) {
-                    localStorage.removeItem('scopeShieldVIP');
-                }
-                updateTierStatusBadge();
-            }
+        async function authHeaders() {
+            const token = await getAuthToken();
+            return token ? { Authorization: `Bearer ${token}` } : {};
+        }
+
+        async function refreshAccess() {
+            try {
+                const response = await fetch('/api/access', { headers: await authHeaders(), cache: 'no-store' });
+                if (!response.ok) return currentAccess;
+                const access = await response.json();
+                setAccess(access);
+            } catch {}
+            return currentAccess;
         }
 
         function syncPaywallCopy() {
             const titleEl = document.getElementById('paywallTitle');
             const msgEl = document.getElementById('paywallMessage');
-            const isPackExhausted = !scopeStorageKey && getPlan() === 'pack5' && (getPackCredits() || 0) <= 0;
+            const packUsedUp = currentAccess.hadPack && currentAccess.plan === 'none';
 
             if (titleEl) {
-                titleEl.textContent = isPackExhausted ? '5-Pack Scopes Used' : 'Scope Generated';
+                titleEl.textContent = packUsedUp ? '5-Pack Scopes Used' : 'Preview Ready';
             }
             if (msgEl) {
-                msgEl.textContent = isPackExhausted
-                    ? 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29) or subscribe for unlimited scopes ($19/mo).'
-                    : 'Sign in with an active account or unlock premium access to view, edit, and export your full scope.';
+                if (packUsedUp) {
+                    msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29) or subscribe for unlimited scopes ($19/mo).';
+                } else if (!currentAccess.signedIn) {
+                    msgEl.textContent = 'Sign in or create a free account, then unlock premium to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
+                } else if (!currentAccess.verified) {
+                    msgEl.textContent = 'Confirm your email address (check your inbox), then sign in again to unlock premium.';
+                } else {
+                    msgEl.textContent = 'Unlock premium to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
+                }
             }
         }
 
@@ -1135,18 +1146,15 @@
             const badgeEl = document.getElementById('tierStatusBadge');
             if (!badgeEl) return;
 
-            if (scopeStorageKey || getPlan() === 'monthly') {
+            if (currentAccess.plan === 'subscription') {
                 badgeEl.textContent = 'Pro Unlimited';
-                return;
+            } else if (currentAccess.plan === 'pack') {
+                badgeEl.textContent = `${currentAccess.credits} of ${currentAccess.packSize} left`;
+            } else if (currentAccess.hadPack) {
+                badgeEl.textContent = '5-Pack Empty';
+            } else {
+                badgeEl.textContent = 'Preview';
             }
-
-            if (getPlan() === 'pack5') {
-                const credits = getPackCredits() || 0;
-                badgeEl.textContent = credits > 0 ? `${credits} of 5 left` : '5-Pack Empty';
-                return;
-            }
-
-            badgeEl.textContent = 'Preview';
         }
 
         function triggerHaptic(ms = 10) {
@@ -1351,11 +1359,7 @@
         };
 
         function formatContractorSignatureLines() {
-            const isSignedInAccount =
-                (typeof signedIn !== 'undefined' && signedIn) ||
-                (typeof scopeStorageKey !== 'undefined' && Boolean(scopeStorageKey)) ||
-                (typeof hasActiveAccountSessionFromDom === 'function' && hasActiveAccountSessionFromDom());
-            if (!isSignedInAccount) return '';
+            if (!currentAccess.signedIn) return '';
 
             const p = getContractorProfile();
             const company = (p.profileCompany || '').trim();
@@ -1511,36 +1515,28 @@
             restoreContractorProfile();
             ingestSharedChangeRequest();
 
+            // Stripe sends buyers back here with ?plan=monthly or ?pack=5. The
+            // purchase itself is applied by the Stripe webhook to the email used
+            // at checkout; these parameters only decide which message to show.
             const params = new URLSearchParams(window.location.search);
-            const packParam = params.get('pack');
-            const planParam = params.get('plan');
-            const successParam = params.get('success');
-            let didUpdateAccessFromUrl = false;
-
-            if (packParam === '5') {
-                const totalCredits = grantPackCredits(PACK_SIZE);
-                didUpdateAccessFromUrl = true;
-                showToast(`5-Pack active: ${totalCredits} scopes ready`, 'success');
-            } else if (planParam === 'monthly' || successParam === 'true') {
-                grantMonthlyAccess();
-                didUpdateAccessFromUrl = true;
-                showToast('Monthly subscription unlocked', 'success');
+            const returnedFromCheckout = params.get('pack') === '5' || params.get('plan') === 'monthly' || params.get('success') === 'true';
+            if (returnedFromCheckout) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+                showToast('Payment received — sign in with the email you used at checkout', 'success');
+                setTimeout(async () => {
+                    const access = await refreshAccess();
+                    if (!access.signedIn) window.focusAccountSignIn('signin');
+                }, 1500);
             }
 
-            if (didUpdateAccessFromUrl) {
-                window.history.replaceState({}, document.title, window.location.pathname);
+            // Restore the last scope from this tab only for visitors who are not
+            // signed in; signed-in users get theirs back via the scope:access event.
+            if (!window.scopeShieldAuth?.signedIn) {
+                restoreSavedScope(GUEST_SCOPE_KEY);
             }
 
             updateTierStatusBadge();
             syncEmptyStateControls();
-
-            const guestScope = sessionStorage.getItem(GUEST_SCOPE_KEY);
-            if (!scopeStorageKey && guestScope) {
-                generatedContent.innerHTML = guestScope;
-                setResultsVisible(true);
-                applyPaywallState();
-                updateScopeMetrics();
-            }
 
             FORM_FIELD_IDS.forEach(id => {
                 const el = document.getElementById(id);
@@ -1571,98 +1567,22 @@
         const loadSampleBtn = document.getElementById('loadSampleBtn');
 
         let scopeStorageKey = null;
-        let signedIn = false;
         let activeGeneration;
-        let lastAnnouncedStatus = '';
-
-        function hasActiveAccountSessionFromDom() {
-            const statusText = (accountStatusEl?.textContent || '').trim().toLowerCase();
-            return (
-                Boolean(signOutButton && !signOutButton.hidden) ||
-                statusText.startsWith('signed in') ||
-                statusText.startsWith('premium access active')
-            );
-        }
-
-        function isPaidAccessActive() {
-            const statusText = (accountStatusEl?.textContent || '').trim().toLowerCase();
-            const hasPremiumRoleStatus = statusText.startsWith('premium access active');
-            const hasMonthly = getPlan() === 'monthly';
-            const hasPack = getPlan() === 'pack5' && (getPackCredits() || 0) > 0;
-            const hasVip = localStorage.getItem('scopeShieldVIP') === 'true';
-            return Boolean(scopeStorageKey) || hasPremiumRoleStatus || hasMonthly || hasPack || hasVip;
-        }
-
-        function notifyStatusLinkSent(text) {
-            const clean = String(text || '').trim();
-            if (!clean || clean === lastAnnouncedStatus) return;
-            const lower = clean.toLowerCase();
-            if (
-                lower.includes('check your inbox') ||
-                lower.includes('confirm your account') ||
-                lower.includes('password reset link')
-            ) {
-                lastAnnouncedStatus = clean;
-                showToast('Confirmation link sent — check your email inbox (and Spam/Junk).', 'success');
-            }
-        }
-
-        function handleAuthUiMutation() {
-            const statusText = accountStatusEl?.textContent || '';
-            notifyStatusLinkSent(statusText);
-            const domSignedIn = hasActiveAccountSessionFromDom();
-            if (domSignedIn !== signedIn) {
-                signedIn = domSignedIn;
-            }
-            syncEmptyStateControls();
-            if (!resultsWrapper?.classList.contains('hidden')) {
-                applyPaywallState();
-            }
-        }
-
-        if (typeof MutationObserver !== 'undefined') {
-            const authObserver = new MutationObserver(handleAuthUiMutation);
-            if (accountStatusEl) {
-                authObserver.observe(accountStatusEl, {
-                    childList: true,
-                    characterData: true,
-                    subtree: true,
-                });
-            }
-            if (signOutButton) {
-                authObserver.observe(signOutButton, {
-                    attributes: true,
-                    attributeFilter: ['hidden'],
-                });
-            }
-        }
 
         function isUnlocked() {
-            if (Boolean(scopeStorageKey) || getPlan() === 'monthly') {
-                return true;
-            }
-            if (getPlan() === 'pack5') {
-                return (getPackCredits() || 0) > 0;
-            }
-            return localStorage.getItem('scopeShieldVIP') === 'true';
+            return !resultLocked;
         }
 
         function syncEmptyStateControls() {
-            const isActiveAccountSession =
-                signedIn ||
-                Boolean(scopeStorageKey) ||
-                hasActiveAccountSessionFromDom() ||
-                isUnlocked();
             if (loadSampleBtn) {
-                loadSampleBtn.hidden = isActiveAccountSession;
+                loadSampleBtn.hidden = hasPaidAccess();
             }
             if (alreadyPaidAccountNotice) {
-                alreadyPaidAccountNotice.hidden = isPaidAccessActive();
+                alreadyPaidAccountNotice.hidden = hasPaidAccess();
             }
             const drawerProfileSec = document.getElementById('drawerContractorProfileSection');
             if (drawerProfileSec) {
-                const isSignedUpClient = signedIn || Boolean(scopeStorageKey) || hasActiveAccountSessionFromDom();
-                drawerProfileSec.hidden = !isSignedUpClient;
+                drawerProfileSec.hidden = !currentAccess.signedIn;
             }
         }
 
@@ -1672,13 +1592,47 @@
             updateTierStatusBadge();
             syncEmptyStateControls();
             if (postUnlockAccountNotice) {
-                postUnlockAccountNotice.hidden = !(unlocked && !signedIn);
+                postUnlockAccountNotice.hidden = true;
             }
             if (!paywallOverlay || !generatedContent || !actionButtons) return;
             paywallOverlay.classList.toggle('hidden', unlocked);
-            generatedContent.classList.toggle('blurred-results', !unlocked);
             generatedContent.inert = !unlocked;
             actionButtons.classList.toggle('hidden', !unlocked);
+        }
+
+        let lastAnnouncedStatus = '';
+        if (typeof MutationObserver !== 'undefined' && accountStatusEl) {
+            new MutationObserver(() => {
+                const clean = String(accountStatusEl.textContent || '').trim();
+                if (!clean || clean === lastAnnouncedStatus) return;
+                const lower = clean.toLowerCase();
+                if (lower.includes('check your inbox') || lower.includes('password reset link')) {
+                    lastAnnouncedStatus = clean;
+                    showToast('Link sent — check your email inbox (and Spam/Junk).', 'success');
+                }
+            }).observe(accountStatusEl, { childList: true, characterData: true, subtree: true });
+        }
+
+        function saveScopeTo(key) {
+            const html = generatedContent.innerHTML;
+            if (!key || !html || html.trim() === '') return;
+            sessionStorage.setItem(key, JSON.stringify({ html, locked: resultLocked }));
+        }
+
+        function restoreSavedScope(key) {
+            const raw = key ? sessionStorage.getItem(key) : null;
+            if (!raw) return false;
+            let saved;
+            try { saved = JSON.parse(raw); } catch { saved = null; }
+            if (!saved || typeof saved.html !== 'string') {
+                sessionStorage.removeItem(key);
+                return false;
+            }
+            resultLocked = saved.locked !== false;
+            generatedContent.innerHTML = saved.html;
+            setResultsVisible(true);
+            updateScopeMetrics();
+            return true;
         }
 
         const setAccountAuthMode = (() => {
@@ -1745,19 +1699,6 @@
             }
         };
 
-        window.removePaywall = () => {
-            const code = prompt("Enter your Unlock Code:");
-            if (code === "SCOPE-PRO-5") {
-                const totalCredits = grantPackCredits(PACK_SIZE);
-                triggerHaptic(15);
-                runWithViewTransition(() => applyPaywallState());
-                syncSavedScope();
-                showToast(`5-Pack unlocked (${totalCredits} scopes)`, "success");
-            } else if (code !== null) {
-                showToast("Invalid unlock code", "error");
-            }
-        };
-
         function setResultsVisible(visible) {
             emptyState.classList.toggle('hidden', visible);
             resultsWrapper.classList.toggle('hidden', !visible);
@@ -1767,36 +1708,42 @@
             if (visible) applyPaywallState();
         }
 
-        window.addEventListener('scope:access', event => {
-            const nextSignedIn = Boolean(event.detail) || hasActiveAccountSessionFromDom();
-            const didSignOut = signedIn && !nextSignedIn;
-            const nextStorageKey = event.detail ? 'scopeShieldResult:' + event.detail : null;
-            signedIn = nextSignedIn;
-            syncEmptyStateControls();
+        // account.bundle.js fires this whenever the sign-in state changes.
+        window.addEventListener('scope:access', async event => {
+            const userId = event.detail?.userId || null;
+            const nextStorageKey = userId ? 'scopeShieldResult:' + userId : null;
+            const changedUser = nextStorageKey !== scopeStorageKey;
 
-            if (nextStorageKey === scopeStorageKey && !didSignOut) {
-                applyPaywallState();
+            if (changedUser) {
+                activeGeneration?.abort();
+                if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
+            }
+            const wasSignedIn = Boolean(scopeStorageKey);
+            scopeStorageKey = nextStorageKey;
+
+            if (!userId) {
+                setAccess({ signedIn: false, verified: false, plan: 'none', credits: 0, hadPack: false });
+            }
+            await refreshAccess();
+
+            if (!changedUser) {
+                if (!resultsWrapper.classList.contains('hidden')) applyPaywallState();
                 return;
             }
 
-            if (scopeStorageKey || didSignOut) activeGeneration?.abort();
-            if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
-            scopeStorageKey = nextStorageKey;
-            submitBtn.disabled = Boolean(activeGeneration);
-            applyPaywallState();
-
-            if (!nextStorageKey) {
+            if (wasSignedIn && !userId) {
                 clearSavedDraft({ resetFields: true });
                 sessionStorage.removeItem(GUEST_SCOPE_KEY);
                 generatedContent.innerHTML = '';
+                resultLocked = true;
                 setResultsVisible(false);
                 return;
             }
 
-            const savedScope = (scopeStorageKey && sessionStorage.getItem(scopeStorageKey)) || sessionStorage.getItem(GUEST_SCOPE_KEY);
-            generatedContent.innerHTML = savedScope || '';
-            setResultsVisible(Boolean(savedScope));
-            if (savedScope) updateScopeMetrics();
+            if (userId && restoreSavedScope(scopeStorageKey)) return;
+            if (!restoreSavedScope(GUEST_SCOPE_KEY) && !resultsWrapper.classList.contains('hidden')) {
+                applyPaywallState();
+            }
         });
 
         notesInput.addEventListener('input', (e) => {
@@ -1821,6 +1768,7 @@
             sessionStorage.removeItem(GUEST_SCOPE_KEY);
             clearSavedDraft({ resetFields: true });
             generatedContent.innerHTML = '';
+            resultLocked = true;
             runWithViewTransition(() => setResultsVisible(false));
             triggerHaptic(8);
             showToast('Ready for a new scope', 'success');
@@ -1866,18 +1814,19 @@
             try {
                 const response = await fetch('/api/generate-scope', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
                     body: JSON.stringify(payload),
                     signal: generation.signal
                 });
 
                 const result = await response.json().catch(() => null);
                 if (generation.signal.aborted) return;
+                if (result?.access) setAccess(result.access);
                 if (!response.ok || !result || result.error) {
                     showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not generate a scope. Please try again.', 'error');
                     return;
                 }
-                consumePackCreditIfApplicable();
+                resultLocked = result.locked !== false;
                 runWithViewTransition(() => {
                     renderResults(result);
                     syncSavedScope();
@@ -1885,11 +1834,13 @@
                 });
                 triggerHaptic(14);
                 resultsWrapper.scrollIntoView({ block: 'start' });
-                if (!scopeStorageKey && getPlan() === 'pack5') {
-                    const left = getPackCredits() || 0;
-                    showToast(left > 0 ? `Scope generated (${left} of 5 left)` : '5-Pack used up — unlock to view full text.', 'success');
+                if (resultLocked) {
+                    showToast('Scope preview ready — unlock to see the full scope.', 'success');
+                } else if (currentAccess.plan === 'subscription') {
+                    showToast('Scope generated successfully.', 'success');
                 } else {
-                    showToast(isUnlocked() ? 'Scope generated successfully.' : 'Scope preview ready — unlock to view full text.', 'success');
+                    const left = currentAccess.credits;
+                    showToast(left > 0 ? `Scope generated (${left} of ${currentAccess.packSize} left)` : 'Scope generated — that was your last 5-Pack scope.', 'success');
                 }
             } catch {
                 if (!generation.signal.aborted) showToast('Could not generate a scope. Please try again.', 'error');
@@ -1926,13 +1877,7 @@
             if (receiptCb) {
                 receiptCb.toggleAttribute('checked', Boolean(receiptCb.checked));
             }
-            const html = generatedContent.innerHTML;
-            if (!html || html.trim() === '') return;
-            if (scopeStorageKey) {
-                sessionStorage.setItem(scopeStorageKey, html);
-            } else {
-                sessionStorage.setItem(GUEST_SCOPE_KEY, html);
-            }
+            saveScopeTo(scopeStorageKey || GUEST_SCOPE_KEY);
         }
 
         const EXCLUSION_STOP_WORDS = new Set([
@@ -2092,10 +2037,25 @@
         }
 
         function renderResults(data) {
-            const d = data.deliverables?.length ? data.deliverables : ["No deliverables specified."];
-            const e = data.exclusions?.length ? data.exclusions : ["No exclusions specified."];
-            const p = data.payment_milestones?.length ? data.payment_milestones : ["No milestones specified."];
+            const locked = data.locked !== false;
+            const hidden = data.hidden || {};
+            const d = data.deliverables?.length ? data.deliverables : (locked ? [] : ["No deliverables specified."]);
+            const e = data.exclusions?.length ? data.exclusions : (locked ? [] : ["No exclusions specified."]);
+            const p = data.payment_milestones?.length ? data.payment_milestones : (locked ? [] : ["No milestones specified."]);
             const msg = data.client_message || "No message generated.";
+            // Placeholders for the parts the server kept back. No real text is in them.
+            const lockedRows = (count, widths = ['w-11/12', 'w-3/4', 'w-4/5', 'w-2/3']) => Array.from({ length: Math.min(Number(count) || 0, 8) }, (_, i) => `
+                        <li class="flex items-start gap-3" data-locked="true" aria-label="Locked item">
+                            <span class="font-bold mt-0.5" aria-hidden="true">🔒</span>
+                            <div class="h-4 ${widths[i % widths.length]} skeleton-line mt-1.5"></div>
+                        </li>`).join('');
+            const lockedMessage = `
+                    <div class="max-w-[92%] rounded-2xl rounded-bl-sm p-5 border space-y-2.5" style="background-color: var(--accent-soft);" aria-label="Locked client message">
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">🔒 Ready-to-send message unlocks with premium</p>
+                        <div class="h-4 w-full skeleton-line"></div>
+                        <div class="h-4 w-11/12 skeleton-line"></div>
+                        <div class="h-4 w-2/3 skeleton-line"></div>
+                    </div>`;
 
             const html = `
                 <div class="text-xs uppercase tracking-wider text-[var(--text-secondary)] font-bold pb-4 border-b flex flex-wrap items-center justify-between gap-2 no-print">
@@ -2119,7 +2079,7 @@
                         <li class="flex items-start gap-3" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="dropbox-text font-bold mt-0.5 cursor-pointer" title="Click to toggle item">→</button> 
                             <span class="text-[var(--text-primary)] leading-relaxed item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
-                        </li>`).join('')}
+                        </li>`).join('')}${locked ? lockedRows(hidden.deliverables) : ''}
                     </ul>
                 </div>
 
@@ -2133,7 +2093,7 @@
                         <li class="flex items-start gap-3" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--danger);" title="Click to toggle item">✕</button> 
                             <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
-                        </li>`).join('')}
+                        </li>`).join('')}${locked ? lockedRows(hidden.exclusions) : ''}
                     </ul>
                 </div>
 
@@ -2147,7 +2107,7 @@
                         <li class="flex items-start gap-3" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--success);" title="Click to toggle item">$</button> 
                             <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
-                        </li>`).join('')}
+                        </li>`).join('')}${locked ? lockedRows(hidden.payment_milestones || 2) : ''}
                     </ul>
                 </div>
 
@@ -2156,6 +2116,7 @@
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight dropbox-text">Client Message</h4>
                         <span class="text-xs font-bold uppercase tracking-widest px-2.5 py-1 rounded-full subtle-box text-[var(--text-secondary)] no-print">Text Bubble</span>
                     </div>
+                    ${locked ? lockedMessage : `
                     <div class="max-w-[92%] rounded-2xl rounded-bl-sm p-5 border" style="background-color: var(--accent-soft);">
                         <p id="editable-message" class="text-base text-[var(--text-primary)] whitespace-pre-wrap outline-none rounded-lg p-2 -m-2 leading-relaxed font-medium" contenteditable="true" onblur="markMessageEdited()" title="Click to edit">"${escapeHtml(msg)}"</p>
                         <div class="mt-3 pt-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)] no-print">
@@ -2165,7 +2126,7 @@
                                 <span>Include Approval Line &amp; Timestamp</span>
                             </label>
                         </div>
-                    </div>
+                    </div>`}
                 </div>
             `;
             generatedContent.innerHTML = html;
@@ -2430,4 +2391,3 @@
     </script>
 </body>
 </html>
-```[cite: 23]

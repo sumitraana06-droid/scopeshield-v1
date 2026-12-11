@@ -6,6 +6,7 @@
     "bundle:identity": "esbuild src/account.js --bundle --platform=browser --format=esm --outfile=public/account.bundle.js"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.13",
     "@netlify/identity": "2.0.1",
     "stripe": "23.2.0"
   },
