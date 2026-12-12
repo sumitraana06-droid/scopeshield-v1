@@ -13,6 +13,24 @@
     <meta property="og:url" content="https://getscopeshield.app/">
     <meta property="og:image" content="https://getscopeshield.app/icon-512.png">
     <meta name="twitter:card" content="summary">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "ScopeShield",
+      "url": "https://getscopeshield.app/",
+      "description": "Scopes of work and change orders for contractors, written from job notes, with one-tap client e-signatures.",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "Web, iOS, Android",
+      "image": "https://getscopeshield.app/icon-512.png",
+      "offers": [
+        { "@type": "Offer", "name": "Free preview", "price": "0", "priceCurrency": "CAD" },
+        { "@type": "Offer", "name": "Premium monthly", "price": "19", "priceCurrency": "CAD" },
+        { "@type": "Offer", "name": "5-Pack", "price": "29", "priceCurrency": "CAD" }
+      ],
+      "publisher": { "@type": "Organization", "name": "ScopeShield", "url": "https://getscopeshield.app/", "logo": "https://getscopeshield.app/icon-512.png" }
+    }
+    </script>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
     <meta name="mobile-web-app-capable" content="yes">
@@ -1350,7 +1368,7 @@
 
         <footer class="mt-16 border-t pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
             <p>ScopeShield &copy; 2026 &middot; Need help or billing support? <a href="mailto:support@getscopeshield.app" class="font-bold text-[var(--text-primary)] underline">support@getscopeshield.app</a></p>
-            <p class="mt-2 md:mt-0"><a href="/privacy" class="underline">Privacy</a> &middot; <a href="/terms" class="underline">Terms</a> &middot; Not legal advice. Always review before sending.</p>
+            <p class="mt-2 md:mt-0"><a href="/change-order-template/" class="underline">Change order template</a> &middot; <a href="/extra-work-outside-scope/" class="underline">Extra work guide</a> &middot; <a href="/privacy" class="underline">Privacy</a> &middot; <a href="/terms" class="underline">Terms</a> &middot; Not legal advice. Always review before sending.</p>
         </footer>
     </div>
 
@@ -2066,12 +2084,22 @@
             const incomingUrl = (params.get('url') || '').trim();
             const combinedText = [incomingText, incomingUrl].filter(Boolean).join('\n').slice(0, 5000);
 
-            if (!combinedText) return;
+            // A link from a guide may carry only ?mode=Change%20Order.
+            if (!combinedText) {
+                const onlyMode = params.get('mode');
+                const modeOnlyEl = document.getElementById('mode');
+                if (modeOnlyEl && (onlyMode === 'Change Order' || onlyMode === 'New Scope')) {
+                    modeOnlyEl.value = onlyMode;
+                    saveFormDraft();
+                    window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+                }
+                return;
+            }
 
             const modeParam = params.get('mode');
             applyIncomingChangeNotes(combinedText);
             const modeEl = document.getElementById('mode');
-            if (modeEl && modeParam) {
+            if (modeEl && (modeParam === 'Change Order' || modeParam === 'New Scope')) {
                 modeEl.value = modeParam;
                 saveFormDraft();
             }

@@ -1,0 +1,8 @@
+# ScopeShield
+User-agent: *
+Allow: /
+# Server endpoints are not pages.
+Disallow: /api/
+Disallow: /.netlify/
+
+Sitemap: https://getscopeshield.app/sitemap.xml
