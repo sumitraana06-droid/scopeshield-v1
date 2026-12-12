@@ -1,8 +1,9 @@
-const CACHE_NAME = 'scopeshield-v8-2026-12-11';
+const CACHE_NAME = 'scopeshield-v9-2026-12-12';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/icon-192.png',
-  '/icon-512.png'
+  '/icon-512.png',
+  '/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
