@@ -16,3 +16,15 @@
   from = "/approve/*"
   to = "/approve.html"
   status = 200
+
+# Security headers for every page.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # No other site may frame ScopeShield (stops click-jacking of the signing
+    # page); Netlify's own dashboard may, for deploy previews.
+    Content-Security-Policy = "frame-ancestors 'self' https://app.netlify.com"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "microphone=(self), camera=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"

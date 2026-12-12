@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>ScopeShield | Instant Scopes & Change Orders</title>
     <link rel="canonical" href="https://getscopeshield.app/">
+    <meta name="description" content="Turn &quot;while you're here…&quot; into a signed change order in under a minute. Scopes, change orders and one-tap client signatures for contractors.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="ScopeShield">
+    <meta property="og:title" content="ScopeShield · Signed change orders in under a minute">
+    <meta property="og:description" content="Scopes, change orders and one-tap client signatures for contractors.">
+    <meta property="og:url" content="https://getscopeshield.app/">
+    <meta property="og:image" content="https://getscopeshield.app/icon-512.png">
+    <meta name="twitter:card" content="summary">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
     <meta name="mobile-web-app-capable" content="yes">
@@ -859,6 +867,15 @@
                     </div>
                 </div>
 
+                <div id="billingSection" class="subtle-box p-4 space-y-3" hidden>
+                    <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Plan &amp; billing</p>
+                    <p id="billingSummary" class="text-sm text-[var(--text-primary)] leading-relaxed"></p>
+                    <a id="manageBillingLink" href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
+                        <span>Manage or cancel subscription</span><span class="text-xs text-[var(--text-secondary)]">Stripe ↗</span>
+                    </a>
+                    <p class="text-xs text-[var(--text-secondary)] leading-relaxed">Update your card, download invoices, pause or cancel. If you cancel, Premium stays on until the end of the period you've paid for. You'll get a one-time code by email to sign in.</p>
+                </div>
+
                 <div class="subtle-box p-4 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Signatures</p>
@@ -941,7 +958,8 @@
                             <button id="resetPassword" type="button" class="auth-mode-btn dropbox-text px-3.5 py-2 rounded-[10px] text-sm font-semibold cursor-pointer">Forgot password?</button>
                         </div>
                     </form>
-                    <button id="signOut" type="button" hidden class="mt-4 dropbox-text font-semibold cursor-pointer">Sign out</button>
+                    <div class="flex flex-wrap items-center gap-4"><button id="signOut" type="button" hidden class="mt-4 dropbox-text font-semibold cursor-pointer">Sign out</button>
+                    <a id="accountManageLink" hidden href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="mt-4 text-sm font-semibold text-[var(--text-secondary)] underline">Manage subscription</a></div>
                     <div id="checkoutOptions" hidden class="mt-4 border-t pt-4">
                         <h3 class="font-bold">Unlock premium generation</h3>
                         <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Use your account email at checkout. Access is added to that email within a minute of paying.</p>
@@ -1268,6 +1286,7 @@
         function setAccess(next) {
             if (!next || typeof next !== 'object') return;
             currentAccess = { ...currentAccess, ...next };
+            if (typeof syncBillingSection === 'function') syncBillingSection();
             window.dispatchEvent(new CustomEvent('scope:plan', { detail: { ...currentAccess } }));
             updateTierStatusBadge();
             syncPaywallCopy();
@@ -1412,7 +1431,39 @@
             triggerHaptic(8);
             document.getElementById('quickDrawerBackdrop').hidden = false;
             if (typeof loadApprovalList === 'function') loadApprovalList();
+            syncBillingSection();
         };
+
+        // Plan & billing in the Tools drawer, including the way to cancel.
+        const STRIPE_PORTAL_URL = 'https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00';
+        function syncBillingSection() {
+            const section = document.getElementById('billingSection');
+            if (!section) return;
+            const signedInNow = Boolean(currentAccess.signedIn);
+            section.hidden = !signedInNow;
+            if (!signedInNow) {
+                const cardLink = document.getElementById('accountManageLink');
+                if (cardLink) cardLink.hidden = true;
+                return;
+            }
+            const email = window.scopeShieldAuth?.email || '';
+            const link = document.getElementById('manageBillingLink');
+            if (link) link.href = email ? `${STRIPE_PORTAL_URL}?prefilled_email=${encodeURIComponent(email)}` : STRIPE_PORTAL_URL;
+            const summary = document.getElementById('billingSummary');
+            if (summary) {
+                summary.textContent = currentAccess.plan === 'subscription'
+                    ? 'Premium monthly: unlimited scopes and signatures.'
+                    : currentAccess.plan === 'pack'
+                        ? `5-Pack: ${currentAccess.credits} of ${currentAccess.packSize} scopes left. Packs are one-time purchases and never renew.`
+                        : 'Free account. No subscription to manage.';
+            }
+            if (link) link.hidden = currentAccess.plan === 'pack';
+            const cardLink = document.getElementById('accountManageLink');
+            if (cardLink) {
+                cardLink.hidden = currentAccess.plan !== 'subscription';
+                cardLink.href = link?.href || STRIPE_PORTAL_URL;
+            }
+        }
 
         window.closeQuickDrawer = () => {
             document.getElementById('quickDrawerBackdrop').hidden = true;
@@ -1908,6 +1959,8 @@
             }
 
             function applyMode(mode) {
+                // A "set your password" link is open: account.bundle.js owns the form.
+                if (window.scopeShieldAuth?.settingPassword) return;
                 const isSignIn = mode === 'signin';
                 const isSignUp = mode === 'signup';
                 const isReset = mode === 'reset';
@@ -1916,7 +1969,9 @@
                 styleModeButton(signUpBtn, isSignUp);
                 styleModeButton(resetBtn, isReset);
 
-                const hidePassword = isReset;
+                // Creating an account or resetting needs only the email: we send
+                // a link, and the password is chosen from that link.
+                const hidePassword = isReset || isSignUp;
                 if (passwordField) passwordField.hidden = hidePassword;
                 if (passwordInput) {
                     passwordInput.required = !hidePassword;
@@ -1925,9 +1980,9 @@
 
                 if (modeHint) {
                     if (isSignUp) {
-                        modeHint.textContent = 'Enter your email and a password (8+ chars) to create your account and check your inbox to confirm.';
+                        modeHint.textContent = 'Enter your email and tap Create account. We will email you a link to choose your password, and you will be signed in.';
                     } else if (isReset) {
-                        modeHint.textContent = 'Enter your email to receive a password reset link.';
+                        modeHint.textContent = 'Enter your email and we will send you a link to choose a new password.';
                     } else {
                         modeHint.textContent = 'Sign in with your email and password.';
                     }

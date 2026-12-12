@@ -1,6 +1,6 @@
 import {
     acceptInvite, getUser, handleAuthCallback, login, logout, onAuthChange,
-    refreshSession, requestPasswordRecovery, signup, updateUser,
+    refreshSession, updateUser,
 } from '@netlify/identity';
 
 const form = document.getElementById('accountForm');
@@ -14,6 +14,37 @@ const reset = document.getElementById('resetPassword');
 const checkout = document.getElementById('checkoutOptions');
 let callback;
 let currentUser = null;
+// A link from one of our account emails: /#set-password=<token>
+const setPasswordToken = (/[#&]set-password=([A-Za-z0-9_-]{40,60})/.exec(location.hash) || [])[1] || null;
+let settingPassword = Boolean(setPasswordToken);
+const hint = document.getElementById('authModeHint');
+
+async function postJson(url, body) {
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+    return data;
+}
+
+function showSetPasswordForm() {
+    form.hidden = false;
+    signOut.hidden = true;
+    checkout.hidden = true;
+    document.getElementById('accountEmailField').hidden = true;
+    document.getElementById('accountPasswordField').hidden = false;
+    email.required = false;
+    password.required = true;
+    password.autocomplete = 'new-password';
+    password.minLength = 8;
+    password.placeholder = 'At least 8 characters';
+    signIn.textContent = 'Save password & sign in';
+    signUp.hidden = reset.hidden = true;
+    const paidNote = document.getElementById('alreadyPaidAccountNotice');
+    if (paidNote) paidNote.hidden = true;
+    status.textContent = 'Almost done: choose a password for your ScopeShield account.';
+    if (hint) hint.textContent = 'You will be signed in as soon as you save it.';
+    password.focus();
+}
 
 function readJwtCookie() {
     const match = /(?:^|;\s*)nf_jwt=([^;]+)/.exec(document.cookie);
@@ -25,6 +56,7 @@ function readJwtCookie() {
 // checks the token with Netlify Identity before trusting it.
 window.scopeShieldAuth = {
     signedIn: false,
+    get settingPassword() { return settingPassword; },
     async getToken() {
         if (!currentUser) return null;
         try { await refreshSession(); } catch {}
@@ -51,6 +83,7 @@ function renderAccount(user, message) {
     const verified = Boolean(user?.confirmedAt);
     currentUser = user && !callback ? user : null;
     window.scopeShieldAuth.signedIn = Boolean(currentUser);
+    window.scopeShieldAuth.email = currentUser?.email || '';
     email.required = !callback;
     document.getElementById('accountEmailField').hidden = Boolean(callback);
     password.autocomplete = callback ? 'new-password' : 'current-password';
@@ -71,8 +104,9 @@ async function runAction(action, failureMessage) {
     for (const button of [signIn, signUp, signOut, reset]) button.disabled = true;
     try {
         await action();
-    } catch {
-        status.textContent = failureMessage;
+    } catch (error) {
+        // null: show the server's own explanation
+        status.textContent = failureMessage ?? (error?.message || 'Something went wrong. Please try again.');
     } finally {
         for (const button of [signIn, signUp, signOut, reset]) button.disabled = false;
     }
@@ -81,8 +115,35 @@ async function runAction(action, failureMessage) {
 form.addEventListener('submit', event => {
     event.preventDefault();
     const creating = event.submitter === signUp;
+
+    if (settingPassword) {
+        void runAction(async () => {
+            if (password.value.length < 8) {
+                status.textContent = 'Use a password with at least 8 characters.';
+                return;
+            }
+            const { email: accountEmail } = await postJson('/api/auth/complete', { token: setPasswordToken, password: password.value });
+            const user = await login(accountEmail, password.value);
+            settingPassword = false;
+            history.replaceState(null, '', location.pathname + location.search);
+            form.reset();
+            renderAccount(user, `Password saved. You're signed in · ${user.email}`);
+        }, null);
+        return;
+    }
+
+    if (creating) {
+        // Email first: we send a link, they choose a password from it.
+        if (!email.reportValidity()) return;
+        void runAction(async () => {
+            const { message } = await postJson('/api/auth/start', { email: email.value.trim(), intent: 'signup' });
+            status.textContent = message;
+        }, null);
+        return;
+    }
+
     void runAction(async () => {
-        if ((callback || creating) && password.value.length < 8) {
+        if (callback && password.value.length < 8) {
             status.textContent = 'Use a password with at least 8 characters.';
             return;
         }
@@ -92,27 +153,20 @@ form.addEventListener('submit', event => {
                 ? await acceptInvite(callback.token, password.value)
                 : await updateUser({ password: password.value });
             callback = undefined;
-        } else if (creating) {
-            user = await signup(email.value.trim(), password.value);
-            if (!user.confirmedAt) {
-                password.value = '';
-                renderAccount(null, 'Check your inbox to confirm your account, then sign in.');
-                return;
-            }
         } else {
             user = await login(email.value.trim(), password.value);
         }
         form.reset();
         renderAccount(user);
-    }, 'Could not complete account sign-in or setup. Check your details or request a new password link.');
+    }, 'That email and password did not match. Try again, or tap "Forgot password?" to get a reset link.');
 });
 
 reset.addEventListener('click', () => {
     if (!email.reportValidity()) return;
     void runAction(async () => {
-        await requestPasswordRecovery(email.value.trim());
-        status.textContent = 'If that email is registered, a password reset link is on its way.';
-    }, 'Could not request a password reset. Try again later.');
+        const { message } = await postJson('/api/auth/start', { email: email.value.trim(), intent: 'reset' });
+        status.textContent = message;
+    }, null);
 });
 
 signOut.addEventListener('click', () => {
@@ -122,12 +176,25 @@ signOut.addEventListener('click', () => {
     }, 'Could not sign out. Try again.');
 });
 
-try {
-    const result = await handleAuthCallback();
-    if (result?.type === 'invite' || result?.type === 'recovery') callback = result;
-    renderAccount(result?.user ?? await getUser());
-} catch {
-    renderAccount(null, 'This account link could not be used. Sign in or request a new password link.');
+// If the app is already open when the email link is tapped, only the #hash
+// changes; reload so the set-password form takes over.
+window.addEventListener('hashchange', () => {
+    if (/[#&]set-password=/.test(location.hash) && !settingPassword) location.reload();
+});
+
+if (settingPassword) {
+    renderAccount(null);
+    showSetPasswordForm();
+    document.getElementById('accountHeading')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+} else {
+    try {
+        // Older links sent by Netlify (confirmation, recovery, invite) still work.
+        const result = await handleAuthCallback();
+        if (result?.type === 'invite' || result?.type === 'recovery') callback = result;
+        renderAccount(result?.user ?? await getUser());
+    } catch {
+        renderAccount(null, 'This account link could not be used. Sign in or request a new password link.');
+    }
 }
 
 onAuthChange((event, user) => {
