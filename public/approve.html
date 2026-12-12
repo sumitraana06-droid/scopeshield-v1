@@ -118,7 +118,7 @@
             <label class="consent"><input id="consent" type="checkbox"> <span>I have read this document, I agree to it, and I agree to sign it electronically.</span></label>
             <button id="approveBtn" class="btn" type="submit">Approve &amp; sign</button>
             <p id="formError" class="error" role="alert"></p>
-            <p class="small">Your name, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record. Have a question instead? Contact your contractor before approving.</p>
+            <p class="small">Your name, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record (<a href="/privacy" target="_blank" rel="noopener" style="color: inherit">privacy</a>). Have a question instead? Contact your contractor before approving.</p>
         </form>
     </section>
 
@@ -136,7 +136,8 @@
     </section>
 
     <footer class="powered no-print">
-        Secured by <a href="https://getscopeshield.app/?ref=approval" target="_blank" rel="noopener"><strong>ScopeShield</strong></a> · Scopes and signed change orders for contractors
+        Secured by <a href="https://getscopeshield.app/?ref=approval" target="_blank" rel="noopener"><strong>ScopeShield</strong></a> · Scopes and signed change orders for contractors<br>
+        <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a>
     </footer>
 </main>
 
@@ -165,7 +166,15 @@
         show($('docFrom'), Boolean(a.contractor));
         show($('loading'), false);
         show($('docCard'));
-        if (a.status === 'approved' && a.approval) {
+        if (a.status === 'withdrawn') {
+            show($('signCard'), false);
+            $('docKind').textContent = 'Withdrawn';
+            $('formError').textContent = '';
+            const note = document.createElement('p');
+            note.className = 'error';
+            note.textContent = 'The contractor withdrew this document, so it can no longer be signed. Contact them if you have questions.';
+            $('docCard').prepend(note);
+        } else if (a.status === 'approved' && a.approval) {
             show($('signCard'), false);
             $('rName').textContent = a.approval.name;
             $('rTime').textContent = fmtTime(a.approval.approvedAt);

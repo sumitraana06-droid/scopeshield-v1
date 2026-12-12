@@ -144,6 +144,7 @@ async function approve(id, request, context) {
         if (!existing) return json({ error: 'This approval link was not found.' }, 404);
         const record = existing.data;
         if (record.status === 'approved') return json({ approval: publicView(record), alreadyApproved: true });
+        if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn by the contractor and can no longer be signed.' }, 410);
         if (body.documentHash && body.documentHash !== record.documentHash) {
             return json({ error: 'This document changed. Reload the page and review it again.' }, 409);
         }

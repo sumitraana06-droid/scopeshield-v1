@@ -149,6 +149,12 @@ export default async (request, context) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...body,
+        // Shared secret checked by the Make scenario, so only this site can
+        // spend AI credits through it. Lives only in Netlify settings.
+        key:
+          (typeof Netlify !== "undefined" && Netlify.env?.get("MAKE_SCENARIO_KEY")) ||
+          process.env.MAKE_SCENARIO_KEY ||
+          "",
         preview_mode: !fullAccess,
         user_email: user?.email,
         user_id: user?.id,
