@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scopeshield-v7-2026-12-10';
+const CACHE_NAME = 'scopeshield-v8-2026-12-11';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/icon-192.png',
@@ -39,4 +39,15 @@ self.addEventListener('fetch', (event) => {
       caches.match(url.pathname).then((cached) => cached || fetch(request))
     );
   }
+});
+
+// Tapping a "client signed" notification brings ScopeShield to the front.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      return open ? open.focus() : self.clients.openWindow('/');
+    })
+  );
 });

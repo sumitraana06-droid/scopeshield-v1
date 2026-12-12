@@ -1,4 +1,5 @@
-import { admin, getIdentityConfig } from '@netlify/identity';
+import { admin } from '@netlify/identity';
+import { findAccount } from '../lib/identity-admin.js';
 import Stripe from 'stripe';
 import { json, PREMIUM_ROLE } from '../lib/security.js';
 import {
@@ -16,30 +17,6 @@ const SUBSCRIPTION_EVENTS = new Set([
     'customer.subscription.updated',
     'customer.subscription.deleted',
 ]);
-
-async function findAccount(email) {
-    const { url, token } = getIdentityConfig();
-    if (!token) throw new Error('Missing Identity operator token');
-
-    const listing = new URL(`${url}/admin/users`);
-    listing.searchParams.set('filter', email);
-    listing.searchParams.set('per_page', '50');
-    const signal = AbortSignal.timeout(8000);
-
-    for (let page = 1; ; page += 1) {
-        listing.searchParams.set('page', String(page));
-        const response = await fetch(listing, {
-            headers: { Authorization: `Bearer ${token}` },
-            redirect: 'error',
-            signal,
-        });
-        if (!response.ok) throw new Error('Identity lookup failed');
-        const { users } = await response.json();
-        const account = users.find(user => user.email?.toLowerCase() === email);
-        if (account) return account;
-        if (users.length < 50) return null;
-    }
-}
 
 // Accounts upgraded by the old webhook carry the premium role. Remove it when
 // their subscription ends so access stops with the payments.

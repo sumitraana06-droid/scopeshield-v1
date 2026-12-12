@@ -2,6 +2,8 @@ import { getStore } from '@netlify/blobs';
 import { createHash, randomBytes } from 'node:crypto';
 import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitlements.js';
 import { json } from '../lib/security.js';
+import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
+import { sendSignedAlert } from '../lib/alerts.js';
 
 // Client approval links.
 //
@@ -48,6 +50,8 @@ function publicView(record) {
 async function createApproval(request) {
     const user = await getVerifiedUser(request);
     if (!user) return json({ error: 'Sign in to send approval links.' }, 401);
+    const limit = await hit('approval-create', user.id, LIMITS.approvalCreate);
+    if (!limit.allowed) return tooMany(limit.retryAfter, 'You have sent a lot of signing links in the last hour. Try again shortly.');
     const access = await resolveAccess(user);
     if (access.plan === 'none' && !access.record?.packSessions?.length) {
         return json({ error: 'Approval links are part of ScopeShield Premium.' }, 402);
@@ -126,6 +130,8 @@ async function readOne(id, request) {
 }
 
 async function approve(id, request, context) {
+    const limit = await hit('approval-sign', clientIp(request, context), LIMITS.approvalSign);
+    if (!limit.allowed) return tooMany(limit.retryAfter, 'Too many attempts. Please wait a few minutes and try again.');
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
     const name = clean(body.name, 120);
@@ -151,7 +157,14 @@ async function approve(id, request, context) {
             documentHash: record.documentHash,
         };
         const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
-        if (result.modified) return json({ approval: publicView(record) });
+        if (result.modified) {
+            // Tell the contractor straight away. Runs after the response when the
+            // platform allows it, and can never undo or delay the signature.
+            const alert = sendSignedAlert(record, new URL(`/approve/${id}`, request.url).href);
+            if (typeof context?.waitUntil === 'function') context.waitUntil(alert);
+            else await alert;
+            return json({ approval: publicView(record) });
+        }
     }
     return json({ error: 'Could not save your approval. Please try again.' }, 503);
 }

@@ -5,10 +5,7 @@ import {
   resolveAccess,
   updateEntitlement,
 } from "../lib/entitlements.js";
-
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT_MAX_REQUESTS = 12;
-const ipHits = new Map();
+import { LIMITS, clientIp, hit, tooMany } from "../lib/ratelimit.js";
 
 // What someone who has not paid gets back. Everything else stays on the server.
 const PREVIEW_DELIVERABLES = 2;
@@ -30,32 +27,6 @@ function jsonResponse(body, status = 200, headers = {}) {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers },
   });
-}
-
-function getClientIp(request, context) {
-  return (
-    request.headers.get("x-nf-client-connection-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    context?.ip ||
-    "unknown"
-  );
-}
-
-function isRateLimited(ip) {
-  const now = Date.now();
-  const entry = ipHits.get(ip);
-
-  if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
-    ipHits.set(ip, { windowStart: now, count: 1 });
-    return false;
-  }
-
-  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
-    return true;
-  }
-
-  entry.count += 1;
-  return false;
 }
 
 function cleanInput(body) {
@@ -100,13 +71,10 @@ export default async (request, context) => {
     return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
   }
 
-  const clientIp = getClientIp(request, context);
-  if (isRateLimited(clientIp)) {
-    return jsonResponse(
-      { error: "Too many scope requests right now. Please wait a few minutes and try again." },
-      429,
-      { "Retry-After": "600" }
-    );
+  const ip = clientIp(request, context);
+  const ipLimit = await hit("generate-ip", ip, LIMITS.generateIp);
+  if (!ipLimit.allowed) {
+    return tooMany(ipLimit.retryAfter, "Too many scope requests from this network. Please wait a few minutes and try again.");
   }
 
   const webhookUrl =
@@ -133,6 +101,19 @@ export default async (request, context) => {
     access = await resolveAccess(user);
   } catch {
     return jsonResponse({ error: "Could not check your account right now. Please try again." }, 503);
+  }
+
+  // Per-person limits: by account when signed in, by IP address otherwise.
+  const paid = access.plan === "subscription" || access.plan === "pack";
+  const personLimit = !user
+    ? await hit("generate-guest", ip, LIMITS.generateGuest)
+    : await hit(paid ? "generate-paid" : "generate-free", user.id, paid ? LIMITS.generatePaid : LIMITS.generateFree);
+  if (!personLimit.allowed) {
+    const minutes = Math.ceil(personLimit.retryAfter / 60);
+    const message = !user
+      ? `You've used the free previews for now. Sign in or try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`
+      : `You've reached the hourly limit. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
+    return tooMany(personLimit.retryAfter, message);
   }
 
   // Reserve a 5-pack credit before generating, so two tabs can't both spend
