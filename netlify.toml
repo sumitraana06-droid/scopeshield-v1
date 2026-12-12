@@ -28,3 +28,20 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "microphone=(self), camera=(), geolocation=(), payment=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# Client signing pages and certificates are private documents: never index them.
+# (They also carry <meta name="robots" content="noindex">; the header covers
+# crawlers that skip the HTML.) They are not blocked in robots.txt on purpose:
+# a blocked page can't be read, so the noindex would never be seen.
+[[headers]]
+  for = "/approve/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/approve.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/certificate*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

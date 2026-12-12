@@ -1,0 +1,39 @@
+/* Shared styles for ScopeShield guide pages. No web fonts: these pages must load fast on a phone on a job site. */
+:root { --bg: #F7F5F2; --surface: #FFFFFF; --subtle: #F1EFEA; --border: #D6D3CD; --text: #16181D; --text2: #5A5F6B; --accent: #0061FE; --accent-ink: #FFFFFF; --grid: rgba(22,24,29,0.035); }
+@media (prefers-color-scheme: dark) {
+    :root { --bg: #0D0F12; --surface: #15181E; --subtle: #1B1F27; --border: #2A303C; --text: #F3F4F6; --text2: #9CA3AF; --accent: #D4AF37; --accent-ink: #0D0F12; --grid: rgba(212,175,55,0.045); }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: calc(16px + env(safe-area-inset-top)) 16px 48px; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: var(--text); background-color: var(--bg); background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px); background-size: 28px 28px; -webkit-font-smoothing: antialiased; line-height: 1.65; }
+.wrap { max-width: 760px; margin: 0 auto; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 0 20px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: -0.03em; color: var(--text); text-decoration: none; }
+.brand svg { color: var(--accent); }
+.crumbs { font-size: 13px; color: var(--text2); margin: 0 0 10px; }
+.crumbs a { color: var(--text2); }
+article { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: clamp(22px, 5vw, 44px); box-shadow: 0 24px 48px -30px rgba(0,0,0,0.3); }
+h1 { margin: 0; font-size: clamp(28px, 5vw, 38px); line-height: 1.12; letter-spacing: -0.035em; font-weight: 800; }
+.lead { font-size: 17px; color: var(--text2); margin: 12px 0 20px; }
+.updated { font-size: 13px; color: var(--text2); margin: 0 0 18px; }
+h2 { margin: 36px 0 8px; font-size: 21px; letter-spacing: -0.02em; font-weight: 800; line-height: 1.3; }
+h3 { margin: 22px 0 4px; font-size: 16.5px; font-weight: 700; }
+p, li { font-size: 15.5px; }
+ul, ol { padding-left: 22px; }
+li + li { margin-top: 6px; }
+a { color: var(--accent); }
+.btn { display: inline-block; background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; padding: 12px 18px; border-radius: 12px; font-size: 15.5px; }
+.btn:hover { filter: brightness(1.08); }
+.btn-ghost { display: inline-block; border: 1px solid var(--border); color: var(--text); font-weight: 600; text-decoration: none; padding: 10px 14px; border-radius: 12px; font-size: 14.5px; background: var(--surface); cursor: pointer; }
+.cta { border: 1px solid var(--border); background: var(--subtle); border-radius: 16px; padding: 18px 20px; margin: 22px 0; }
+.cta p { margin: 0 0 12px; }
+.examples { list-style: none; padding: 0; margin: 12px 0 0; }
+.examples li { margin: 0; }
+.examples a { display: block; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 14px; margin-top: 8px; text-decoration: none; color: var(--text); font-size: 14.5px; }
+.examples a span { color: var(--accent); font-weight: 700; }
+pre { white-space: pre-wrap; word-wrap: break-word; background: var(--subtle); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; line-height: 1.6; margin: 10px 0; }
+.say { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 10px 0; font-style: italic; }
+.note { font-size: 13.5px; color: var(--text2); border-top: 1px solid var(--border); margin-top: 32px; padding-top: 14px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+footer { margin-top: 22px; font-size: 13px; color: var(--text2); text-align: center; }
+footer a { color: var(--text2); }
+@media print { body { background: #fff; } article { box-shadow: none; border: 0; padding: 0; } .cta, .top, footer, .btn-ghost { display: none; } }
