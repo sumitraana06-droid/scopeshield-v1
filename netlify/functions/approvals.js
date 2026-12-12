@@ -5,6 +5,7 @@ import { json } from '../lib/security.js';
 import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
+import { track } from '../lib/metrics.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -120,6 +121,7 @@ async function createApproval(request) {
     };
 
     await approvals().setJSON(id, record, { onlyIfNew: true });
+    await track('approval_sent');
 
     // Keep a short list per contractor so the app can show statuses.
     const index = ownerIndex();
@@ -220,7 +222,7 @@ async function approve(id, request, context) {
             // Tell the contractor straight away. Runs after the response when the
             // platform allows it, and can never undo or delay the signature.
             const viewUrl = new URL(`/approve/${id}`, request.url).href;
-            const notifications = Promise.all([sendSignedAlert(record, viewUrl), sendClientCopy(record, viewUrl)]);
+            const notifications = Promise.all([sendSignedAlert(record, viewUrl), sendClientCopy(record, viewUrl), track('approval_signed')]);
             if (typeof context?.waitUntil === 'function') context.waitUntil(notifications);
             else await notifications;
             return json({ approval: publicView(record) });

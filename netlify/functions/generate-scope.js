@@ -6,6 +6,8 @@ import {
   updateEntitlement,
 } from "../lib/entitlements.js";
 import { saveScope } from "../lib/history.js";
+import { generateScope } from "../lib/ai.js";
+import { track } from "../lib/metrics.js";
 import { LIMITS, clientIp, hit, tooMany } from "../lib/ratelimit.js";
 
 // What someone who has not paid gets back. Everything else stays on the server.
@@ -78,12 +80,13 @@ export default async (request, context) => {
     return tooMany(ipLimit.retryAfter, "Too many scope requests from this network. Please wait a few minutes and try again.");
   }
 
-  const webhookUrl =
-    (typeof Netlify !== "undefined" && Netlify.env?.get("MAKE_WEBHOOK_URL")) ||
+  const configured =
+    (typeof Netlify !== "undefined" && (Netlify.env?.get("ANTHROPIC_API_KEY") || Netlify.env?.get("MAKE_WEBHOOK_URL"))) ||
+    process.env.ANTHROPIC_API_KEY ||
     process.env.MAKE_WEBHOOK_URL;
 
-  if (!webhookUrl) {
-    return jsonResponse({ error: "Webhook URL is not configured." }, 500);
+  if (!configured) {
+    return jsonResponse({ error: "Scope generation is not configured." }, 500);
   }
 
   let body;
@@ -156,51 +159,19 @@ export default async (request, context) => {
   };
 
   try {
-    const upstreamResponse = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...body,
-        // Shared secret checked by the Make scenario, so only this site can
-        // spend AI credits through it. Lives only in Netlify settings.
-        key:
-          (typeof Netlify !== "undefined" && Netlify.env?.get("MAKE_SCENARIO_KEY")) ||
-          process.env.MAKE_SCENARIO_KEY ||
-          "",
-        preview_mode: !fullAccess,
-        user_email: user?.email,
-        user_id: user?.id,
-      }),
-      signal: AbortSignal.timeout(25000),
-    });
-
-    const rawText = await upstreamResponse.text();
-    let parsed;
+    let generated;
     try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      return await failed("Could not generate a scope. Please try again.", 502);
+      generated = await generateScope(body, { user });
+    } catch (error) {
+      context?.waitUntil?.(track("generate_failed"));
+      console.error("Scope generation failed:", error?.message);
+      return await failed("Could not generate a scope. Please try again, or shorten your notes.", 502);
     }
-
-    if (!upstreamResponse.ok || parsed?.error) {
-      return await failed(
-        typeof parsed?.error === "string" && parsed.error.trim()
-          ? parsed.error
-          : "Could not generate a scope. Please try again.",
-        upstreamResponse.ok ? 400 : 502
-      );
-    }
-
-    const payload = Array.isArray(parsed) ? parsed[0] || {} : parsed;
-    const normalized = {
-      deliverables: Array.isArray(payload.deliverables) ? payload.deliverables.map(String) : [],
-      exclusions: Array.isArray(payload.exclusions) ? payload.exclusions.map(String) : [],
-      payment_milestones: Array.isArray(payload.payment_milestones)
-        ? payload.payment_milestones.map(String)
-        : [],
-      client_message:
-        typeof payload.client_message === "string" ? payload.client_message : "",
-    };
+    const normalized = generated.result;
+    context?.waitUntil?.(Promise.all([
+      track(fullAccess ? "generate_full" : "generate_preview"),
+      track(`ai:${generated.provider}`),
+    ]));
 
     const result = fullAccess ? { ...normalized, locked: false } : toPreview(normalized);
     let historyId = null;
