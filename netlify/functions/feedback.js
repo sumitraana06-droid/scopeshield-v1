@@ -4,6 +4,7 @@ import { getVerifiedUser } from '../lib/entitlements.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { json } from '../lib/security.js';
+import { CLIENT_EVENTS, SOURCES, track } from '../lib/metrics.js';
 
 // POST /api/report        { reason, details, excerpt }
 //   "Report this result" on AI-written text. Google Play requires apps that
@@ -67,14 +68,34 @@ async function clientError(request, context) {
     return json({ ok: true });
 }
 
+// POST /api/event  { name, source }
+//   Anonymous page counters (no cookies, no IDs): which pages are visited and
+//   where visitors came from, so launch channels can be compared.
+async function clientEvent(request, context) {
+    const limit = await hit('event', clientIp(request, context), { max: 120, windowMs: 60 * 60 * 1000 });
+    if (!limit.allowed) return new Response(null, { status: 204 });
+    let body;
+    try { body = JSON.parse(await request.text()); } catch { return new Response(null, { status: 204 }); }
+    const name = CLIENT_EVENTS.has(body?.name) ? body.name : null;
+    if (name) {
+        const source = SOURCES.has(body?.source) ? body.source : 'other';
+        const counted = name === 'visit' || name === 'guide_visit' ? `${name}:${source}` : name;
+        const work = track(counted);
+        if (typeof context?.waitUntil === 'function') context.waitUntil(work); else await work;
+    }
+    return new Response(null, { status: 204 });
+}
+
 export default async (request, context) => {
     if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
     try {
-        return new URL(request.url).pathname.endsWith('/report') ? await report(request, context) : await clientError(request, context);
+        const path = new URL(request.url).pathname;
+        if (path.endsWith('/event')) return await clientEvent(request, context);
+        return path.endsWith('/report') ? await report(request, context) : await clientError(request, context);
     } catch (error) {
         console.error('Feedback error', error?.message);
         return json({ error: 'Could not send right now. Please try again.' }, 503);
     }
 };
 
-export const config = { path: ['/api/report', '/api/client-error'] };
+export const config = { path: ['/api/report', '/api/client-error', '/api/event'] };

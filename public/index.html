@@ -33,6 +33,7 @@
     }
     </script>
     <link rel="manifest" href="/manifest.json">
+    <script src="/metrics.js" defer></script>
     <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2108,6 +2109,7 @@
             const cleanUrl = window.location.pathname + window.location.hash;
             window.history.replaceState({}, document.title, cleanUrl);
             showToast('Change request loaded — tap Generate', 'success');
+            window.scopeShieldTrack?.('deeplink_open');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -3250,6 +3252,13 @@
                 broadcastTabEvent({ type: 'shared_notes', notes: combinedText });
             }
         };
+
+        // Anonymous funnel counts (see /metrics.js).
+        document.addEventListener('click', event => {
+            const link = event.target.closest?.('a[href*="buy.stripe.com"]');
+            if (link) window.scopeShieldTrack?.('checkout_click');
+            if (event.target.closest?.('#signUp')) window.scopeShieldTrack?.('signup_click');
+        });
 
         document.getElementById('accountForm').addEventListener('submit', event => event.preventDefault());
         import('/account.bundle.js').catch(() => {

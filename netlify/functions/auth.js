@@ -6,6 +6,7 @@ import { findAccount } from '../lib/identity-admin.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { json } from '../lib/security.js';
+import { track } from '../lib/metrics.js';
 
 // Email-first accounts.
 //
@@ -106,6 +107,7 @@ async function start(request, context) {
         console.error('Account email not sent', kind, result.reason);
         return json({ error: 'We could not send the email right now. Please try again in a minute.' }, 503);
     }
+    await track(kind === 'signup' ? 'signup_email' : kind === 'reset' ? 'reset_email' : 'signup_existing');
     return json(generic);
 }
 
@@ -138,6 +140,7 @@ async function complete(request, context) {
             await admin.updateUser(existing.id, { password, confirm: true });
         } else {
             await admin.createUser({ email: record.email, password });
+            await track('account_created');
         }
     } catch (error) {
         console.error('Account update failed', error?.message);

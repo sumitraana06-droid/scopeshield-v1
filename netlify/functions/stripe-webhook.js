@@ -1,6 +1,7 @@
 import { admin } from '@netlify/identity';
 import { findAccount } from '../lib/identity-admin.js';
 import Stripe from 'stripe';
+import { track } from '../lib/metrics.js';
 import { json, PREMIUM_ROLE } from '../lib/security.js';
 import {
     PACK_SIZE,
@@ -75,6 +76,7 @@ async function handleCheckout(session) {
             };
             return record;
         });
+        await track('purchase_subscription');
         return { granted: 'subscription' };
     }
 
@@ -86,6 +88,7 @@ async function handleCheckout(session) {
             record.packCredits = Math.max(0, Number(record.packCredits) || 0) + PACK_SIZE;
             return record;
         });
+        await track('purchase_pack');
         return { granted: 'pack' };
     }
 
@@ -117,6 +120,7 @@ async function handleSubscription(subscription, eventType) {
         return current;
     });
 
+    if (eventType === 'customer.subscription.deleted') await track('subscription_canceled');
     if (!hasActiveSubscription(record)) await removeLegacyPremiumRole(email);
     return { status };
 }
