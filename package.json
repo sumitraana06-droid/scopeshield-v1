@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "bundle:identity": "esbuild src/account.js --bundle --platform=browser --format=esm --outfile=public/account.bundle.js"
+    "bundle:identity": "esbuild src/account.js --bundle --platform=browser --format=esm --outfile=public/account.bundle.js",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.13",

@@ -4,6 +4,39 @@ import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitleme
 import { json } from '../lib/security.js';
 import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { sendSignedAlert } from '../lib/alerts.js';
+import { brandedEmail, sendEmail } from '../lib/mailer.js';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// The signer can ask for their own copy; it links back to the signed page.
+async function sendClientCopy(record, viewUrl) {
+    const email = record.approval?.clientEmail;
+    if (!email) return { sent: false, reason: 'no-email' };
+    const kind = record.mode === 'Change Order' ? 'change order' : 'scope of work';
+    const when = new Date(record.approval.approvedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' });
+    const rows = [
+        ['Price', record.price],
+        ['Timeline', record.timeline],
+        ['Payment', record.paymentSplit],
+        ['New contract total', record.contract?.total],
+        ['Signed by', record.approval.name],
+        ['Signed', `${when} (Eastern)`],
+        ['Reference', record.id.slice(0, 8).toUpperCase()],
+    ].filter(([, v]) => v);
+    return sendEmail({
+        to: email,
+        subject: `Your signed ${kind}${record.price ? ` · ${record.price}` : ''}`,
+        html: brandedEmail({
+            preheader: 'Your copy of what you signed.',
+            eyebrow: 'Your copy',
+            title: `Your signed ${kind}`,
+            paragraphs: [`Thanks, ${record.approval.name}. Here is your copy of the ${kind} you just signed. Keep this email for your records.`],
+            rows,
+            button: { label: 'View the signed document', url: viewUrl },
+            footnote: 'Questions about the work itself? Contact your contractor directly.',
+        }),
+    });
+}
 
 // Client approval links.
 //
@@ -123,6 +156,28 @@ async function listMine(request) {
     });
 }
 
+// The contractor's signing certificate: the full audit record, owner only.
+async function certificate(id, request) {
+    const user = await getVerifiedUser(request);
+    if (!user) return json({ error: 'Sign in to view this certificate.' }, 401);
+    const record = await approvals().get(id, { type: 'json' });
+    if (!record || record.owner !== user.email) return json({ error: 'Certificate not found.' }, 404);
+    return json({
+        certificate: {
+            ...publicView(record),
+            approval: record.approval ? {
+                name: record.approval.name,
+                approvedAt: record.approval.approvedAt,
+                ip: record.approval.ip,
+                userAgent: record.approval.userAgent,
+                consentText: record.approval.consentText,
+                documentHash: record.approval.documentHash,
+                clientEmail: record.approval.clientEmail || null,
+            } : null,
+        },
+    });
+}
+
 async function readOne(id, request) {
     const record = await approvals().get(id, { type: 'json' });
     if (!record) return json({ error: 'This approval link was not found.' }, 404);
@@ -135,6 +190,8 @@ async function approve(id, request, context) {
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
     const name = clean(body.name, 120);
+    const clientEmail = clean(body.clientEmail, 254).toLowerCase();
+    if (clientEmail && !EMAIL_PATTERN.test(clientEmail)) return json({ error: 'That email address does not look right.' }, 400);
     if (name.length < 2) return json({ error: 'Type your full name to approve.' }, 400);
     if (body.consent !== true) return json({ error: 'Tick the box to confirm you agree.' }, 400);
 
@@ -156,14 +213,16 @@ async function approve(id, request, context) {
             userAgent: clean(request.headers.get('user-agent'), 300),
             consentText: 'I have read this document, agree to it, and agree to sign it electronically.',
             documentHash: record.documentHash,
+            clientEmail: clientEmail || null,
         };
         const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
         if (result.modified) {
             // Tell the contractor straight away. Runs after the response when the
             // platform allows it, and can never undo or delay the signature.
-            const alert = sendSignedAlert(record, new URL(`/approve/${id}`, request.url).href);
-            if (typeof context?.waitUntil === 'function') context.waitUntil(alert);
-            else await alert;
+            const viewUrl = new URL(`/approve/${id}`, request.url).href;
+            const notifications = Promise.all([sendSignedAlert(record, viewUrl), sendClientCopy(record, viewUrl)]);
+            if (typeof context?.waitUntil === 'function') context.waitUntil(notifications);
+            else await notifications;
             return json({ approval: publicView(record) });
         }
     }
@@ -172,7 +231,9 @@ async function approve(id, request, context) {
 
 export default async (request, context) => {
     const id = context?.params?.id;
-    const isApprove = new URL(request.url).pathname.endsWith('/approve');
+    const pathname = new URL(request.url).pathname;
+    const isApprove = pathname.endsWith('/approve');
+    const isCertificate = pathname.endsWith('/certificate');
     try {
         if (!id) {
             if (request.method === 'POST') return await createApproval(request);
@@ -180,6 +241,10 @@ export default async (request, context) => {
             return json({ error: 'Method not allowed.' }, 405);
         }
         if (!ID_PATTERN.test(id)) return json({ error: 'This approval link was not found.' }, 404);
+        if (isCertificate) {
+            if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+            return await certificate(id, request);
+        }
         if (isApprove) {
             if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
             return await approve(id, request, context);
@@ -192,4 +257,4 @@ export default async (request, context) => {
     }
 };
 
-export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve'] };
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate'] };

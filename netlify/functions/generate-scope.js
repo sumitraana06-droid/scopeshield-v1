@@ -5,6 +5,7 @@ import {
   resolveAccess,
   updateEntitlement,
 } from "../lib/entitlements.js";
+import { saveScope } from "../lib/history.js";
 import { LIMITS, clientIp, hit, tooMany } from "../lib/ratelimit.js";
 
 // What someone who has not paid gets back. Everything else stays on the server.
@@ -86,10 +87,21 @@ export default async (request, context) => {
   }
 
   let body;
+  let aiConsent = false;
   try {
-    body = cleanInput(await request.json());
+    const raw = await request.json();
+    aiConsent = raw?.ai_consent === true;
+    body = cleanInput(raw);
   } catch {
     return jsonResponse({ error: "Invalid JSON request body." }, 400);
+  }
+  // App Store guideline 5.1.2(i): ask before sending anything to a third-party
+  // AI. The page asks once and sends ai_consent: true from then on.
+  if (!aiConsent) {
+    return jsonResponse(
+      { error: "Please allow ScopeShield to send your notes to our AI provider first.", code: "ai_consent_required" },
+      428
+    );
   }
   if (!body.notes.trim()) {
     return jsonResponse({ error: "Add some job site notes first." }, 400);
@@ -191,7 +203,15 @@ export default async (request, context) => {
     };
 
     const result = fullAccess ? { ...normalized, locked: false } : toPreview(normalized);
-    return jsonResponse({ ...result, access: publicAccess(access) });
+    let historyId = null;
+    if (fullAccess && user) {
+      try {
+        historyId = (await saveScope(user.id, body, normalized)).id;
+      } catch (error) {
+        console.error("Could not save scope history", error?.message);
+      }
+    }
+    return jsonResponse({ ...result, historyId, access: publicAccess(access) });
   } catch {
     return await failed("Could not generate a scope. Please try again.", 502);
   }
