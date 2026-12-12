@@ -30,6 +30,8 @@
                 (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820);
             var theme = (saved === 'dark' || saved === 'light') ? saved : (isPhone ? 'dark' : 'light');
             document.documentElement.className = theme;
+            // The iOS / Android shells add "ScopeShieldApp" to their user agent.
+            if (/ScopeShieldApp/i.test(navigator.userAgent)) document.documentElement.classList.add('native-app');
             var meta = document.getElementById('themeColorMeta');
             if (meta) meta.setAttribute('content', theme === 'dark' ? '#0D0F12' : '#F7F5F2');
         })();
@@ -668,6 +670,17 @@
         @keyframes listenPulse { 0% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 0 var(--accent-soft); } 100% { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 14px transparent; } }
         #notes.is-listening { border-color: var(--accent); animation: listenPulse 1.6s ease-out infinite; }
 
+        /* ===== Dialogs ===== */
+        .modal-backdrop { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; padding: 16px; background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); }
+        .modal-backdrop[hidden] { display: none !important; }
+        .modal-card { width: 100%; max-width: 30rem; padding: 24px; animation: riseIn .45s cubic-bezier(.16,1,.3,1) both; max-height: calc(100dvh - 32px); overflow-y: auto; }
+        @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+        .modal-list { list-style: disc; padding-left: 20px; margin: 10px 0 12px; font-size: 0.875rem; line-height: 1.6; color: var(--text-primary); }
+        .report-option { display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: normal; font-size: 0.9375rem; font-weight: 600; color: var(--text-primary); margin: 0; padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 12px; cursor: pointer; }
+        .report-option input { accent-color: var(--accent); width: 18px; height: 18px; }
+        /* Inside the iOS / Android app builds: no web purchase links (App Store 3.1.1, Play Payments). */
+        html.native-app .web-purchase { display: none !important; }
+
         /* ===== Three-step layout ===== */
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
         .step-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
@@ -793,6 +806,47 @@
 
     <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
+    <!-- AI data-sharing consent (App Store guideline 5.1.2(i)) -->
+    <div id="aiConsentModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle">
+        <div class="modal-card surface-card">
+            <p class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before we write your scope</p>
+            <h3 id="aiConsentTitle" class="text-xl font-extrabold tracking-tight mt-1.5">Allow AI to read your job details?</h3>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-3">To write your scope, ScopeShield sends what you enter here to <strong class="text-[var(--text-primary)]">Anthropic (Claude AI)</strong>, through our automation provider <strong class="text-[var(--text-primary)]">Make</strong>:</p>
+            <ul class="modal-list">
+                <li>Your job notes (including anything about your client you type in them)</li>
+                <li>Client or job name, price, timeline and payment terms</li>
+                <li>Language and tone</li>
+            </ul>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed">It's used only to write this scope. It isn't used to train AI, and Make doesn't keep a copy. You can turn this off any time in Tools. <a href="/privacy" target="_blank" class="underline">Privacy Policy</a></p>
+            <div class="flex flex-wrap gap-3 mt-5">
+                <button type="button" id="aiConsentAllow" class="dropbox-blue px-5 py-3 rounded-[12px] font-bold cursor-pointer">Allow and continue</button>
+                <button type="button" id="aiConsentDeny" class="surface-card px-5 py-3 font-semibold cursor-pointer">Not now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report AI output (Google Play AI-generated content policy) -->
+    <div id="reportModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+        <form id="reportForm" class="modal-card surface-card">
+            <h3 id="reportTitle" class="text-xl font-extrabold tracking-tight">Report this result</h3>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-2">Tell us what's wrong with the AI-written text. Reports go to our team and help us improve it.</p>
+            <fieldset class="mt-4 space-y-2" style="border:0;padding:0;margin-inline:0">
+                <legend class="sr-only">Reason</legend>
+                <label class="report-option"><input type="radio" name="reportReason" value="offensive" checked> Offensive or inappropriate</label>
+                <label class="report-option"><input type="radio" name="reportReason" value="unsafe"> Unsafe or misleading advice</label>
+                <label class="report-option"><input type="radio" name="reportReason" value="wrong"> Wrong or made-up details</label>
+                <label class="report-option"><input type="radio" name="reportReason" value="other"> Something else</label>
+            </fieldset>
+            <label for="reportDetails" class="mt-4">Details (optional)</label>
+            <textarea id="reportDetails" rows="3" maxlength="1000" class="input-field resize-none"></textarea>
+            <div class="flex flex-wrap gap-3 mt-5">
+                <button type="submit" id="reportSend" class="dropbox-blue px-5 py-3 rounded-[12px] font-bold cursor-pointer">Send report</button>
+                <button type="button" onclick="closeReport()" class="surface-card px-5 py-3 font-semibold cursor-pointer">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+
     <!-- Quick-Add & Scope Controls Drawer -->
     <div id="quickDrawerBackdrop" class="no-print" hidden onclick="closeQuickDrawer()">
         <aside id="quickDrawerPanel" class="w-full max-w-md h-full p-6 md:p-8 flex flex-col justify-between overflow-y-auto" onclick="event.stopPropagation()">
@@ -867,10 +921,24 @@
                     </div>
                 </div>
 
+                <div id="historySection" class="subtle-box p-4 space-y-3" hidden>
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Saved scopes</p>
+                        <button type="button" onclick="loadHistory()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text cursor-pointer">Refresh</button>
+                    </div>
+                    <ul id="historyList" class="space-y-1 text-sm"><li class="text-[var(--text-secondary)]">Loading…</li></ul>
+                </div>
+
+                <div class="subtle-box p-4 space-y-2">
+                    <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">AI data sharing</p>
+                    <p id="aiConsentStatus" class="text-sm text-[var(--text-primary)]"></p>
+                    <button type="button" id="aiConsentToggle" onclick="toggleAiConsent()" class="text-sm font-bold dropbox-text cursor-pointer underline"></button>
+                </div>
+
                 <div id="billingSection" class="subtle-box p-4 space-y-3" hidden>
                     <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Plan &amp; billing</p>
                     <p id="billingSummary" class="text-sm text-[var(--text-primary)] leading-relaxed"></p>
-                    <a id="manageBillingLink" href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
+                    <a id="manageBillingLink" href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="web-purchase surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
                         <span>Manage or cancel subscription</span><span class="text-xs text-[var(--text-secondary)]">Stripe ↗</span>
                     </a>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed">Update your card, download invoices, pause or cancel. If you cancel, Premium stays on until the end of the period you've paid for. You'll get a one-time code by email to sign in.</p>
@@ -974,8 +1042,8 @@
                         </div>
                     </form>
                     <div class="flex flex-wrap items-center gap-4"><button id="signOut" type="button" hidden class="mt-4 dropbox-text font-semibold cursor-pointer">Sign out</button>
-                    <a id="accountManageLink" hidden href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="mt-4 text-sm font-semibold text-[var(--text-secondary)] underline">Manage subscription</a></div>
-                    <div id="checkoutOptions" hidden class="mt-4 border-t pt-4">
+                    <a id="accountManageLink" hidden href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="web-purchase mt-4 text-sm font-semibold text-[var(--text-secondary)] underline">Manage subscription</a></div>
+                    <div id="checkoutOptions" hidden class="mt-4 border-t pt-4 web-purchase">
                         <h3 class="font-bold">Unlock premium generation</h3>
                         <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Use your account email at checkout. Access is added to that email within a minute of paying.</p>
                         <div class="flex flex-wrap gap-3">
@@ -1247,7 +1315,7 @@
                             <p class="text-xs font-bold text-[var(--text-primary)] subtle-box p-2.5 leading-relaxed">
                                 Use the same email at checkout as your ScopeShield account. Access is added to that email automatically.
                             </p>
-                            <div class="space-y-3 pt-1">
+                            <div class="space-y-3 pt-1 web-purchase">
                                 <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19/mo)</a>
                                 <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" id="linkPack" class="block w-full surface-card font-semibold py-3 px-4 hover-lift">Buy 5-Pack ($29)</a>
                             </div>
@@ -1287,6 +1355,26 @@
     </div>
 
     <script>
+        // ---- Error reporting: browser errors land in the Netlify function logs ----
+        (function reportErrors() {
+            let sent = 0;
+            const send = payload => {
+                if (sent >= 5) return;
+                sent += 1;
+                try {
+                    fetch('/api/client-error', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, page: location.pathname }), keepalive: true }).catch(() => {});
+                } catch {}
+            };
+            window.addEventListener('error', event => {
+                if (event.filename && !event.filename.startsWith(location.origin)) return; // browser extensions
+                send({ message: String(event.message || ''), source: event.filename, line: event.lineno, stack: event.error?.stack });
+            });
+            window.addEventListener('unhandledrejection', event => {
+                const reason = event.reason;
+                send({ message: String(reason?.message || reason || 'Unhandled rejection'), stack: reason?.stack });
+            });
+        })();
+
         let deferredInstallPrompt = null;
 
         // Access is decided by the server (/api/access and /api/generate-scope).
@@ -1341,6 +1429,8 @@
             if (msgEl) {
                 if (packUsedUp) {
                     msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29) or subscribe for unlimited scopes ($19/mo).';
+                } else if (document.documentElement.classList.contains('native-app')) {
+                    msgEl.textContent = 'Sign in with your ScopeShield Premium account to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
                 } else if (!currentAccess.signedIn) {
                     msgEl.textContent = 'Sign in or create a free account, then unlock premium to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
                 } else if (!currentAccess.verified) {
@@ -1447,6 +1537,134 @@
             document.getElementById('quickDrawerBackdrop').hidden = false;
             if (typeof loadApprovalList === 'function') loadApprovalList();
             syncBillingSection();
+            syncAiConsentUi();
+            const historySection = document.getElementById('historySection');
+            if (historySection) historySection.hidden = !currentAccess.signedIn;
+            if (currentAccess.signedIn) loadHistory();
+        };
+
+        // ---- Consent to share job details with the AI provider (App Store 5.1.2(i)) ----
+        const AI_CONSENT_KEY = 'scopeShieldAiConsent';
+        const hasAiConsent = () => { try { return localStorage.getItem(AI_CONSENT_KEY) === 'v1'; } catch { return false; } };
+        function askAiConsent() {
+            return new Promise(resolve => {
+                const modal = document.getElementById('aiConsentModal');
+                const allow = document.getElementById('aiConsentAllow');
+                const deny = document.getElementById('aiConsentDeny');
+                const finish = value => {
+                    modal.hidden = true;
+                    allow.onclick = deny.onclick = null;
+                    if (value) { try { localStorage.setItem(AI_CONSENT_KEY, 'v1'); } catch {} }
+                    syncAiConsentUi();
+                    resolve(value);
+                };
+                allow.onclick = () => finish(true);
+                deny.onclick = () => finish(false);
+                modal.hidden = false;
+                allow.focus();
+            });
+        }
+        function syncAiConsentUi() {
+            const status = document.getElementById('aiConsentStatus');
+            const toggle = document.getElementById('aiConsentToggle');
+            if (!status || !toggle) return;
+            const on = hasAiConsent();
+            status.textContent = on ? 'Allowed: your job details are sent to Anthropic (Claude AI) to write scopes.' : 'Not allowed: we will ask before writing your next scope.';
+            toggle.textContent = on ? 'Turn off' : 'Review and allow';
+        }
+        window.toggleAiConsent = async () => {
+            if (hasAiConsent()) {
+                try { localStorage.removeItem(AI_CONSENT_KEY); } catch {}
+                syncAiConsentUi();
+                showToast('AI data sharing turned off', 'success');
+            } else {
+                await askAiConsent();
+            }
+        };
+
+        // ---- Report AI-written text (Google Play AI-generated content policy) ----
+        window.openReport = () => {
+            document.getElementById('reportModal').hidden = false;
+            document.getElementById('reportDetails').value = '';
+        };
+        window.closeReport = () => { document.getElementById('reportModal').hidden = true; };
+        document.getElementById('reportForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            const send = document.getElementById('reportSend');
+            send.disabled = true;
+            try {
+                const response = await fetch('/api/report', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                    body: JSON.stringify({
+                        reason: document.querySelector('input[name="reportReason"]:checked')?.value || 'other',
+                        details: document.getElementById('reportDetails').value,
+                        excerpt: (generatedContent.innerText || '').slice(0, 4000),
+                    }),
+                });
+                if (!response.ok) throw new Error();
+                closeReport();
+                showToast('Thanks, your report was sent to our team', 'success');
+            } catch {
+                showToast('Could not send the report. Please try again.', 'error');
+            } finally {
+                send.disabled = false;
+            }
+        });
+
+        // ---- Saved scopes (account history) ----
+        window.loadHistory = async () => {
+            const list = document.getElementById('historyList');
+            if (!list || !currentAccess.signedIn) return;
+            try {
+                const response = await fetch('/api/history', { headers: await authHeaders(), cache: 'no-store' });
+                const { items = [] } = await response.json();
+                if (!items.length) {
+                    list.innerHTML = '<li class="text-[var(--text-secondary)]">Scopes you build will be saved here.</li>';
+                    return;
+                }
+                list.innerHTML = items.slice(0, 25).map(item => {
+                    const title = escapeHtml(item.clientName || (item.mode === 'Change Order' ? 'Change order' : 'Scope of work'));
+                    const when = new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
+                    return `<li class="flex items-center gap-2 py-1.5 border-b border-[var(--border-color)]">
+                        <button type="button" onclick="openSavedScope('${escapeHtml(item.id)}')" class="min-w-0 flex-1 text-left cursor-pointer"><span class="font-semibold block truncate">${title}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(item.mode === 'Change Order' ? 'Change order' : 'Scope')} · ${escapeHtml(item.price || '')} · ${when}</span></button>
+                        <button type="button" onclick="deleteSavedScope('${escapeHtml(item.id)}')" aria-label="Delete saved scope" class="tool-btn" style="min-height:34px;padding:0 10px">✕</button>
+                    </li>`;
+                }).join('');
+            } catch {
+                list.innerHTML = '<li class="text-[var(--text-secondary)]">Could not load saved scopes right now.</li>';
+            }
+        };
+
+        window.openSavedScope = async (id) => {
+            try {
+                const response = await fetch(`/api/history/${encodeURIComponent(id)}`, { headers: await authHeaders(), cache: 'no-store' });
+                const { item } = await response.json();
+                if (!response.ok || !item) throw new Error();
+                const set = (fieldId, value) => { const el = document.getElementById(fieldId); if (el && typeof value === 'string' && value) el.value = value; };
+                set('mode', item.mode); set('client_name', item.clientName); set('price', item.price);
+                set('timeline', item.timeline); set('payment_split', item.paymentSplit); set('language', item.language); set('tone', item.tone);
+                saveFormDraft();
+                resultLocked = false;
+                clearApproval();
+                renderResults({ ...item, locked: false });
+                syncSavedScope();
+                setResultsVisible(true);
+                window.closeQuickDrawer();
+                resultsWrapper.scrollIntoView({ block: 'start' });
+                showToast('Saved scope opened', 'success');
+            } catch {
+                showToast('Could not open that scope', 'error');
+            }
+        };
+
+        window.deleteSavedScope = async (id) => {
+            try {
+                await fetch(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await authHeaders() });
+                loadHistory();
+            } catch {
+                showToast('Could not delete that scope', 'error');
+            }
         };
 
         // ---- Delete account (Tools drawer) ----
@@ -1900,6 +2118,7 @@
             updateTierStatusBadge();
             syncEmptyStateControls();
             syncFormControls();
+            syncAiConsentUi();
             activeApproval = readActiveApproval();
             renderApprovalPanel();
             if (activeApproval && activeApproval.status !== 'approved') startApprovalPolling();
@@ -2151,6 +2370,10 @@
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (activeGeneration) return;
+            if (!hasAiConsent() && !(await askAiConsent())) {
+                showToast('No problem. Nothing was sent. Allow AI when you are ready.', 'success');
+                return;
+            }
 
             const generation = new AbortController();
             activeGeneration = generation;
@@ -2182,7 +2405,8 @@
                 price: document.getElementById('price').value,
                 timeline: document.getElementById('timeline').value,
                 payment_split: document.getElementById('payment_split').value,
-                notes: notesInput.value
+                notes: notesInput.value,
+                ai_consent: true
             };
 
             try {
@@ -2196,6 +2420,9 @@
                 const result = await response.json().catch(() => null);
                 if (generation.signal.aborted) return;
                 if (result?.access) setAccess(result.access);
+                if (result?.code === 'ai_consent_required') {
+                    try { localStorage.removeItem(AI_CONSENT_KEY); } catch {}
+                }
                 if (!response.ok || !result || result.error) {
                     showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not generate a scope. Please try again.', 'error');
                     return;
@@ -2441,6 +2668,7 @@
                     <div class="flex items-center gap-3">
                         <span>Tap text to edit &nbsp;&middot;&nbsp; Tap an icon to strike it</span>
                         <button type="button" onclick="restoreAllItems()" class="underline cursor-pointer dropbox-text">Restore All</button>
+                        <button type="button" onclick="openReport()" class="underline cursor-pointer" title="Report a problem with this AI-written text">Report</button>
                     </div>
                 </div>
 
@@ -2849,6 +3077,7 @@
                     const when = new Date(signed ? a.approval?.approvedAt : a.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
                     return `<li class="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-color)]">
                         <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(a.price || '')} · ${when}</span></a>
+                        ${signed ? `<a href="/certificate#${escapeHtml(a.id)}" target="_blank" rel="noopener" class="text-[11px] font-bold underline dropbox-text">Certificate</a>` : ''}
                         <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${signed ? 'color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent);' : 'color: var(--accent); background: var(--accent-soft);'}">${signed ? 'Signed' : 'Waiting'}</span>
                     </li>`;
                 }).join('');

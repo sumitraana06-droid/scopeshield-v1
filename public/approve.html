@@ -115,6 +115,8 @@
         <form id="approveForm" novalidate>
             <label class="field" for="signerName">Type your full name to sign</label>
             <input id="signerName" type="text" autocomplete="name" placeholder="Full name" required maxlength="120">
+            <label class="field" for="signerEmail" style="margin-top: 14px">Email me a copy (optional)</label>
+            <input id="signerEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="254" style="width: 100%; font: 500 17px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; outline: none;">
             <label class="consent"><input id="consent" type="checkbox"> <span>I have read this document, I agree to it, and I agree to sign it electronically.</span></label>
             <button id="approveBtn" class="btn" type="submit">Approve &amp; sign</button>
             <p id="formError" class="error" role="alert"></p>
@@ -125,7 +127,7 @@
     <section id="doneCard" class="card done" hidden>
         <div class="check" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
         <h1>Approved</h1>
-        <p class="small" style="margin-top: 6px">Your contractor can see this approval now. Keep a copy for your records.</p>
+        <p class="small" id="doneNote" style="margin-top: 6px">Your contractor can see this approval now. Keep a copy for your records.</p>
         <div class="receipt">
             <div><span>Signed by</span><span id="rName"></span></div>
             <div><span>Date &amp; time</span><span id="rTime"></span></div>
@@ -209,11 +211,12 @@
         try {
             const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/approve`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash }),
+                body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash, clientEmail: $('signerEmail').value.trim() }),
             });
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error(data.error || 'Could not save your approval. Please try again.');
             if (navigator.vibrate) navigator.vibrate(18);
+            if ($('signerEmail').value.trim()) $('doneNote').textContent = 'Your contractor can see this approval now, and a copy is on its way to your email.';
             render(data.approval);
             $('doneCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {

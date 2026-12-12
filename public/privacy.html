@@ -63,10 +63,12 @@
         <h2>What we collect</h2>
         <ul>
             <li><strong>Account details.</strong> Your email address and a password. Passwords are stored by our sign-in provider in a protected (hashed) form; we never see them.</li>
-            <li><strong>What you type to build a scope.</strong> Job notes, client or job name, price, timeline, payment terms, language and tone. These are sent to our AI provider to write your scope and are not saved on our servers. Drafts and your business signature are kept only in your own browser on your device.</li>
+            <li><strong>What you type to build a scope.</strong> Job notes, client or job name, price, timeline, payment terms, language and tone. Before anything is sent, the app asks your permission and names who receives it. These are sent to our AI provider to write your scope; your raw job notes are not saved on our servers. Drafts and your business signature are kept only in your own browser on your device.</li>
+            <li><strong>Saved scopes.</strong> When you're signed in, each scope you build (the written scope plus client or job name, price, timeline, payment terms, language and tone, but not your raw notes) is saved to your account so you can reopen it on any device. You can delete saved scopes in Tools, and they are deleted with your account.</li>
             <li><strong>Documents you send for signature.</strong> When you tap "Send for signature", we store that document (its text, client name, price, timeline, payment terms, your business details) so your client can open it.</li>
-            <li><strong>Signing records.</strong> When your client signs, we store the name they type, the date and time, their IP address, their browser or device type, and a digital fingerprint (SHA-256) of the exact document. This is the evidence that makes an electronic signature reliable.</li>
+            <li><strong>Signing records.</strong> When your client signs, we store the name they type, the date and time, their IP address, their browser or device type, and a digital fingerprint (SHA-256) of the exact document. This is the evidence that makes an electronic signature reliable. If the client asks for a copy, we also store the email address they give and send the copy there.</li>
             <li><strong>Purchases.</strong> Payments are handled by Stripe. We receive your email, a Stripe customer reference and whether your plan is active or how many 5-Pack scopes you have left. We never receive or store your card number.</li>
+            <li><strong>Reports and errors.</strong> If you report an AI result, we receive your reason, any details you add and the text you reported. If the app hits an error on your device, it sends us a short technical report (the error message, page and browser type) so we can fix it.</li>
             <li><strong>Security data.</strong> To stop abuse we count requests by account and by IP address. IP addresses in these counters are stored only as one-way scrambled (hashed) values. Our hosting provider keeps short-lived technical logs.</li>
         </ul>
 
@@ -79,7 +81,7 @@
         <p>We don't sell or rent personal information, and we don't use it for advertising.</p>
 
         <h2>AI and your data</h2>
-        <p>Scopes are written by Anthropic's Claude AI through its commercial API, via our automation provider Make. We don't use your notes or your clients' details to train AI models, and under Anthropic's commercial terms, data sent through its API is not used to train its models. Our automation runs in confidential mode, so it doesn't keep copies of your notes. Always review AI-written text before you send it.</p>
+        <p>Scopes are written by Anthropic's Claude AI through its commercial API, via our automation provider Make. The app asks for your permission before it sends anything to the AI, and you can withdraw it any time in Tools → AI data sharing. We don't use your notes or your clients' details to train AI models, and under Anthropic's commercial terms, data sent through its API is not used to train its models. Our automation runs in confidential mode, so it doesn't keep copies of your notes. Always review AI-written text before you send it.</p>
 
         <h2>Who processes data for us</h2>
         <p>We use these service providers, each only for the purpose listed. Some are located in the United States or the European Union, so your information may be processed outside Canada.</p>

@@ -2,6 +2,7 @@ import { admin } from '@netlify/identity';
 import { getStore } from '@netlify/blobs';
 import { entitlementStore, getVerifiedUser, hasActiveSubscription, readEntitlement, normalizeEmail } from '../lib/entitlements.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
+import { deleteAllScopes } from '../lib/history.js';
 import { clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { json, PREMIUM_ROLE } from '../lib/security.js';
 
@@ -58,6 +59,7 @@ export default async (request, context) => {
         }
         await index.delete(ownerKey(user.email));
         await entitlementStore().delete(encodeURIComponent(user.email));
+        await deleteAllScopes(user.id);
 
         await admin.deleteUser(user.id);
     } catch (error) {
