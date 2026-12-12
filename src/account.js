@@ -56,6 +56,12 @@ function readJwtCookie() {
 // checks the token with Netlify Identity before trusting it.
 window.scopeShieldAuth = {
     signedIn: false,
+    // Used after the account is deleted: forget the session on this device.
+    async signOutLocal(message) {
+        try { await logout(); } catch {}
+        document.cookie = 'nf_jwt=; Max-Age=0; path=/';
+        renderAccount(null, message);
+    },
     get settingPassword() { return settingPassword; },
     async getToken() {
         if (!currentUser) return null;
