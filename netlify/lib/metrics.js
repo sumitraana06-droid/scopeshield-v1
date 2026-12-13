@@ -45,5 +45,5 @@ export async function dayCounts(day) {
 
 // Browser-reported events are limited to this list, so the endpoint can't be
 // used to fill the store with junk.
-export const CLIENT_EVENTS = new Set(['visit', 'guide_visit', 'deeplink_open', 'install_prompt', 'signup_click', 'checkout_click']);
+export const CLIENT_EVENTS = new Set(['visit', 'guide_visit', 'deeplink_open', 'install_prompt', 'signup_click', 'signup_prompt', 'checkout_click']);
 export const SOURCES = new Set(['google', 'bing', 'facebook', 'instagram', 'reddit', 'youtube', 'tiktok', 'linkedin', 'x', 'chatgpt', 'email', 'app', 'direct', 'internal', 'other']);

@@ -87,7 +87,8 @@ async function createApproval(request) {
     const limit = await hit('approval-create', user.id, LIMITS.approvalCreate);
     if (!limit.allowed) return tooMany(limit.retryAfter, 'You have sent a lot of signing links in the last hour. Try again shortly.');
     const access = await resolveAccess(user);
-    if (access.plan === 'none' && !access.record?.packSessions?.length) {
+    // Paid plans, past 5-Pack buyers, and accounts that have used a free scope.
+    if (access.plan === 'none' && !access.record?.packSessions?.length && !(access.freeUsed > 0)) {
         return json({ error: 'Approval links are part of ScopeShield Premium.' }, 402);
     }
 

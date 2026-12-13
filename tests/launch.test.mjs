@@ -105,7 +105,7 @@ assert.match(s.topSources, /^google 5, direct 1$/);
 assert.equal(s.rows.find(r => r[0] === 'Generation failures')[1], '2');
 assert.equal(s.warnings.length, 2);
 const report = await buildReport(new Date());
-assert.match(report.subject, /daily report/); assert.match(report.html, /Full scopes generated/);
+assert.match(report.subject, /daily report/); assert.match(report.html, /Paid scopes generated/); assert.match(report.html, /Free scopes used/);
 console.log('ok: daily report summarizes counts');
 
 await server.stop(); proxy.close();

@@ -90,21 +90,19 @@ const { hit, LIMITS } = await import(new URL('netlify/lib/ratelimit.js', ROOT).h
 const appr = (await import(new URL('netlify/functions/approvals.js', ROOT).href)).default;
 const alerts = await import(new URL('netlify/lib/alerts.js', ROOT).href);
 
-// 1. guest limit: 5 per hour per IP, parallel requests can't overshoot
+// 1. guests can't generate at all, and no AI call is made for them
 const gcall = (ip) => gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip }, body: JSON.stringify({ ai_consent: true, notes: 'pot lights' }) }), {});
-const results = await Promise.all(Array.from({ length: 9 }, () => gcall('7.7.7.7')));
-const codes = results.map(r => r.status);
-assert.equal(codes.filter(c => c === 200).length, 5); assert.equal(codes.filter(c => c === 429).length, 4);
-const blocked = results.find(r => r.status === 429);
-assert.ok(Number(blocked.headers.get('retry-after')) > 0); const msg = (await blocked.json()).error; assert.match(msg, /free previews/);
-console.log('ok: guests get 5 previews/hour, even with 9 parallel requests; message:', msg);
+const makeBefore = makeCalls;
+const results = await Promise.all(Array.from({ length: 4 }, () => gcall('7.7.7.7')));
+assert.deepEqual(results.map(r => r.status), [401, 401, 401, 401]);
+assert.equal((await results[0].json()).code, 'signup_required'); assert.equal(makeCalls, makeBefore);
+console.log('ok: guests are asked to sign up; no AI call is made');
 
-// 2. limits are per person: another IP is unaffected; a paid user on the same IP is unaffected
-assert.equal((await gcall('7.7.7.8')).status, 200);
+// 2. a paying user on the same network still works
 await sendEvent('checkout.session.completed', { id: 'cs_rl', mode: 'subscription', payment_status: 'paid', payment_link: 'plink_sub', customer: 'cus_rl', subscription: 'sub_rl', customer_details: { email: 'paid@example.com' } });
 const pr = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '7.7.7.7', authorization: 'Bearer tok-paid' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
 assert.equal(pr.status, 200); assert.equal((await pr.json()).locked, false);
-console.log('ok: limits are per person; a paying user on the same network still works');
+console.log('ok: a paying user on the same network still works');
 
 // 3. IP backstop
 let last;

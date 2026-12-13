@@ -69,6 +69,8 @@
             <li><strong>Signing records.</strong> When your client signs, we store the name they type, the date and time, their IP address, their browser or device type, and a digital fingerprint (SHA-256) of the exact document. This is the evidence that makes an electronic signature reliable. If the client asks for a copy, we also store the email address they give and send the copy there.</li>
             <li><strong>Purchases.</strong> Payments are handled by Stripe. We receive your email, a Stripe customer reference and whether your plan is active or how many 5-Pack scopes you have left. We never receive or store your card number.</li>
             <li><strong>Reports and errors.</strong> If you report an AI result, we receive your reason, any details you add and the text you reported. If the app hits an error on your device, it sends us a short technical report (the error message, page and browser type) so we can fix it.</li>
+            <li><strong>Free scope count.</strong> New accounts get 3 free scopes. To count them fairly, we keep a one-way scrambled (hashed) form of your email address and how many free scopes it has used. It can't be turned back into your email address.</li>
+            <li><strong>Usage counts.</strong> We count events such as page visits (with the type of site you came from, like a search engine), sign-ups, scopes generated and purchases as daily totals. These totals contain no names, email addresses, cookies or device identifiers.</li>
             <li><strong>Security data.</strong> To stop abuse we count requests by account and by IP address. IP addresses in these counters are stored only as one-way scrambled (hashed) values. Our hosting provider keeps short-lived technical logs.</li>
         </ul>
 
@@ -101,6 +103,7 @@
         <ul>
             <li>Account and purchase records: until you delete your account (some payment records are kept by Stripe as the law requires).</li>
             <li>Signed documents and signing records: kept so both you and your client have a reliable record of the agreement, including after you delete your account (your email is removed from them). Unsigned documents are withdrawn when you delete your account.</li>
+            <li>Free scope count: kept after you delete your account, so free scopes are given once per person. It holds only the hashed email and a number.</li>
             <li>Sign-up and password-reset links: they expire after 60 minutes and work only once.</li>
         </ul>
 
