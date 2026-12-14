@@ -827,7 +827,7 @@
     <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <!-- AI data-sharing consent (App Store guideline 5.1.2(i)) -->
-    <div id="aiConsentModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle">
+    <div id="aiConsentModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle">
         <div class="modal-card surface-card">
             <p class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before we write your scope</p>
             <h3 id="aiConsentTitle" class="text-xl font-extrabold tracking-tight mt-1.5">Allow AI to read your job details?</h3>
@@ -846,7 +846,7 @@
     </div>
 
     <!-- Report AI output (Google Play AI-generated content policy) -->
-    <div id="reportModal" class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+    <div id="reportModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="reportTitle">
         <form id="reportForm" class="modal-card surface-card">
             <h3 id="reportTitle" class="text-xl font-extrabold tracking-tight">Report this result</h3>
             <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-2">Tell us what's wrong with the AI-written text. Reports go to our team and help us improve it.</p>
@@ -869,7 +869,7 @@
 
     <!-- Quick-Add & Scope Controls Drawer -->
     <div id="quickDrawerBackdrop" class="no-print" hidden onclick="closeQuickDrawer()">
-        <aside id="quickDrawerPanel" class="w-full max-w-md h-full p-6 md:p-8 flex flex-col justify-between overflow-y-auto" onclick="event.stopPropagation()">
+        <aside id="quickDrawerPanel" data-nosnippet class="w-full max-w-md h-full p-6 md:p-8 flex flex-col justify-between overflow-y-auto" onclick="event.stopPropagation()">
             <div class="space-y-6">
                 <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-4">
                     <div>
@@ -1067,8 +1067,8 @@
                         <h3 class="font-bold">Unlock premium generation</h3>
                         <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Use your account email at checkout. Access is added to that email within a minute of paying.</p>
                         <div class="flex flex-wrap gap-3">
-                            <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" class="dropbox-blue px-4 py-2 rounded-[10px] font-semibold inline-block">Subscribe ($19/mo)</a>
-                            <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" class="surface-card px-4 py-2 font-semibold inline-block">Buy 5-Pack ($29)</a>
+                            <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" class="dropbox-blue px-4 py-2 rounded-[10px] font-semibold inline-block">Subscribe ($19 CAD/mo)</a>
+                            <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" class="surface-card px-4 py-2 font-semibold inline-block">Buy 5-Pack ($29 CAD)</a>
                         </div>
                     </div>
                 </section>
@@ -1336,8 +1336,8 @@
                                 Use the same email at checkout as your ScopeShield account. Access is added to that email automatically.
                             </p>
                             <div class="space-y-3 pt-1 web-purchase">
-                                <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19/mo)</a>
-                                <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" id="linkPack" class="block w-full surface-card font-semibold py-3 px-4 hover-lift">Buy 5-Pack ($29)</a>
+                                <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19 CAD/mo)</a>
+                                <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" id="linkPack" class="block w-full surface-card font-semibold py-3 px-4 hover-lift">Buy 5-Pack ($29 CAD)</a>
                             </div>
                             <div class="pt-2 flex items-center justify-center gap-4 text-xs">
                                 <button type="button" onclick="focusAccountSignIn('signin')" class="dropbox-text font-semibold underline cursor-pointer">Sign in / Create account</button>
@@ -1449,9 +1449,9 @@
             }
             if (msgEl) {
                 if (freeUsedUp && !document.documentElement.classList.contains('native-app')) {
-                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free scopes. Subscribe for unlimited scopes ($19/mo) or buy a 5-Pack ($29) to see this full scope and keep going.`;
+                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free scopes. Subscribe for unlimited scopes ($19 CAD/mo) or buy a 5-Pack ($29 CAD) to see this full scope and keep going.`;
                 } else if (packUsedUp) {
-                    msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29) or subscribe for unlimited scopes ($19/mo).';
+                    msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29 CAD) or subscribe for unlimited scopes ($19 CAD/mo).';
                 } else if (document.documentElement.classList.contains('native-app')) {
                     msgEl.textContent = 'Sign in with your ScopeShield Premium account to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
                 } else if (!currentAccess.signedIn) {
