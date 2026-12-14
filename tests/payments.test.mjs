@@ -84,17 +84,36 @@ const sendEvent = async (type, object, id) => {
   return { status: r.status, body: await r.json() };
 };
 
-// 1. Anonymous / forged / no-pay => preview only, no secret text
-for (const t of [null, 'forged', 'tok-free']) {
+// Free scopes are tested below; use them up for the accounts that test paid plans.
+const { useFreeScope } = await import(new URL('netlify/lib/trial.js', ROOT).href);
+for (const email of ['paid@example.com', 'pack@example.com', 'legacy@example.com']) for (let i = 0; i < 3; i++) await useFreeScope(email);
+
+// 1. Guests and forged tokens are asked to sign up: no AI call, no text
+const makeBefore = makeCalls;
+for (const t of [null, 'forged']) {
   const r = await call(t);
-  if (r.status !== 200) console.log("DEBUG", t, r);
-  assert.equal(r.status, 200); assert.equal(r.body.locked, true);
-  assert.deepEqual(r.body.deliverables, ['A','B']); assert.deepEqual(r.body.exclusions, ['X']);
-  assert.deepEqual(r.body.payment_milestones, []); assert.equal(r.body.client_message, '');
+  assert.equal(r.status, 401); assert.equal(r.body.code, 'signup_required');
   assert.ok(!JSON.stringify(r.body).includes('SECRET'));
-  assert.deepEqual(r.body.hidden, { deliverables: 2, exclusions: 2, payment_milestones: 2, client_message: true });
 }
-console.log('ok: unpaid users get preview only');
+assert.equal(makeCalls, makeBefore);
+console.log('ok: guests must sign up before generating');
+
+// 1b. A new free account gets exactly 3 full scopes, then the preview paywall
+assert.equal((await acc('tok-free')).freeLeft, 3);
+const freeRuns = await Promise.all([call('tok-free'), call('tok-free'), call('tok-free'), call('tok-free')]);
+const unlocked = freeRuns.filter(r => r.body.locked === false);
+assert.equal(unlocked.length, 3); assert.ok(unlocked.every(r => r.body.usedFree === true && r.body.client_message === 'SECRET MESSAGE'));
+const preview = freeRuns.find(r => r.body.locked === true);
+assert.deepEqual(preview.body.deliverables, ['A','B']); assert.equal(preview.body.client_message, '');
+assert.deepEqual(preview.body.hidden, { deliverables: 2, exclusions: 2, payment_milestones: 2, client_message: true });
+assert.equal((await acc('tok-free')).freeLeft, 0);
+console.log('ok: new accounts get exactly 3 full scopes (even in parallel), then preview only');
+
+// 1c. Gmail dots and +tags share one set of free scopes
+const { canonicalEmail } = await import(new URL('netlify/lib/trial.js', ROOT).href);
+assert.equal(canonicalEmail('J.O.Smith+test@GoogleMail.com'), 'josmith@gmail.com');
+assert.equal(canonicalEmail('jo.smith+a@company.ca'), 'jo.smith@company.ca');
+console.log('ok: free scopes are counted per person, not per email variation');
 
 // 2. Bad signature rejected
 const bad = await hook(new Request('https://x', { method: 'POST', headers: { 'stripe-signature': 't=1,v1=abc' }, body: '{}' }));
@@ -108,7 +127,7 @@ r = await call('tok-paid', { cookie: true }); assert.equal(r.body.locked, false)
 console.log('ok: pay-before-signup subscription unlocks (header and cookie)');
 
 // 4. Unconfirmed account with same email gets nothing
-r = await call('tok-unconf'); assert.equal(r.body.locked, true); console.log('ok: unconfirmed email cannot claim purchase');
+r = await call('tok-unconf'); assert.equal(r.status, 403); assert.equal(r.body.code, 'verify_required'); console.log('ok: unconfirmed email cannot claim purchase');
 
 // 5. Cancel => locked again; duplicate event ignored
 const cancelEvt = 'evt_cancel_1';

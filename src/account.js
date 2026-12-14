@@ -100,7 +100,7 @@ function renderAccount(user, message) {
     signOut.hidden = !user || Boolean(callback);
     checkout.hidden = !verified || Boolean(callback);
     status.textContent = message ?? (callback ? 'Choose a new password to continue.'
-        : !user ? 'Sign in or create an account to get started.'
+        : !user ? 'Create a free account to get 3 full scopes free, or sign in.'
         : !verified ? 'Confirm your email before purchasing premium access.'
         : `Signed in · ${user.email}`);
     window.dispatchEvent(new CustomEvent('scope:access', { detail: { userId: currentUser ? currentUser.id : null } }));

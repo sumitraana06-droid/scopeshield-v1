@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { FREE_SCOPES, freeScopesUsed } from './trial.js';
 import { PREMIUM_ROLE } from './security.js';
 
 // Purchases are recorded by email, so it does not matter whether someone
@@ -90,17 +91,18 @@ export async function getVerifiedUser(request) {
 
 /** Work out what this user may do right now. */
 export async function resolveAccess(user) {
-    if (!user) return { signedIn: false, verified: false, plan: 'none', credits: 0, record: null };
-    if (!user.confirmed) return { signedIn: true, verified: false, plan: 'none', credits: 0, record: null };
+    if (!user) return { signedIn: false, verified: false, plan: 'none', credits: 0, freeLeft: 0, freeUsed: 0, record: null };
+    if (!user.confirmed) return { signedIn: true, verified: false, plan: 'none', credits: 0, freeLeft: 0, freeUsed: 0, record: null };
 
     const record = await readEntitlement(user.email);
     // Accounts upgraded by the previous webhook carry the premium role.
     // Cancelling the subscription removes it (see stripe-webhook.js).
     if (hasActiveSubscription(record) || user.roles.includes(PREMIUM_ROLE)) {
-        return { signedIn: true, verified: true, plan: 'subscription', credits: 0, record };
+        return { signedIn: true, verified: true, plan: 'subscription', credits: 0, freeLeft: 0, freeUsed: 0, record };
     }
     const credits = Math.max(0, Number(record.packCredits) || 0);
-    return { signedIn: true, verified: true, plan: credits > 0 ? 'pack' : 'none', credits, record };
+    const freeUsed = Math.min(FREE_SCOPES, await freeScopesUsed(user.email));
+    return { signedIn: true, verified: true, plan: credits > 0 ? 'pack' : 'none', credits, freeLeft: FREE_SCOPES - freeUsed, freeUsed, record };
 }
 
 /** Spend one 5-pack credit. Returns the credits left, or null if none were available. */
@@ -124,5 +126,7 @@ export function publicAccess(access) {
         credits: access.credits,
         packSize: PACK_SIZE,
         hadPack: Boolean(access.record?.packSessions?.length),
+        freeLeft: access.freeLeft || 0,
+        freeTotal: FREE_SCOPES,
     };
 }

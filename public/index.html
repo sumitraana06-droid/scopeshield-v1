@@ -25,7 +25,7 @@
       "operatingSystem": "Web, iOS, Android",
       "image": "https://getscopeshield.app/icon-512.png",
       "offers": [
-        { "@type": "Offer", "name": "Free preview", "price": "0", "priceCurrency": "CAD" },
+        { "@type": "Offer", "name": "Free account: 3 full scopes", "price": "0", "priceCurrency": "CAD" },
         { "@type": "Offer", "name": "Premium monthly", "price": "19", "priceCurrency": "CAD" },
         { "@type": "Offer", "name": "5-Pack", "price": "29", "priceCurrency": "CAD" }
       ],
@@ -1399,7 +1399,7 @@
 
         // Access is decided by the server (/api/access and /api/generate-scope).
         // Nothing stored in this browser can unlock a scope.
-        let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false };
+        let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false, freeLeft: 0, freeTotal: 3 };
         let resultLocked = true;
 
         function hasPaidAccess() {
@@ -1442,12 +1442,15 @@
             const titleEl = document.getElementById('paywallTitle');
             const msgEl = document.getElementById('paywallMessage');
             const packUsedUp = currentAccess.hadPack && currentAccess.plan === 'none';
+            const freeUsedUp = currentAccess.verified && !packUsedUp && currentAccess.plan === 'none' && !currentAccess.freeLeft;
 
             if (titleEl) {
-                titleEl.textContent = packUsedUp ? '5-Pack Scopes Used' : 'Preview Ready';
+                titleEl.textContent = packUsedUp ? '5-Pack Scopes Used' : freeUsedUp ? 'Free Scopes Used' : 'Preview Ready';
             }
             if (msgEl) {
-                if (packUsedUp) {
+                if (freeUsedUp && !document.documentElement.classList.contains('native-app')) {
+                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free scopes. Subscribe for unlimited scopes ($19/mo) or buy a 5-Pack ($29) to see this full scope and keep going.`;
+                } else if (packUsedUp) {
                     msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29) or subscribe for unlimited scopes ($19/mo).';
                 } else if (document.documentElement.classList.contains('native-app')) {
                     msgEl.textContent = 'Sign in with your ScopeShield Premium account to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
@@ -1471,6 +1474,10 @@
                 badgeEl.textContent = `${currentAccess.credits} of ${currentAccess.packSize} left`;
             } else if (currentAccess.hadPack) {
                 badgeEl.textContent = '5-Pack Empty';
+            } else if (currentAccess.signedIn && currentAccess.freeLeft > 0) {
+                badgeEl.textContent = `${currentAccess.freeLeft} free left`;
+            } else if (!currentAccess.signedIn) {
+                badgeEl.textContent = '3 free scopes';
             } else {
                 badgeEl.textContent = 'Preview';
             }
@@ -2309,6 +2316,12 @@
             return applyMode;
         })();
 
+        function promptFreeSignup() {
+            showToast(`Create a free account to generate. You get ${currentAccess.freeTotal || 3} full scopes free.`, 'success');
+            window.scopeShieldTrack?.('signup_prompt');
+            window.focusAccountSignIn('signup');
+        }
+
         window.focusAccountSignIn = (mode = 'signin') => {
             const accountForm = document.getElementById('accountForm');
             const emailInput = document.getElementById('accountEmail');
@@ -2401,6 +2414,11 @@
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (activeGeneration) return;
+            // Generating needs a free account (the server checks this too).
+            if (!currentAccess.signedIn && window.scopeShieldAuth && !window.scopeShieldAuth.signedIn) {
+                promptFreeSignup();
+                return;
+            }
             if (!hasAiConsent() && !(await askAiConsent())) {
                 showToast('No problem. Nothing was sent. Allow AI when you are ready.', 'success');
                 return;
@@ -2454,6 +2472,15 @@
                 if (result?.code === 'ai_consent_required') {
                     try { localStorage.removeItem(AI_CONSENT_KEY); } catch {}
                 }
+                if (result?.code === 'signup_required') {
+                    promptFreeSignup();
+                    return;
+                }
+                if (result?.code === 'verify_required') {
+                    showToast(result.error, 'error');
+                    window.focusAccountSignIn('signin');
+                    return;
+                }
                 if (!response.ok || !result || result.error) {
                     showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not generate a scope. Please try again.', 'error');
                     return;
@@ -2469,6 +2496,9 @@
                 resultsWrapper.scrollIntoView({ block: 'start' });
                 if (resultLocked) {
                     showToast('Scope preview ready — unlock to see the full scope.', 'success');
+                } else if (result.usedFree) {
+                    const left = currentAccess.freeLeft;
+                    showToast(left > 0 ? `Scope generated: ${left} free scope${left === 1 ? '' : 's'} left` : 'Scope generated: that was your last free scope.', 'success');
                 } else if (currentAccess.plan === 'subscription') {
                     showToast('Scope generated successfully.', 'success');
                 } else {

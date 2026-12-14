@@ -112,7 +112,7 @@ r = await genReq({ notes: 'SECRET NOTE TEXT about the client', client_name: 'Jan
 assert.equal(r.status, 200); assert.equal(r.body.locked, false); assert.match(r.body.historyId, /^[A-Za-z0-9_-]{16}$/);
 const hid = r.body.historyId;
 r = await genReq({ notes: 'guest notes', ai_consent: true });
-assert.equal(r.body.historyId, null);
+assert.equal(r.status, 401); assert.equal(r.body.historyId, undefined);
 let list = await req(hist, '/api/history', { token: 'tok-paid', method: 'GET' });
 assert.equal(list.body.items.length, 1); assert.equal(list.body.items[0].clientName, 'Jane R.');
 let item = await req(hist, `/api/history/${hid}`, { token: 'tok-paid', id: hid, method: 'GET' });

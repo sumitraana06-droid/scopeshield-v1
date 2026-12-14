@@ -97,7 +97,7 @@ const { getStore } = await import('@netlify/blobs');
 const req = (fn, path, { token, body, id, method = 'POST', ip = '3.3.3.3' } = {}) => fn(new Request('https://getscopeshield.app' + path, { method, headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} }).then(async r => ({ status: r.status, body: await r.json() }));
 
 // AI key is sent to Make
-await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '2.2.2.2' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
+await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '2.2.2.2', authorization: 'Bearer tok-free' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
 assert.equal(lastMakeBody.key, 'ai-k3y'); console.log('ok: AI requests carry the scenario key');
 
 // Set up: tok-pack user (pack buyer, no subscription) with one signed + one pending document

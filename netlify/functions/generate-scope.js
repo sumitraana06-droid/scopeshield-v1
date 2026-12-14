@@ -6,6 +6,7 @@ import {
   updateEntitlement,
 } from "../lib/entitlements.js";
 import { saveScope } from "../lib/history.js";
+import { FREE_SCOPES, returnFreeScope, useFreeScope } from "../lib/trial.js";
 import { generateScope } from "../lib/ai.js";
 import { track } from "../lib/metrics.js";
 import { LIMITS, clientIp, hit, tooMany } from "../lib/ratelimit.js";
@@ -118,24 +119,51 @@ export default async (request, context) => {
     return jsonResponse({ error: "Could not check your account right now. Please try again." }, 503);
   }
 
-  // Per-person limits: by account when signed in, by IP address otherwise.
-  const paid = access.plan === "subscription" || access.plan === "pack";
-  const personLimit = !user
-    ? await hit("generate-guest", ip, LIMITS.generateGuest)
-    : await hit(paid ? "generate-paid" : "generate-free", user.id, paid ? LIMITS.generatePaid : LIMITS.generateFree);
-  if (!personLimit.allowed) {
-    const minutes = Math.ceil(personLimit.retryAfter / 60);
-    const message = !user
-      ? `You've used the free previews for now. Sign in or try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`
-      : `You've reached the hourly limit. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
-    return tooMany(personLimit.retryAfter, message);
+  // Generating needs a free account: no AI call is made for visitors who
+  // aren't signed in. New accounts get FREE_SCOPES full scopes.
+  if (!user) {
+    return jsonResponse({
+      error: `Create a free account to generate scopes. New accounts get ${FREE_SCOPES} full scopes free.`,
+      code: "signup_required",
+      access: publicAccess(access),
+    }, 401);
+  }
+  if (!access.verified) {
+    return jsonResponse({
+      error: "Confirm your email first: open the link we sent you, then try again.",
+      code: "verify_required",
+      access: publicAccess(access),
+    }, 403);
   }
 
-  // Reserve a 5-pack credit before generating, so two tabs can't both spend
-  // the last one. It is refunded if generation fails.
+  // Per-account hourly limit.
+  const paid = access.plan === "subscription" || access.plan === "pack" || access.freeLeft > 0;
+  const personLimit = await hit(paid ? "generate-paid" : "generate-free", user.id, paid ? LIMITS.generatePaid : LIMITS.generateFree);
+  if (!personLimit.allowed) {
+    const minutes = Math.ceil(personLimit.retryAfter / 60);
+    return tooMany(personLimit.retryAfter, `You've reached the hourly limit. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`);
+  }
+
+  // Reserve a free scope or a 5-pack credit before generating, so two tabs
+  // can't both spend the last one. It is given back if generation fails.
   let fullAccess = access.plan === "subscription";
   let creditReserved = false;
-  if (access.plan === "pack") {
+  let freeReserved = false;
+  if (!fullAccess && access.freeLeft > 0) {
+    try {
+      const left = await useFreeScope(user.email);
+      if (left !== null) {
+        fullAccess = true;
+        freeReserved = true;
+        access = { ...access, freeLeft: left };
+      } else {
+        access = { ...access, freeLeft: 0 };
+      }
+    } catch {
+      return jsonResponse({ error: "Could not check your account right now. Please try again." }, 503);
+    }
+  }
+  if (!fullAccess && access.plan === "pack") {
     try {
       const left = await consumePackCredit(user.email);
       if (left !== null) {
@@ -151,6 +179,10 @@ export default async (request, context) => {
   }
 
   const failed = async (message, status) => {
+    if (freeReserved) {
+      await returnFreeScope(user.email);
+      access = { ...access, freeLeft: access.freeLeft + 1 };
+    }
     if (creditReserved) {
       await refundPackCredit(user.email);
       access = { ...access, credits: access.credits + 1, plan: "pack" };
@@ -169,7 +201,7 @@ export default async (request, context) => {
     }
     const normalized = generated.result;
     context?.waitUntil?.(Promise.all([
-      track(fullAccess ? "generate_full" : "generate_preview"),
+      track(freeReserved ? "generate_free" : fullAccess ? "generate_full" : "generate_preview"),
       track(`ai:${generated.provider}`),
     ]));
 
@@ -182,7 +214,7 @@ export default async (request, context) => {
         console.error("Could not save scope history", error?.message);
       }
     }
-    return jsonResponse({ ...result, historyId, access: publicAccess(access) });
+    return jsonResponse({ ...result, historyId, usedFree: freeReserved, access: publicAccess(access) });
   } catch {
     return await failed("Could not generate a scope. Please try again.", 502);
   }
