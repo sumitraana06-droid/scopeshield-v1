@@ -958,6 +958,9 @@
                 <div id="billingSection" class="subtle-box p-4 space-y-3" hidden>
                     <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Plan &amp; billing</p>
                     <p id="billingSummary" class="text-sm text-[var(--text-primary)] leading-relaxed"></p>
+                    <a id="billingTopupLink" href="#" data-topup-link hidden class="web-purchase surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
+                        <span>Add 20 New Scopes ($5 CAD)</span><span class="text-xs text-[var(--text-secondary)]">Never expire</span>
+                    </a>
                     <a id="manageBillingLink" href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="web-purchase surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
                         <span>Manage or cancel subscription</span><span class="text-xs text-[var(--text-secondary)]">Stripe ↗</span>
                     </a>
@@ -1195,6 +1198,13 @@
                         <span id="btnText">Build scope</span>
                         <svg id="btnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
+                    <p id="scopeAllowance" class="text-sm text-center text-[var(--text-secondary)]" hidden></p>
+                    <div id="topupPanel" class="subtle-box p-4 space-y-3 text-center web-purchase" hidden>
+                        <p class="font-bold text-[var(--text-primary)]">You've used this month's New Scopes</p>
+                        <p id="topupPanelText" class="text-sm text-[var(--text-secondary)] leading-relaxed">Premium includes 60 New Scopes a month. Add 20 more for $5 CAD (they never expire), or wait for your plan to reset. Change orders are still unlimited.</p>
+                        <a href="#" data-topup-link class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Add 20 New Scopes ($5 CAD)</a>
+                        <button type="button" data-set-mode="Change Order" class="text-sm font-semibold dropbox-text underline cursor-pointer">Build a change order instead</button>
+                    </div>
                     <p class="privacy-line"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> We never train AI on your client data. Your notes aren't stored.</p>
                 </form>
             </div>
@@ -1399,7 +1409,66 @@
 
         // Access is decided by the server (/api/access and /api/generate-scope).
         // Nothing stored in this browser can unlock a scope.
-        let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false, freeLeft: 0, freeTotal: 3 };
+        let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false, freeLeft: 0, freeTotal: 3, monthlyLimit: 60, monthlyLeft: 0, topupCredits: 0, topupSize: 20, resetsAt: null };
+
+        // $5 CAD top-up (20 extra New Scopes for subscribers). Empty until the
+        // Stripe Payment Link exists; the button then explains it's coming.
+        const TOPUP_PAYMENT_LINK = '';
+
+        // New Scopes a subscriber can still build: this month's allowance, then
+        // top-ups, then any 5-Pack credits. Change orders are never counted.
+        function newScopesLeft() {
+            if (currentAccess.plan !== 'subscription') return null;
+            return (Number(currentAccess.monthlyLeft) || 0) + (Number(currentAccess.topupCredits) || 0) + (Number(currentAccess.credits) || 0);
+        }
+
+        function formatResetDate() {
+            if (!currentAccess.resetsAt) return 'next month';
+            try {
+                return new Date(currentAccess.resetsAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+            } catch { return 'next month'; }
+        }
+
+        function syncScopeAllowance() {
+            const line = document.getElementById('scopeAllowance');
+            const panel = document.getElementById('topupPanel');
+            const isChange = document.getElementById('mode')?.value === 'Change Order';
+            const left = newScopesLeft();
+            if (line) {
+                line.hidden = left === null;
+                if (left !== null) {
+                    const monthly = Number(currentAccess.monthlyLeft) || 0;
+                    const extra = left - monthly;
+                    line.textContent = isChange
+                        ? `Change orders are unlimited. ${left} New Scope${left === 1 ? '' : 's'} left this month.`
+                        : `${monthly} of ${currentAccess.monthlyLimit || 60} New Scopes left this month${extra > 0 ? ` + ${extra} extra` : ''}. Resets ${formatResetDate()}.`;
+                }
+            }
+            if (panel) {
+                panel.hidden = !(left === 0 && !isChange);
+                const text = document.getElementById('topupPanelText');
+                if (text) text.textContent = `Premium includes ${currentAccess.monthlyLimit || 60} New Scopes a month. Add ${currentAccess.topupSize || 20} more for $5 CAD (they never expire), or wait until ${formatResetDate()}. Change orders are still unlimited.`;
+            }
+            const billingTopup = document.getElementById('billingTopupLink');
+            if (billingTopup) billingTopup.hidden = currentAccess.plan !== 'subscription';
+        }
+
+        function openTopupCheckout() {
+            window.scopeShieldTrack?.('topup_click');
+            if (!TOPUP_PAYMENT_LINK) {
+                showToast('Top-ups are not switched on yet. This preview only shows how they will look.', 'error');
+                return;
+            }
+            const email = window.scopeShieldAuth?.email || '';
+            window.location.href = email ? `${TOPUP_PAYMENT_LINK}?prefilled_email=${encodeURIComponent(email)}` : TOPUP_PAYMENT_LINK;
+        }
+
+        document.addEventListener('click', event => {
+            const link = event.target.closest?.('[data-topup-link]');
+            if (!link) return;
+            event.preventDefault();
+            openTopupCheckout();
+        });
         let resultLocked = true;
 
         function hasPaidAccess() {
@@ -1414,6 +1483,7 @@
             updateTierStatusBadge();
             syncPaywallCopy();
             if (typeof syncEmptyStateControls === 'function') syncEmptyStateControls();
+            syncScopeAllowance();
         }
 
         async function getAuthToken() {
@@ -1449,9 +1519,9 @@
             }
             if (msgEl) {
                 if (freeUsedUp && !document.documentElement.classList.contains('native-app')) {
-                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free scopes. Subscribe for unlimited scopes ($19 CAD/mo) or buy a 5-Pack ($29 CAD) to see this full scope and keep going.`;
+                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free scopes. Subscribe ($19 CAD/mo: 60 New Scopes a month and unlimited change orders) or buy a 5-Pack ($29 CAD) to see this full scope and keep going.`;
                 } else if (packUsedUp) {
-                    msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29 CAD) or subscribe for unlimited scopes ($19 CAD/mo).';
+                    msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29 CAD) or subscribe ($19 CAD/mo: 60 New Scopes a month and unlimited change orders).';
                 } else if (document.documentElement.classList.contains('native-app')) {
                     msgEl.textContent = 'Sign in with your ScopeShield Premium account to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
                 } else if (!currentAccess.signedIn) {
@@ -1469,7 +1539,7 @@
             if (!badgeEl) return;
 
             if (currentAccess.plan === 'subscription') {
-                badgeEl.textContent = 'Pro Unlimited';
+                badgeEl.textContent = `Pro · ${newScopesLeft()} left`;
             } else if (currentAccess.plan === 'pack') {
                 badgeEl.textContent = `${currentAccess.credits} of ${currentAccess.packSize} left`;
             } else if (currentAccess.hadPack) {
@@ -1758,7 +1828,7 @@
             const summary = document.getElementById('billingSummary');
             if (summary) {
                 summary.textContent = currentAccess.plan === 'subscription'
-                    ? 'Premium monthly: unlimited scopes and signatures.'
+                    ? `Premium monthly: ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} New Scopes left this month (resets ${formatResetDate()})${currentAccess.topupCredits ? `, plus ${currentAccess.topupCredits} top-up` : ''}. Change orders and signatures are unlimited.`
                     : currentAccess.plan === 'pack'
                         ? `5-Pack: ${currentAccess.credits} of ${currentAccess.packSize} scopes left. Packs are one-time purchases and never renew.`
                         : 'Free account. No subscription to manage.';
@@ -1962,6 +2032,7 @@
             if (btnTextEl && !document.getElementById('submitBtn')?.disabled) {
                 btnTextEl.textContent = isChange ? 'Build change order' : 'Build scope';
             }
+            if (typeof syncScopeAllowance === 'function') syncScopeAllowance();
             const totals = getContractTotals();
             const totalsEl = document.getElementById('contractTotals');
             if (totalsEl) {
@@ -2476,6 +2547,11 @@
                     promptFreeSignup();
                     return;
                 }
+                if (result?.code === 'monthly_limit_reached') {
+                    showToast(result.error, 'error');
+                    document.getElementById('topupPanel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
                 if (result?.code === 'verify_required') {
                     showToast(result.error, 'error');
                     window.focusAccountSignIn('signin');
@@ -2500,7 +2576,12 @@
                     const left = currentAccess.freeLeft;
                     showToast(left > 0 ? `Scope generated: ${left} free scope${left === 1 ? '' : 's'} left` : 'Scope generated: that was your last free scope.', 'success');
                 } else if (currentAccess.plan === 'subscription') {
-                    showToast('Scope generated successfully.', 'success');
+                    const left = newScopesLeft();
+                    if (!result.usedNewScope) {
+                        showToast('Change order generated. Change orders are unlimited.', 'success');
+                    } else {
+                        showToast(left > 0 ? `Scope generated: ${left} New Scope${left === 1 ? '' : 's'} left this month` : 'Scope generated: that was your last New Scope this month.', 'success');
+                    }
                 } else {
                     const left = currentAccess.credits;
                     showToast(left > 0 ? `Scope generated (${left} of ${currentAccess.packSize} left)` : 'Scope generated — that was your last 5-Pack scope.', 'success');

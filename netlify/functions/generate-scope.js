@@ -1,7 +1,11 @@
 import {
+  MONTHLY_NEW_SCOPES,
+  TOPUP_SIZE,
+  consumeNewScope,
   consumePackCredit,
   getVerifiedUser,
   publicAccess,
+  refundNewScope,
   resolveAccess,
   updateEntitlement,
 } from "../lib/entitlements.js";
@@ -149,6 +153,37 @@ export default async (request, context) => {
   let fullAccess = access.plan === "subscription";
   let creditReserved = false;
   let freeReserved = false;
+  let newScopeSpent = null;
+
+  // Premium monthly: change orders are unlimited; New Scopes come out of the
+  // month's allowance, then top-up credits. When both are gone, stop before
+  // calling the AI and offer a top-up.
+  const isChangeOrder = body.mode === "Change Order";
+  if (access.plan === "subscription" && !isChangeOrder) {
+    try {
+      newScopeSpent = await consumeNewScope(user.email);
+    } catch {
+      return jsonResponse({ error: "Could not check your account right now. Please try again." }, 503);
+    }
+    if (!newScopeSpent) {
+      context?.waitUntil?.(track("monthly_limit_hit"));
+      const resets = access.resetsAt
+        ? new Date(access.resetsAt).toLocaleDateString("en-CA", { month: "long", day: "numeric", timeZone: "UTC" })
+        : "next billing month";
+      return jsonResponse({
+        error: `You've used all ${MONTHLY_NEW_SCOPES} New Scopes for this month. Add ${TOPUP_SIZE} more for $5 CAD, or wait until ${resets}. Change orders are still unlimited.`,
+        code: "monthly_limit_reached",
+        access: publicAccess({ ...access, monthlyLeft: 0, monthlyUsed: MONTHLY_NEW_SCOPES, topupCredits: 0, credits: 0 }),
+      }, 402);
+    }
+    access = {
+      ...access,
+      monthlyLeft: newScopeSpent.monthlyLeft,
+      monthlyUsed: MONTHLY_NEW_SCOPES - newScopeSpent.monthlyLeft,
+      topupCredits: newScopeSpent.topupCredits,
+      credits: newScopeSpent.credits,
+    };
+  }
   if (!fullAccess && access.freeLeft > 0) {
     try {
       const left = await useFreeScope(user.email);
@@ -187,6 +222,12 @@ export default async (request, context) => {
       await refundPackCredit(user.email);
       access = { ...access, credits: access.credits + 1, plan: "pack" };
     }
+    if (newScopeSpent) {
+      await refundNewScope(user.email, newScopeSpent);
+      if (newScopeSpent.source === "monthly") access = { ...access, monthlyLeft: access.monthlyLeft + 1, monthlyUsed: access.monthlyUsed - 1 };
+      if (newScopeSpent.source === "topup") access = { ...access, topupCredits: access.topupCredits + 1 };
+      if (newScopeSpent.source === "pack") access = { ...access, credits: access.credits + 1 };
+    }
     return jsonResponse({ error: message, access: publicAccess(access) }, status);
   };
 
@@ -214,7 +255,13 @@ export default async (request, context) => {
         console.error("Could not save scope history", error?.message);
       }
     }
-    return jsonResponse({ ...result, historyId, usedFree: freeReserved, access: publicAccess(access) });
+    return jsonResponse({
+      ...result,
+      historyId,
+      usedFree: freeReserved,
+      usedNewScope: newScopeSpent?.source || null,
+      access: publicAccess(access),
+    });
   } catch {
     return await failed("Could not generate a scope. Please try again.", 502);
   }
