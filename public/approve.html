@@ -71,6 +71,12 @@
         .powered { margin: 22px 4px 8px; text-align: center; font-size: 12px; color: var(--text2); }
         .powered a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
         .powered a:hover { color: var(--accent); border-color: var(--accent); }
+        .logo { display: block; max-height: 56px; max-width: 200px; margin: 0 0 14px; }
+        .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+        .photos a { display: block; }
+        .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); display: block; }
+        .notice { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--subtle); border: 1px solid var(--border); font-size: 14px; font-weight: 600; }
+        @media (max-width: 480px) { .photos { grid-template-columns: 1fr 1fr; } }
         [hidden] { display: none !important; }
         @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .card { padding: 20px; } h1 { font-size: 24px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -95,8 +101,11 @@
     </section>
 
     <section id="docCard" class="card" hidden>
+        <img id="docLogo" class="logo" alt="" hidden>
+        <p id="docExpired" class="notice" hidden></p>
         <p class="eyebrow" id="docKind">Change order</p>
         <h1 id="docTitle"></h1>
+        <p id="docValid" class="small" style="margin-top: 6px" hidden></p>
         <div class="facts">
             <div class="fact"><span>Price</span><strong id="docPrice" class="money"></strong></div>
             <div class="fact"><span>Timeline</span><strong id="docTimeline"></strong></div>
@@ -107,7 +116,13 @@
             <div><span>This change</span><span id="tChange" class="money"></span></div>
             <div class="grand"><span>New contract total</span><span id="tTotal" class="money"></span></div>
         </div>
+        <div id="docTax" class="totals" hidden>
+            <div><span>Before tax</span><span id="xSub" class="money"></span></div>
+            <div><span id="xTaxLabel">Tax</span><span id="xTax" class="money"></span></div>
+            <div class="grand"><span>Total</span><span id="xTotal" class="money"></span></div>
+        </div>
         <div id="docText" class="doc"></div>
+        <div id="docPhotos" class="photos" hidden></div>
         <div id="docFrom" class="from" hidden></div>
     </section>
 
@@ -153,9 +168,41 @@
         try { return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch { return iso; }
     }
 
+    function money(cents, symbol) {
+        const n = (Number(cents) || 0) / 100;
+        return (symbol || '$') + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    const longDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
+
     function render(a) {
         current = a;
-        $('docKind').textContent = a.mode === 'Change Order' ? 'Change order for your approval' : 'Scope of work for your approval';
+        const isQuote = a.mode !== 'Change Order' && /^Quote/i.test(a.title || '');
+        $('docKind').textContent = a.mode === 'Change Order'
+            ? `Change order${a.changeOrderNumber ? ' ' + a.changeOrderNumber : ''} for your approval`
+            : `${isQuote ? 'Quote' : 'Scope of work'}${a.quoteNumber ? ' ' + a.quoteNumber : ''} for your approval`;
+        if (a.logoUrl) { $('docLogo').src = a.logoUrl; $('docLogo').alt = 'Contractor logo'; }
+        show($('docLogo'), Boolean(a.logoUrl));
+        $('docValid').textContent = a.validUntil ? `Valid until ${longDay(a.validUntil)}` : '';
+        show($('docValid'), Boolean(a.validUntil) && a.status === 'pending');
+        const m = a.amounts;
+        show($('docTax'), Boolean(m && m.taxCents));
+        if (m && m.taxCents) {
+            $('xSub').textContent = money(m.subtotalCents, m.symbol);
+            $('xTaxLabel').textContent = m.taxLabel || 'Tax';
+            $('xTax').textContent = money(m.taxCents, m.symbol);
+            $('xTotal').textContent = money(m.totalCents, m.symbol);
+        }
+        const photos = $('docPhotos');
+        photos.textContent = '';
+        for (const url of a.photos || []) {
+            const link = document.createElement('a');
+            link.href = url; link.target = '_blank'; link.rel = 'noopener';
+            const img = document.createElement('img');
+            img.src = url; img.alt = 'Site photo'; img.loading = 'lazy';
+            link.appendChild(img);
+            photos.appendChild(link);
+        }
+        show(photos, Boolean((a.photos || []).length));
         $('docTitle').textContent = a.clientName ? `${a.title} · ${a.clientName}` : a.title;
         $('docPrice').textContent = a.price || '—';
         $('docTimeline').textContent = a.timeline || '—';
@@ -164,8 +211,9 @@
         show($('docTotals'), Boolean(c && c.original && c.total));
         if (c) { $('tOriginal').textContent = c.original; $('tChange').textContent = c.change; $('tTotal').textContent = c.total; }
         $('docText').textContent = a.document;
-        $('docFrom').textContent = a.contractor ? `From:\n${a.contractor}` : '';
-        show($('docFrom'), Boolean(a.contractor));
+        const from = [a.contractor, a.taxNumber && !(a.contractor || '').includes(a.taxNumber) ? `GST/HST # ${a.taxNumber}` : ''].filter(Boolean).join('\n');
+        $('docFrom').textContent = from ? `From:\n${from}` : '';
+        show($('docFrom'), Boolean(from));
         show($('loading'), false);
         show($('docCard'));
         if (a.status === 'withdrawn') {
@@ -176,6 +224,10 @@
             note.className = 'error';
             note.textContent = 'The contractor withdrew this document, so it can no longer be signed. Contact them if you have questions.';
             $('docCard').prepend(note);
+        } else if (a.expired) {
+            show($('signCard'), false);
+            $('docExpired').textContent = `This quote expired on ${longDay(a.validUntil)}, so it can no longer be signed. Ask your contractor for an updated quote.`;
+            show($('docExpired'));
         } else if (a.status === 'approved' && a.approval) {
             show($('signCard'), false);
             $('rName').textContent = a.approval.name;

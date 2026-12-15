@@ -21,6 +21,7 @@ export const LIMITS = {
     approvalCreate: { max: 40, windowMs: 60 * 60 * 1000 },
     approvalSign: { max: 20, windowMs: 10 * 60 * 1000 },
     invoiceCreate: { max: 40, windowMs: 60 * 60 * 1000 },
+    mediaUpload: { max: 60, windowMs: 60 * 60 * 1000 },
 };
 
 /**

@@ -63,19 +63,6 @@ window.scopeShieldAuth = {
         renderAccount(null, message);
     },
     get settingPassword() { return settingPassword; },
-    // The business profile (company, contact, province) lives on the account
-    // so it follows the contractor to every device. Display data only: it
-    // never decides access.
-    getProfile() {
-        const profile = currentUser?.userMetadata?.scopeshield_profile;
-        return profile && typeof profile === 'object' ? profile : null;
-    },
-    async saveProfile(profile) {
-        if (!currentUser) return false;
-        const updated = await updateUser({ data: { scopeshield_profile: profile } });
-        if (updated) currentUser = updated;
-        return true;
-    },
     async getToken() {
         if (!currentUser) return null;
         try { await refreshSession(); } catch {}
@@ -118,7 +105,6 @@ function renderAccount(user, message) {
         : !verified ? 'Confirm your email before purchasing premium access.'
         : `Signed in · ${user.email}`);
     window.dispatchEvent(new CustomEvent('scope:access', { detail: { userId: currentUser ? currentUser.id : null } }));
-    if (currentUser) window.dispatchEvent(new CustomEvent('scope:profile', { detail: window.scopeShieldAuth.getProfile() }));
 }
 
 async function runAction(action, failureMessage) {
