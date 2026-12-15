@@ -1029,7 +1029,7 @@
 
                 <div id="drawerContractorProfileSection" hidden class="subtle-box p-4 space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Business / Contractor Signature</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Business profile</p>
                         <span class="text-[10px] font-bold uppercase tracking-wider dropbox-text">Auto-Embedded</span>
                     </div>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -1059,6 +1059,27 @@
                                 <label for="profileEmail" class="mb-1">Business Email</label>
                                 <input type="email" id="profileEmail" placeholder="mike@company.com" class="input-field py-2.5 text-sm">
                             </div>
+                        </div>
+                        <div>
+                            <label for="profileProvince" class="mb-1">Province (sets tax on quotes)</label>
+                            <select id="profileProvince" class="input-field py-2.5 text-sm cursor-pointer">
+                                <option value="">Choose province…</option>
+                                <option value="ON">Ontario · HST 13%</option>
+                                <option value="QC">Quebec · GST + QST 14.975%</option>
+                                <option value="BC">British Columbia · GST 5%</option>
+                                <option value="AB">Alberta · GST 5%</option>
+                                <option value="SK">Saskatchewan · GST 5%</option>
+                                <option value="MB">Manitoba · GST 5%</option>
+                                <option value="NS">Nova Scotia · HST 14%</option>
+                                <option value="NB">New Brunswick · HST 15%</option>
+                                <option value="NL">Newfoundland and Labrador · HST 15%</option>
+                                <option value="PE">Prince Edward Island · HST 15%</option>
+                                <option value="YT">Yukon · GST 5%</option>
+                                <option value="NT">Northwest Territories · GST 5%</option>
+                                <option value="NU">Nunavut · GST 5%</option>
+                                <option value="NONE">Not registered / no tax</option>
+                            </select>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Every new quote starts with this tax. You can still change it on a single quote. In BC, SK and MB, pick GST + PST on the quote if PST applies to your work.</p>
                         </div>
                         <div class="flex items-center justify-between gap-2 pt-1">
                             <button type="button" onclick="clearContractorProfile()" class="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline cursor-pointer">Clear Profile</button>
@@ -2147,7 +2168,7 @@
         }
 
         const CONTRACTOR_PROFILE_KEY = 'scopeShieldContractorProfile';
-        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail'];
+        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince'];
 
         function getContractorProfile() {
             try {
@@ -2176,10 +2197,35 @@
                 const el = document.getElementById(id);
                 if (el) profile[id] = el.value.trim();
             });
+            profile.savedAt = Date.now();
             localStorage.setItem(CONTRACTOR_PROFILE_KEY, JSON.stringify(profile));
             triggerHaptic(10);
-            showToast('Business signature saved', 'success');
+            if (window.scopeShieldAuth?.signedIn && window.scopeShieldAuth.saveProfile) {
+                window.scopeShieldAuth.saveProfile(profile)
+                    .then(() => showToast('Business profile saved to your account', 'success'))
+                    .catch(() => showToast('Saved on this device. Could not reach your account, so try again later.', 'error'));
+            } else {
+                showToast('Business signature saved', 'success');
+            }
         };
+
+        // The account copy of the profile wins over this device's copy, so the
+        // same business details and tax show up on every device.
+        window.addEventListener('scope:profile', event => {
+            const remote = event.detail;
+            if (!remote || typeof remote !== 'object') return;
+            const local = getContractorProfile();
+            if ((Number(local.savedAt) || 0) > (Number(remote.savedAt) || 0) && window.scopeShieldAuth?.saveProfile) {
+                // This device has newer edits (made while offline): push them up.
+                window.scopeShieldAuth.saveProfile(local).catch(() => {});
+                return;
+            }
+            const merged = {};
+            PROFILE_FIELD_IDS.forEach(id => { if (typeof remote[id] === 'string') merged[id] = remote[id]; });
+            merged.savedAt = Number(remote.savedAt) || 0;
+            try { localStorage.setItem(CONTRACTOR_PROFILE_KEY, JSON.stringify(merged)); } catch {}
+            restoreContractorProfile();
+        });
 
         window.clearContractorProfile = () => {
             localStorage.removeItem(CONTRACTOR_PROFILE_KEY);
@@ -3041,8 +3087,20 @@
         const RATE_BOOK_KEY = 'scopeShieldRateBook';
         const TAX_KEY = 'scopeShieldQuoteTax';
         const TAX_OPTIONS = [
-            ['0', 'No tax'], ['0.05', 'GST 5%'], ['0.13', 'HST 13%'], ['0.14', 'HST 14%'], ['0.15', 'HST 15%'], ['0.14975', 'GST + QST 14.975%'],
+            ['0', 'No tax'], ['0.05', 'GST 5%'], ['0.11', 'GST + PST 11%'], ['0.12', 'GST + PST 12%'], ['0.13', 'HST 13%'], ['0.14', 'HST 14%'], ['0.15', 'HST 15%'], ['0.14975', 'GST + QST 14.975%'],
         ];
+        // Default sales tax by province for a new quote. Provinces with a
+        // separate PST start at GST only; the contractor adds PST on the quote
+        // when it applies to their work.
+        const PROVINCE_TAX = {
+            ON: '0.13', NS: '0.14', NB: '0.15', NL: '0.15', PE: '0.15', QC: '0.14975',
+            BC: '0.05', AB: '0.05', SK: '0.05', MB: '0.05', YT: '0.05', NT: '0.05', NU: '0.05', NONE: '0',
+        };
+        function defaultQuoteTax() {
+            const province = getContractorProfile().profileProvince;
+            if (province && PROVINCE_TAX[province] !== undefined) return PROVINCE_TAX[province];
+            try { return localStorage.getItem(TAX_KEY) || '0'; } catch { return '0'; }
+        }
         const QUOTE_UNITS = ['each', 'lot', 'hr', 'day', 'sq ft', 'lin ft', 'sq m', 'm', '%'];
 
         const rateKey = text => String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -3131,7 +3189,8 @@
                         <span></span>
                     </div>`).join('');
             }
-            const taxSaved = (() => { try { return localStorage.getItem(TAX_KEY) || '0'; } catch { return '0'; } })();
+            const taxSaved = defaultQuoteTax();
+            const hasProvince = Boolean(getContractorProfile().profileProvince);
             const taxSelect = `<select id="quoteTax" onchange="quoteEdited(this)" aria-label="Tax">${TAX_OPTIONS.map(([v, label]) => `<option value="${v}" ${v === taxSaved ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
             const totals = locked ? `
                     <div class="q-totals">
@@ -3146,7 +3205,7 @@
                         <div class="grand"><span>Total</span><span id="quoteTotal" class="font-mono-num"></span></div>
                     </div>`;
             const hint = locked ? '' : `
-                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.</span></div>`;
+                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.${hasProvince ? '' : ' Set your province in Tools, Business profile, to add tax automatically.'}</span></div>`;
             return `
                 <div class="scope-section-reveal q-section" style="animation-delay: 0.04s;">
                     <div class="flex items-center justify-between mb-3">
