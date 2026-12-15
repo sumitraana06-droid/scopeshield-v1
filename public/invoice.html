@@ -87,6 +87,12 @@
         .sum div { display: flex; justify-content: space-between; gap: 12px; }
         .sum .due { font-weight: 800; font-size: 20px; padding: 12px 14px; border-radius: 14px; background: var(--soft); margin-top: 6px; }
         .note { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--subtle); border: 1px solid var(--border); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .logo { display: block; max-height: 56px; max-width: 200px; margin: 0 0 12px; }
+        .stamp { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+        .stamp.paid { color: var(--ok); border: 2px solid var(--ok); }
+        .stamp.overdue { color: var(--bad); border: 2px solid var(--bad); }
+        .pays { margin-top: 10px; font-size: 13px; color: var(--text2); display: grid; gap: 4px; }
+        .pays div { display: flex; justify-content: space-between; gap: 12px; }
         .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .actions .btn { margin-top: 14px; min-height: 52px; font-size: 15px; }
         @media print { html.dark, html { --bg: #fff; --surface: #fff; --subtle: #f5f5f5; --border: #ddd; --text: #000; --text2: #444; --soft: #eef3ff; } .card { border: 0; padding: 0; animation: none; } .sum .due { background: #eef3ff; } a { color: inherit; } .inv-from { color: #333; } }
@@ -112,8 +118,10 @@
     <section id="invCard" class="card" hidden>
         <div class="inv-top">
             <div>
+                <img id="invLogo" class="logo" alt="" hidden>
                 <p class="eyebrow">Invoice</p>
                 <h1 id="invNumber"></h1>
+                <span id="invStamp" class="stamp" hidden></span>
                 <p class="small" style="margin-top: 8px">Billed to <strong id="invClient"></strong><br>Issued <span id="invIssued"></span> · <span id="invDue"></span></p>
             </div>
             <div id="invFrom" class="inv-from"></div>
@@ -123,10 +131,13 @@
             <tbody id="invLines"></tbody>
         </table>
         <div class="sum">
+            <div id="invPreTaxRow" hidden><span>Subtotal before tax</span><span id="invPreTax" class="money"></span></div>
+            <div id="invTaxRow" hidden><span id="invTaxLabel">Tax</span><span id="invTax" class="money"></span></div>
             <div><span>Contract total</span><span id="invSubtotal" class="money"></span></div>
             <div><span>Paid so far</span><span id="invPaid" class="money"></span></div>
             <div class="due"><span>Balance owing</span><span id="invBalance" class="money"></span></div>
         </div>
+        <div id="invPays" class="pays" hidden></div>
         <div id="invNote" class="note" hidden></div>
         <p class="small">Amounts are as agreed in the signed quote and signed change orders listed above. Each reference matches the document the client signed.</p>
     </section>
@@ -157,7 +168,33 @@
         $('invClient').textContent = inv.clientName || 'Client';
         $('invIssued').textContent = day(inv.issueDate);
         $('invDue').textContent = inv.dueDays ? `Due ${day(inv.dueDate)}` : 'Due on receipt';
-        $('invFrom').textContent = inv.contractor ? `From\n${inv.contractor}` : '';
+        const from = [inv.contractor, inv.taxNumber && !(inv.contractor || '').includes(inv.taxNumber) ? `GST/HST # ${inv.taxNumber}` : ''].filter(Boolean).join('\n');
+        $('invFrom').textContent = from ? `From\n${from}` : '';
+        if (inv.logoUrl) { $('invLogo').src = inv.logoUrl; $('invLogo').alt = 'Contractor logo'; $('invLogo').hidden = false; }
+        if (inv.status === 'paid' || inv.status === 'overdue') {
+            $('invStamp').textContent = inv.status === 'paid' ? 'Paid in full' : 'Overdue';
+            $('invStamp').className = `stamp ${inv.status}`;
+            $('invStamp').hidden = false;
+        }
+        if (inv.taxCents) {
+            $('invPreTax').textContent = inv.preTax;
+            $('invTaxLabel').textContent = inv.taxLabel || 'Tax';
+            $('invTax').textContent = inv.tax;
+            $('invPreTaxRow').hidden = $('invTaxRow').hidden = false;
+        }
+        const pays = $('invPays');
+        pays.textContent = '';
+        for (const p of inv.payments || []) {
+            const row = document.createElement('div');
+            const left = document.createElement('span');
+            left.textContent = `Payment ${day(p.date)}${p.note ? ` · ${p.note}` : ''}`;
+            const right = document.createElement('span');
+            right.className = 'money';
+            right.textContent = p.amount;
+            row.append(left, right);
+            pays.appendChild(row);
+        }
+        pays.hidden = !(inv.payments || []).length;
         const body = $('invLines');
         body.textContent = '';
         for (const line of inv.lines || []) {

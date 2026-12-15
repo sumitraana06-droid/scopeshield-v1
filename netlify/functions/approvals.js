@@ -6,7 +6,9 @@ import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
-import { jobLinks, linkChangeOrder, readOwnedJob } from '../lib/jobs.js';
+import { jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, updateJSON } from '../lib/jobs.js';
+import { documentDetails } from '../lib/profile.js';
+import { ownedMediaIds } from '../lib/media.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -17,7 +19,9 @@ async function sendClientCopy(record, viewUrl) {
     const kind = record.mode === 'Change Order' ? 'change order' : 'scope of work';
     const when = new Date(record.approval.approvedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' });
     const rows = [
+        ['Quote', record.quoteNumber],
         ['Price', record.price],
+        ['Includes tax', record.amounts?.taxCents ? `${money(record.amounts.taxCents, record.amounts.symbol)} (${record.amounts.taxLabel})` : ''],
         ['Timeline', record.timeline],
         ['Payment', record.paymentSplit],
         ['New contract total', record.contract?.total],
@@ -61,8 +65,38 @@ const clean = (value, max) => (typeof value === 'string' ? value.trim().slice(0,
 const fingerprint = text => createHash('sha256').update(text, 'utf8').digest('hex');
 const ownerKey = email => encodeURIComponent(normalizeEmail(email));
 
+// Price before tax, the tax, and the total, worked out here from the
+// pre-tax amount and the rate the contractor picked.
+export function amountsFrom(input, priceText) {
+    if (!input || typeof input !== 'object') return null;
+    const subtotalCents = toCents(input.subtotal);
+    if (subtotalCents === null) return null;
+    const rate = Number(input.taxRate);
+    const taxRate = Number.isFinite(rate) && rate > 0 && rate <= 0.25 ? Math.round(rate * 100000) / 100000 : 0;
+    const taxCents = Math.round(subtotalCents * taxRate);
+    return {
+        symbol: symbolOf(input.subtotal || priceText),
+        subtotalCents,
+        taxRate,
+        taxLabel: taxRate ? clean(input.taxLabel, 40) || 'Tax' : '',
+        taxCents,
+        totalCents: subtotalCents + taxCents,
+    };
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+export const isExpired = record => Boolean(record.validUntil && record.status === 'pending' && today() > record.validUntil);
+const mediaUrl = id => `/api/media/${id}`;
+
 function publicView(record) {
     return {
+        quoteNumber: record.quoteNumber || null,
+        validUntil: record.validUntil || null,
+        expired: isExpired(record),
+        amounts: record.amounts || null,
+        taxNumber: record.taxNumber || '',
+        logoUrl: record.logoId ? mediaUrl(record.logoId) : null,
+        photos: (record.photos || []).map(mediaUrl),
         id: record.id,
         status: record.status,
         title: record.title,
@@ -113,6 +147,25 @@ async function createApproval(request) {
     }
 
     const id = randomBytes(16).toString('base64url');
+    const details = await documentDetails(user.email);
+    const amounts = amountsFrom(body.amounts, body.price);
+    const photos = await ownedMediaIds(user.email, body.photos);
+    const createdAt = new Date();
+    // Quotes are numbered per contractor (Q-0001, ...) and reserve the id in
+    // the contractor's list at the same time.
+    const index = await updateJSON(ownerIndex(), ownerKey(user.email), entry => {
+        const next = entry || { ids: [] };
+        next.ids = [id, ...(next.ids || [])].slice(0, 100);
+        if (mode === 'New Scope') {
+            next.nextQuote = (next.nextQuote || 1);
+            next.quoteNumber = next.nextQuote;
+            next.nextQuote += 1;
+        }
+        return next;
+    });
+    const validUntil = mode === 'New Scope'
+        ? new Date(createdAt.getTime() + details.validDays * 86400000).toISOString().slice(0, 10)
+        : null;
     const record = {
         id,
         owner: user.email,
@@ -121,7 +174,14 @@ async function createApproval(request) {
         mode,
         ...(job ? { jobId: job.id, changeOrderNumber } : {}),
         clientName: clean(body.clientName, 120),
-        price: clean(body.price, 60),
+        price: amounts ? money(amounts.totalCents, amounts.symbol) : clean(body.price, 60),
+        ...(amounts ? { amounts } : {}),
+        ...(mode === 'New Scope' ? { quoteNumber: `Q-${String(index.quoteNumber).padStart(4, '0')}`, validUntil } : {}),
+        ...(details.taxNumber ? { taxNumber: details.taxNumber } : {}),
+        ...(details.logoId ? { logoId: details.logoId } : {}),
+        ...(photos.length ? { photos } : {}),
+        clientEmail: EMAIL_PATTERN.test(clean(body.clientEmail, 254)) ? clean(body.clientEmail, 254).toLowerCase() : '',
+        clientPhone: clean(body.clientPhone, 40),
         timeline: clean(body.timeline, 120),
         paymentSplit: clean(body.paymentSplit, 120),
         contract: body.contract && typeof body.contract === 'object' ? {
@@ -132,24 +192,13 @@ async function createApproval(request) {
         contractor: clean(body.contractor, 400),
         document,
         documentHash: fingerprint(document),
-        createdAt: new Date().toISOString(),
+        createdAt: createdAt.toISOString(),
         approval: null,
     };
 
     await approvals().setJSON(id, record, { onlyIfNew: true });
     if (job) await linkChangeOrder(job.id, id);
     await track('approval_sent');
-
-    // Keep a short list per contractor so the app can show statuses.
-    const index = ownerIndex();
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-        const existing = await index.getWithMetadata(ownerKey(user.email), { type: 'json' });
-        const ids = [id, ...((existing?.data?.ids) || [])].slice(0, 100);
-        const result = existing
-            ? await index.setJSON(ownerKey(user.email), { ids }, { onlyIfMatch: existing.etag })
-            : await index.setJSON(ownerKey(user.email), { ids }, { onlyIfNew: true });
-        if (result.modified) break;
-    }
 
     const url = new URL(`/approve/${id}`, request.url).href;
     return json({ id, url, approval: publicView(record) }, 201);
@@ -170,6 +219,12 @@ async function listMine(request) {
             price: record.price,
             mode: record.mode,
             jobId: record.jobId || null,
+            quoteNumber: record.quoteNumber || null,
+            changeOrderNumber: record.changeOrderNumber || null,
+            validUntil: record.validUntil || null,
+            expired: isExpired(record),
+            clientEmail: record.clientEmail || record.approval?.clientEmail || '',
+            clientPhone: record.clientPhone || '',
             createdAt: record.createdAt,
             approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt } : null,
             url: new URL(`/approve/${record.id}`, request.url).href,
@@ -223,6 +278,7 @@ async function approve(id, request, context) {
         const record = existing.data;
         if (record.status === 'approved') return json({ approval: publicView(record), alreadyApproved: true });
         if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn by the contractor and can no longer be signed.' }, 410);
+        if (isExpired(record)) return json({ error: 'This quote has expired. Ask your contractor for an updated quote.' }, 410);
         if (body.documentHash && body.documentHash !== record.documentHash) {
             return json({ error: 'This document changed. Reload the page and review it again.' }, 409);
         }

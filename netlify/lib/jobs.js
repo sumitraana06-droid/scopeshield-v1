@@ -69,6 +69,15 @@ export async function linkInvoice(jobId, summary) {
     });
 }
 
+// Keeps the job's short invoice summary in step after a payment.
+export async function updateInvoiceLink(jobId, invoiceId, patch) {
+    await updateJSON(jobLinks(), jobId, links => {
+        if (!links?.invoices?.some(inv => inv.id === invoiceId)) return undefined;
+        links.invoices = links.invoices.map(inv => (inv.id === invoiceId ? { ...inv, ...patch } : inv));
+        return links;
+    });
+}
+
 // A signed job owned by this contractor, or null.
 export async function readOwnedJob(jobId, email) {
     if (!APPROVAL_ID.test(String(jobId || ''))) return null;
@@ -77,13 +86,26 @@ export async function readOwnedJob(jobId, email) {
     return record;
 }
 
+// A signed record's money: total (what the client pays), and the part of it
+// that is tax. Records from before tax was tracked count as all pre-tax.
+export function amountsOf(record) {
+    const a = record?.amounts;
+    if (a && Number.isFinite(a.totalCents)) return { totalCents: a.totalCents, subtotalCents: a.subtotalCents, taxCents: a.taxCents || 0, taxLabel: a.taxLabel || '' };
+    const total = toCents(record?.price);
+    return { totalCents: total, subtotalCents: total, taxCents: 0, taxLabel: '' };
+}
+
 function changeOrderView(record, url) {
+    const a = amountsOf(record);
     return {
         id: record.id,
         number: record.changeOrderNumber || null,
         title: record.title,
         price: record.price,
-        amountCents: toCents(record.price),
+        amountCents: a.totalCents,
+        subtotalCents: a.subtotalCents,
+        taxCents: a.taxCents,
+        taxLabel: a.taxLabel,
         status: record.status,
         createdAt: record.createdAt,
         signedAt: record.approval?.approvedAt || null,
@@ -102,14 +124,18 @@ export async function buildJob(job, { url = id => `/approve/${id}`, known = new 
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .map(r => changeOrderView(r, url));
     const symbol = symbolOf(job.price);
-    const originalCents = toCents(job.price);
+    const original = amountsOf(job);
+    const originalCents = original.totalCents;
     const signedExtra = changeOrders.filter(c => c.status === 'approved').reduce((sum, c) => sum + (c.amountCents || 0), 0);
     const pendingExtra = changeOrders.filter(c => c.status !== 'approved').reduce((sum, c) => sum + (c.amountCents || 0), 0);
     const contractTotalCents = (originalCents || 0) + signedExtra;
     return {
         id: job.id,
         title: job.title,
+        quoteNumber: job.quoteNumber || null,
         clientName: job.clientName,
+        clientEmail: job.clientEmail || job.approval?.clientEmail || '',
+        clientPhone: job.clientPhone || '',
         price: job.price,
         timeline: job.timeline,
         paymentSplit: job.paymentSplit,
@@ -120,6 +146,9 @@ export async function buildJob(job, { url = id => `/approve/${id}`, known = new 
         signedBy: job.approval?.name,
         url: url(job.id),
         originalCents,
+        originalSubtotalCents: original.subtotalCents,
+        originalTaxCents: original.taxCents,
+        originalTaxLabel: original.taxLabel,
         changeOrders,
         pendingCents: pendingExtra,
         contractTotalCents,

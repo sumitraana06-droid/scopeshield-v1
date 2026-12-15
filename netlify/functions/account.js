@@ -5,6 +5,8 @@ import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { deleteAllScopes } from '../lib/history.js';
 import { clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { json, PREMIUM_ROLE } from '../lib/security.js';
+import { profilesStore } from '../lib/profile.js';
+import { deleteAllMedia } from '../lib/media.js';
 
 // POST /api/account/delete  { confirm: "DELETE" }
 //
@@ -66,6 +68,9 @@ export default async (request, context) => {
         const sentInvoices = await invoiceIndex.get(ownerKey(user.email), { type: 'json' });
         for (const id of sentInvoices?.ids || []) await invoices.delete(id);
         await invoiceIndex.delete(ownerKey(user.email));
+        // Business profile, saved prices and clients, logo and site photos.
+        await profilesStore().delete(ownerKey(user.email));
+        await deleteAllMedia(user.email);
         await entitlementStore().delete(encodeURIComponent(user.email));
         await deleteAllScopes(user.id);
 

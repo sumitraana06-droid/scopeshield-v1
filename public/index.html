@@ -753,6 +753,19 @@
         .job-tag.wait { color: var(--accent); background: var(--accent-soft); }
         .job-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
         .job-actions .tool-btn { justify-content: center; min-height: 44px; }
+        .photo-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .photo-strip figure { position: relative; width: 72px; height: 72px; margin: 0; }
+        .photo-strip img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; border: 1px solid var(--border-color); }
+        .photo-strip button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--text-primary); color: var(--bg-main, #fff); font-size: 13px; line-height: 22px; cursor: pointer; }
+        .photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+        .photo-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--border-color); }
+        .follow-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-color); font-size: 0.8125rem; }
+        .follow-row .acts { display: flex; gap: 6px; flex-shrink: 0; }
+        .follow-row .acts .tool-btn { min-height: 32px; padding: 0 10px; font-size: 0.75rem; }
+        .inv-status { font-weight: 700; }
+        .inv-status.paid { color: var(--success); }
+        .inv-status.overdue { color: var(--danger); }
+        .jobs-badge { min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; background: var(--danger); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
         .job-invoices { margin-top: 10px; font-size: 0.75rem; color: var(--text-secondary); display: grid; gap: 2px; }
         .job-invoices a { color: var(--accent); font-weight: 700; text-decoration: underline; }
         .job-pick { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-surface); text-align: left; cursor: pointer; transition: border-color .2s ease, transform .2s ease; }
@@ -884,9 +897,20 @@
             }
             #generatedContent > div.q-section { break-inside: auto; page-break-inside: auto; }
             .q-row[data-on="false"], .q-c, .q-del, .q-tags, .q-add, .q-hint { display: none !important; }
-            .q-head, .q-row { grid-template-columns: minmax(0,1fr) 54px 54px 80px 90px !important; }
-            .q-row { break-inside: avoid; }
+            /* Print in dark ink whatever theme the screen uses. */
+            html, html.dark {
+                --bg-canvas: #FFFFFF; --bg-surface: #FFFFFF; --bg-subtle: #F1EFEA; --border-color: #CFCBC4; --border-strong: #A8A49C;
+                --text-primary: #111317; --text-secondary: #2E3239; --text-muted: #4A4F59; --accent: #0061FE; --success: #057A55; --danger: #C81E1E;
+            }
+            #generatedContent, #generatedContent h4, #generatedContent li, #generatedContent .item-content { color: #111317 !important; }
+            .q-head, .q-row { grid-template-columns: minmax(0,1fr) 48px 64px 80px 96px !important; }
+            .q-head > span:first-child, .q-head > span:last-child { display: none !important; }
+            .q-head { color: #2E3239 !important; border-bottom: 1.5px solid #111317; }
+            .q-sec { color: #111317 !important; border-bottom-color: #A8A49C !important; }
+            .q-row { break-inside: avoid; border-bottom-color: #E2DED7 !important; }
+            .q-row .q-desc, .q-row input.q-f, .q-row .q-amt { color: #111317 !important; -webkit-text-fill-color: #111317; opacity: 1 !important; }
             .q-row input.q-f { border: 0 !important; padding: 0 4px !important; }
+            .q-totals, .q-totals * { color: #111317 !important; -webkit-text-fill-color: #111317; }
             .q-totals select { border: 0 !important; appearance: none; -webkit-appearance: none; padding: 0 !important; }
         }
     </style>
@@ -946,6 +970,7 @@
                 </div>
                 <button type="button" onclick="closeJobs()" class="tool-btn" aria-label="Close">✕</button>
             </div>
+            <div id="followUps" class="mt-4" hidden></div>
             <div id="jobsList" class="mt-4"></div>
         </div>
     </div>
@@ -1015,6 +1040,28 @@
         </div>
     </div>
 
+    <!-- Record a payment on an invoice -->
+    <div id="paymentModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="paymentTitle" onclick="if (event.target === this) closePayment()">
+        <div class="modal-card surface-card" style="max-width: 26rem">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="paymentTitle" class="text-xl font-extrabold tracking-tight">Record a payment</h3>
+                    <p id="paymentSub" class="text-sm text-[var(--text-secondary)] mt-1"></p>
+                </div>
+                <button type="button" onclick="closePayment()" class="tool-btn" aria-label="Close">✕</button>
+            </div>
+            <label for="paymentAmount" class="mt-4">Amount received</label>
+            <input type="text" id="paymentAmount" inputmode="decimal" class="input-field font-mono-num">
+            <label for="paymentNote" class="mt-3">Note (optional)</label>
+            <input type="text" id="paymentNote" maxlength="120" placeholder="e.g. E-transfer, cheque #104" class="input-field">
+            <div class="grid grid-cols-2 gap-2 mt-4">
+                <button type="button" id="paymentSaveBtn" onclick="savePayment(false)" class="tool-btn justify-center">Save payment</button>
+                <button type="button" id="paymentFullBtn" onclick="savePayment(true)" class="tool-btn tool-primary justify-center">Mark paid in full</button>
+            </div>
+            <p id="paymentError" role="alert" class="text-sm font-semibold mt-2" style="color: var(--danger);"></p>
+        </div>
+    </div>
+
     <!-- Quick-Add & Scope Controls Drawer -->
     <div id="quickDrawerBackdrop" class="no-print" hidden onclick="closeQuickDrawer()">
         <aside id="quickDrawerPanel" data-nosnippet class="w-full max-w-md h-full p-6 md:p-8 flex flex-col justify-between overflow-y-auto" onclick="event.stopPropagation()">
@@ -1029,7 +1076,7 @@
 
                 <div id="drawerContractorProfileSection" hidden class="subtle-box p-4 space-y-3">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Business / Contractor Signature</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Business profile</p>
                         <span class="text-[10px] font-bold uppercase tracking-wider dropbox-text">Auto-Embedded</span>
                     </div>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -1060,9 +1107,62 @@
                                 <input type="email" id="profileEmail" placeholder="mike@company.com" class="input-field py-2.5 text-sm">
                             </div>
                         </div>
+                        <div>
+                            <label for="profileProvince" class="mb-1">Province (sets tax on quotes)</label>
+                            <select id="profileProvince" class="input-field py-2.5 text-sm cursor-pointer">
+                                <option value="">Choose province…</option>
+                                <option value="ON">Ontario · HST 13%</option>
+                                <option value="QC">Quebec · GST + QST 14.975%</option>
+                                <option value="BC">British Columbia · GST 5%</option>
+                                <option value="AB">Alberta · GST 5%</option>
+                                <option value="SK">Saskatchewan · GST 5%</option>
+                                <option value="MB">Manitoba · GST 5%</option>
+                                <option value="NS">Nova Scotia · HST 14%</option>
+                                <option value="NB">New Brunswick · HST 15%</option>
+                                <option value="NL">Newfoundland and Labrador · HST 15%</option>
+                                <option value="PE">Prince Edward Island · HST 15%</option>
+                                <option value="YT">Yukon · GST 5%</option>
+                                <option value="NT">Northwest Territories · GST 5%</option>
+                                <option value="NU">Nunavut · GST 5%</option>
+                                <option value="NONE">Not registered / no tax</option>
+                            </select>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Every new quote starts with this tax. You can still change it on a single quote. In BC, SK and MB, pick GST + PST on the quote if PST applies to your work.</p>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label for="profileTaxNumber" class="mb-1">GST/HST number</label>
+                                <input type="text" id="profileTaxNumber" placeholder="e.g. 123456789 RT0001" maxlength="40" class="input-field py-2.5 text-sm">
+                            </div>
+                            <div>
+                                <label for="profileValidDays" class="mb-1">Quotes valid for</label>
+                                <select id="profileValidDays" class="input-field py-2.5 text-sm cursor-pointer">
+                                    <option value="">30 days</option>
+                                    <option value="7">7 days</option>
+                                    <option value="14">14 days</option>
+                                    <option value="60">60 days</option>
+                                    <option value="90">90 days</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="profilePayNote" class="mb-1">How clients pay you</label>
+                            <textarea id="profilePayNote" rows="2" maxlength="600" placeholder="e.g. E-transfer to pay@yourcompany.com, or cheque to Apex Electric" class="input-field py-2.5 text-sm resize-none"></textarea>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Printed on every invoice and in payment reminders.</p>
+                        </div>
+                        <div>
+                            <p class="field-label mb-1">Logo</p>
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <img id="profileLogoPreview" alt="Your logo" hidden style="max-height: 44px; max-width: 140px; border-radius: 6px; background: #fff; padding: 2px;">
+                                <button type="button" class="tool-btn" onclick="document.getElementById('profileLogoFile').click()" id="profileLogoBtn">Add logo</button>
+                                <button type="button" id="profileLogoRemove" class="text-xs font-semibold underline text-[var(--text-secondary)] cursor-pointer" onclick="removeLogo()" hidden>Remove</button>
+                                <input type="file" id="profileLogoFile" accept="image/png,image/jpeg,image/webp" class="sr-only" tabindex="-1" onchange="uploadLogo(this)">
+                                <input type="hidden" id="profileLogo">
+                            </div>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Shown on quotes, signing pages and invoices.</p>
+                        </div>
                         <div class="flex items-center justify-between gap-2 pt-1">
                             <button type="button" onclick="clearContractorProfile()" class="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline cursor-pointer">Clear Profile</button>
-                            <button type="button" onclick="saveContractorProfile()" class="dropbox-blue px-3.5 py-2 rounded-[10px] text-xs font-bold uppercase tracking-wider cursor-pointer">Save Signature</button>
+                            <button type="button" onclick="saveContractorProfile()" class="dropbox-blue px-3.5 py-2 rounded-[10px] text-xs font-bold uppercase tracking-wider cursor-pointer">Save profile</button>
                         </div>
                     </div>
                 </div>
@@ -1188,6 +1288,7 @@
                 <button type="button" id="jobsBtn" onclick="openJobs()" aria-label="Jobs and invoices" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                     <span class="btn-label">Jobs</span>
+                    <span id="jobsBadge" class="jobs-badge" hidden></span>
                 </button>
                 <button type="button" id="newScopeBtn" onclick="startNewScope()" aria-label="New scope" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
@@ -1270,7 +1371,13 @@
                         </select>
                         <div class="mt-4">
                             <label for="client_name">Client or job</label>
-                            <input type="text" id="client_name" placeholder="e.g. Jane R. — 14 Oak St" autocomplete="off" class="input-field">
+                            <input type="text" id="client_name" placeholder="e.g. Jane R. — 14 Oak St" autocomplete="off" list="savedClientsList" class="input-field">
+                            <datalist id="savedClientsList"></datalist>
+                            <div class="grid grid-cols-2 gap-3 mt-2 no-print">
+                                <input type="email" id="client_email" placeholder="Client email (optional)" autocomplete="off" maxlength="254" class="input-field text-sm" aria-label="Client email">
+                                <input type="tel" id="client_phone" placeholder="Client phone (optional)" autocomplete="off" maxlength="40" class="input-field text-sm" aria-label="Client phone">
+                            </div>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1">Saved to your clients for reminders. Never sent to the AI.</p>
                         </div>
                         <div class="mt-4">
                             <label for="notes">What they asked for *</label>
@@ -1284,6 +1391,15 @@
                                     <span id="charCount" class="text-[11px] font-bold font-mono-num text-[var(--text-secondary)]">0 / 5000</span>
                                 </div>
                             </div>
+                        </div>
+                        <div class="mt-4 no-print">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="field-label" style="margin: 0">Site photos (optional)</span>
+                                <button type="button" class="tool-btn" onclick="document.getElementById('photoFile').click()">+ Add photos</button>
+                            </div>
+                            <input type="file" id="photoFile" accept="image/*" multiple class="sr-only" tabindex="-1" onchange="addSitePhotos(this)">
+                            <div id="photoStrip" class="photo-strip"></div>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1">Up to 6. They show on the signing page and the PDF. Never sent to the AI.</p>
                         </div>
                     </section>
 
@@ -1334,11 +1450,13 @@
                             </select>
                         </div>
                         <div id="originalContractField" class="mt-4" hidden>
+                            <label for="co_tax">Tax on this change</label>
+                            <select id="co_tax" class="input-field cursor-pointer mb-4" onchange="this.dataset.touched = '1'; syncFormControls(); saveFormDraft();"></select>
                             <label for="original_contract">Original contract amount</label>
                             <input type="text" id="original_contract" placeholder="$12,000 (optional)" inputmode="decimal" class="input-field font-mono-num">
                             <div id="contractTotals" class="contract-totals" hidden aria-live="polite">
                                 <div><span>Original</span><span id="ctOriginal" class="font-mono-num"></span></div>
-                                <div><span>This change</span><span id="ctChange" class="font-mono-num"></span></div>
+                                <div><span id="ctChangeLabel">This change</span><span id="ctChange" class="font-mono-num"></span></div>
                                 <div class="grand"><span>New contract total</span><span id="ctTotal" class="font-mono-num"></span></div>
                             </div>
                         </div>
@@ -1477,6 +1595,7 @@
                         <div class="flex items-center justify-between">
                             <div>
                                 <p class="text-xs font-bold uppercase tracking-widest" style="color: #5A5F6B;"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="vertical-align: -3px; margin-right: 6px"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="#0061FE" stroke-width="2.8" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="#0061FE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>ScopeShield Verified Document</p>
+                                <img id="printLogo" alt="" hidden style="max-height: 48px; max-width: 180px; margin: 4px 0 6px;">
                                 <h2 id="printDocTitle" class="text-2xl font-black tracking-tight">Scope of Work</h2>
                             </div>
                             <div class="text-right text-xs font-mono-num">
@@ -1499,6 +1618,11 @@
 
                     <div id="generatedContent" class="space-y-8 pb-36 flex-1" inert>
                         <!-- Content dynamically injected here -->
+                    </div>
+
+                    <div id="resultPhotosWrap" hidden>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">Site photos</p>
+                        <div id="resultPhotos" class="photo-grid"></div>
                     </div>
 
                     <!-- Approval status for the link sent to the client -->
@@ -1949,6 +2073,7 @@
                     const when = new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
                     return `<li class="flex items-center gap-2 py-1.5 border-b border-[var(--border-color)]">
                         <button type="button" onclick="openSavedScope('${escapeHtml(item.id)}')" class="min-w-0 flex-1 text-left cursor-pointer"><span class="font-semibold block truncate">${title}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(item.mode === 'Change Order' ? 'Change order' : 'Scope')} · ${escapeHtml(item.price || '')} · ${when}</span></button>
+                        <button type="button" onclick="openSavedScope('${escapeHtml(item.id)}', true)" title="Start a new quote from this one" class="tool-btn" style="min-height:34px;padding:0 10px">Copy</button>
                         <button type="button" onclick="deleteSavedScope('${escapeHtml(item.id)}')" aria-label="Delete saved scope" class="tool-btn" style="min-height:34px;padding:0 10px">✕</button>
                     </li>`;
                 }).join('');
@@ -1957,7 +2082,7 @@
             }
         };
 
-        window.openSavedScope = async (id) => {
+        window.openSavedScope = async (id, asCopy = false) => {
             try {
                 const response = await fetch(`/api/history/${encodeURIComponent(id)}`, { headers: await authHeaders(), cache: 'no-store' });
                 const { item } = await response.json();
@@ -1966,6 +2091,12 @@
                 localStorage.removeItem('scopeShieldLinkedJob');
                 set('mode', item.mode); set('client_name', item.clientName); set('price', item.price);
                 set('timeline', item.timeline); set('payment_split', item.paymentSplit); set('language', item.language); set('tone', item.tone);
+                if (asCopy) {
+                    // A copy is a new quote for a new client: start the client fresh.
+                    ['client_name', 'client_email', 'client_phone'].forEach(fieldId => { const el = document.getElementById(fieldId); if (el) el.value = ''; });
+                    localStorage.removeItem(PHOTOS_KEY);
+                    renderPhotos();
+                }
                 saveFormDraft();
                 resultLocked = false;
                 clearApproval();
@@ -1974,7 +2105,8 @@
                 setResultsVisible(true);
                 window.closeQuickDrawer();
                 resultsWrapper.scrollIntoView({ block: 'start' });
-                showToast('Saved scope opened', 'success');
+                showToast(asCopy ? 'Copy ready. Type the new client, check the prices, then send it.' : 'Saved scope opened', 'success');
+                if (asCopy) setTimeout(() => document.getElementById('client_name')?.focus(), 400);
             } catch {
                 showToast('Could not open that scope', 'error');
             }
@@ -2147,7 +2279,7 @@
         }
 
         const CONTRACTOR_PROFILE_KEY = 'scopeShieldContractorProfile';
-        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail'];
+        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileLogo'];
 
         function getContractorProfile() {
             try {
@@ -2168,7 +2300,173 @@
                     el.value = profile[id];
                 }
             });
+            syncLogoPreview();
         }
+
+        const mediaUrl = id => (/^[A-Za-z0-9_-]{22}$/.test(String(id || '')) ? `/api/media/${id}` : '');
+        function syncLogoPreview() {
+            const id = document.getElementById('profileLogo')?.value || '';
+            const img = document.getElementById('profileLogoPreview');
+            if (!img) return;
+            img.hidden = !mediaUrl(id);
+            if (mediaUrl(id)) img.src = mediaUrl(id);
+            document.getElementById('profileLogoRemove').hidden = !mediaUrl(id);
+            document.getElementById('profileLogoBtn').textContent = mediaUrl(id) ? 'Change logo' : 'Add logo';
+        }
+
+        // Pictures are shrunk on the phone before upload: quicker on site
+        // data, and well under the server's size limit.
+        async function shrinkImage(file, maxSide, type = 'image/jpeg', quality = 0.82) {
+            const url = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = () => reject(new Error('That file is not a picture we can read.'));
+                    el.src = url;
+                });
+                const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+                const ctx = canvas.getContext('2d');
+                if (type === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                let data = canvas.toDataURL(type, quality);
+                if (data.length > 380000 && type !== 'image/jpeg') data = canvas.toDataURL('image/jpeg', 0.9);
+                return data;
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        async function uploadImage(data, kind) {
+            const response = await fetch('/api/media', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                body: JSON.stringify({ kind, data }),
+            });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok || !body.id) throw new Error(body.error || 'Could not upload that picture.');
+            return body.id;
+        }
+
+        window.uploadLogo = async (input) => {
+            const file = input.files?.[0];
+            input.value = '';
+            if (!file) return;
+            if (!currentAccess.signedIn) { showToast('Sign in to add your logo', 'error'); window.focusAccountSignIn?.('signin'); return; }
+            try {
+                showToast('Adding your logo…', 'success');
+                const id = await uploadImage(await shrinkImage(file, 480, 'image/png'), 'logo');
+                document.getElementById('profileLogo').value = id;
+                syncLogoPreview();
+                window.saveContractorProfile();
+            } catch (err) {
+                showToast(err.message || 'Could not add that logo', 'error');
+            }
+        };
+
+        window.removeLogo = () => {
+            document.getElementById('profileLogo').value = '';
+            syncLogoPreview();
+            window.saveContractorProfile();
+        };
+
+        // ---- Account copy of the profile, "my prices" and saved clients ----
+        // Kept on the server so they follow the contractor to every device.
+        const CLIENTS_KEY = 'scopeShieldClients';
+        function readClients() {
+            try { const list = JSON.parse(localStorage.getItem(CLIENTS_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
+        }
+        function writeClients(list) {
+            try { localStorage.setItem(CLIENTS_KEY, JSON.stringify(list.slice(0, 300))); } catch {}
+            renderClientList();
+        }
+        function renderClientList() {
+            const list = document.getElementById('savedClientsList');
+            if (list) list.innerHTML = readClients().map(c => `<option value="${escapeHtml(c.name)}"></option>`).join('');
+        }
+        function findClient(name) {
+            const key = String(name || '').trim().toLowerCase();
+            return key ? readClients().find(c => c.name.toLowerCase() === key) : null;
+        }
+        function rememberClient(client) {
+            if (!client.name) return;
+            const others = readClients().filter(c => c.name.toLowerCase() !== client.name.toLowerCase());
+            writeClients([{ ...client, at: Date.now() }, ...others]);
+            scheduleAccountPush('clients');
+        }
+
+        async function putAccount(part) {
+            if (!currentAccess.signedIn) return false;
+            const response = await fetch('/api/profile', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                body: JSON.stringify(part),
+            });
+            if (!response.ok) throw new Error('save failed');
+            return true;
+        }
+        const accountPushTimers = {};
+        function scheduleAccountPush(kind) {
+            if (!currentAccess.signedIn) return;
+            clearTimeout(accountPushTimers[kind]);
+            accountPushTimers[kind] = setTimeout(() => {
+                const part = kind === 'rates' ? { rates: readRateBook() } : { clients: readClients() };
+                putAccount(part).catch(() => {});
+            }, 2500);
+        }
+
+        async function syncAccountData() {
+            if (!currentAccess.signedIn) return;
+            let remote;
+            try {
+                const response = await fetch('/api/profile', { headers: await authHeaders(), cache: 'no-store' });
+                if (!response.ok) return;
+                remote = await response.json();
+            } catch { return; }
+            const push = {};
+            // Profile: the newer copy wins.
+            const local = getContractorProfile();
+            const localHasData = PROFILE_FIELD_IDS.some(id => local[id]);
+            if (remote.profile && (Number(remote.profile.savedAt) || 0) >= (Number(local.savedAt) || 0)) {
+                const merged = {};
+                PROFILE_FIELD_IDS.forEach(id => { if (typeof remote.profile[id] === 'string') merged[id] = remote.profile[id]; });
+                merged.savedAt = Number(remote.profile.savedAt) || 0;
+                try { localStorage.setItem(CONTRACTOR_PROFILE_KEY, JSON.stringify(merged)); } catch {}
+                restoreContractorProfile();
+                if (typeof syncChangeOrderTax === 'function') syncChangeOrderTax();
+            } else if (localHasData) {
+                push.profile = { ...local, savedAt: Number(local.savedAt) || Date.now() };
+            }
+            // Prices and clients: merged, newest entry wins.
+            const book = readRateBook();
+            const remoteRates = remote.rates || {};
+            let pullRates = false, pushRates = false;
+            for (const [key, entry] of Object.entries(remoteRates)) {
+                if (!book[key] || (book[key].at || 0) < (entry.at || 0)) { book[key] = entry; pullRates = true; }
+            }
+            for (const [key, entry] of Object.entries(book)) {
+                if (!remoteRates[key] || (remoteRates[key].at || 0) < (entry.at || 0)) pushRates = true;
+            }
+            if (pullRates) writeRateBook(book);
+            if (pushRates) push.rates = readRateBook();
+            const clients = new Map(readClients().map(c => [c.name.toLowerCase(), c]));
+            let pushClients = false;
+            const remoteNames = new Set();
+            for (const c of remote.clients || []) {
+                remoteNames.add(c.name.toLowerCase());
+                const mine = clients.get(c.name.toLowerCase());
+                if (!mine || (mine.at || 0) < (c.at || 0)) clients.set(c.name.toLowerCase(), c);
+                else if ((mine.at || 0) > (c.at || 0)) pushClients = true;
+            }
+            for (const key of clients.keys()) if (!remoteNames.has(key)) pushClients = true;
+            writeClients([...clients.values()].sort((a, b) => (b.at || 0) - (a.at || 0)));
+            if (pushClients) push.clients = readClients();
+            if (Object.keys(push).length) putAccount(push).catch(() => {});
+        }
+        window.addEventListener('scope:plan', event => { if (event.detail?.signedIn) syncAccountData(); });
 
         window.saveContractorProfile = () => {
             const profile = {};
@@ -2176,9 +2474,17 @@
                 const el = document.getElementById(id);
                 if (el) profile[id] = el.value.trim();
             });
+            profile.savedAt = Date.now();
             localStorage.setItem(CONTRACTOR_PROFILE_KEY, JSON.stringify(profile));
             triggerHaptic(10);
-            showToast('Business signature saved', 'success');
+            if (typeof syncChangeOrderTax === 'function') syncChangeOrderTax();
+            if (currentAccess.signedIn) {
+                putAccount({ profile })
+                    .then(() => showToast('Business profile saved to your account', 'success'))
+                    .catch(() => showToast('Saved on this device. Could not reach your account, so try again later.', 'error'));
+            } else {
+                showToast('Business profile saved on this device', 'success');
+            }
         };
 
         window.clearContractorProfile = () => {
@@ -2188,7 +2494,8 @@
                 if (el) el.value = '';
             });
             triggerHaptic(8);
-            showToast('Business signature cleared', 'success');
+            syncLogoPreview();
+            showToast('Business profile cleared on this device', 'success');
         };
 
         function formatContractorSignatureLines() {
@@ -2213,8 +2520,10 @@
             if (phone) contactParts.push(`📞 ${phone}`);
             if (email) contactParts.push(`✉️ ${email}`);
             const line2 = contactParts.join(' · ');
+            const taxNumber = (p.profileTaxNumber || '').trim();
+            const line3 = taxNumber ? `GST/HST # ${taxNumber}` : '';
 
-            return [line1, line2].filter(Boolean).join('\n');
+            return [line1, line2, line3].filter(Boolean).join('\n');
         }
 
         // ---- Step controls: document type, payment chips, running contract total ----
@@ -2231,17 +2540,31 @@
             return symbol + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
         }
 
+        // A change order's price is before tax; the tax picked under it is
+        // added on top, and the total is what the client signs for.
+        function changeOrderAmounts() {
+            if (document.getElementById('mode')?.value !== 'Change Order') return null;
+            const priceRaw = (document.getElementById('price')?.value || '').trim();
+            const subtotal = parseMoney(priceRaw);
+            if (subtotal === null) return null;
+            const select = document.getElementById('co_tax');
+            const rate = Number(select?.value) || 0;
+            const tax = Math.round(subtotal * rate * 100) / 100;
+            return { like: priceRaw, subtotal, rate, label: rate ? (select.selectedOptions[0]?.text || 'Tax') : '', tax, total: Math.round((subtotal + tax) * 100) / 100 };
+        }
+
         function getContractTotals() {
             if (document.getElementById('mode')?.value !== 'Change Order') return null;
             const priceRaw = document.getElementById('price')?.value || '';
             const originalRaw = document.getElementById('original_contract')?.value || '';
             const original = parseMoney(originalRaw);
-            const change = parseMoney(priceRaw);
-            if (original === null || change === null) return null;
+            const co = changeOrderAmounts();
+            if (original === null || !co) return null;
             return {
                 original: formatMoney(original, originalRaw.trim() || priceRaw.trim()),
-                change: '+' + formatMoney(change, priceRaw.trim()),
-                total: formatMoney(original + change, originalRaw.trim() || priceRaw.trim()),
+                change: '+' + formatMoney(co.total, priceRaw.trim()),
+                total: formatMoney(original + co.total, originalRaw.trim() || priceRaw.trim()),
+                ...(co.rate ? { taxNote: `incl. ${co.label}` } : {}),
             };
         }
 
@@ -2273,6 +2596,7 @@
                 if (totals) {
                     document.getElementById('ctOriginal').textContent = totals.original;
                     document.getElementById('ctChange').textContent = totals.change;
+                    document.getElementById('ctChangeLabel').textContent = totals.taxNote ? `This change (${totals.taxNote})` : 'This change';
                     document.getElementById('ctTotal').textContent = totals.total;
                 }
             }
@@ -2299,7 +2623,7 @@
 
         const DRAFT_KEY = 'scopeShieldFormDraft';
         const GUEST_SCOPE_KEY = 'scopeShieldGuestScope';
-        const FORM_FIELD_IDS = ['mode', 'client_name', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes', 'original_contract'];
+        const FORM_FIELD_IDS = ['mode', 'client_name', 'client_email', 'client_phone', 'language', 'tone', 'price', 'timeline', 'payment_split', 'notes', 'original_contract'];
 
         function clearSavedDraft({ resetFields = false } = {}) {
             localStorage.removeItem(DRAFT_KEY);
@@ -2715,6 +3039,10 @@
             if (typeof setLinkedJob === 'function') { localStorage.removeItem(LINKED_JOB_KEY); syncLinkedJobUi(); }
             generatedContent.innerHTML = '';
             resultLocked = true;
+            localStorage.removeItem(PHOTOS_KEY);
+            renderPhotos();
+            const coTax = document.getElementById('co_tax');
+            if (coTax) { delete coTax.dataset.touched; syncChangeOrderTax(); }
             clearApproval();
             runWithViewTransition(() => setResultsVisible(false));
             triggerHaptic(8);
@@ -3041,8 +3369,32 @@
         const RATE_BOOK_KEY = 'scopeShieldRateBook';
         const TAX_KEY = 'scopeShieldQuoteTax';
         const TAX_OPTIONS = [
-            ['0', 'No tax'], ['0.05', 'GST 5%'], ['0.13', 'HST 13%'], ['0.14', 'HST 14%'], ['0.15', 'HST 15%'], ['0.14975', 'GST + QST 14.975%'],
+            ['0', 'No tax'], ['0.05', 'GST 5%'], ['0.11', 'GST + PST 11%'], ['0.12', 'GST + PST 12%'], ['0.13', 'HST 13%'], ['0.14', 'HST 14%'], ['0.15', 'HST 15%'], ['0.14975', 'GST + QST 14.975%'],
         ];
+        // Default sales tax by province for a new quote. Provinces with a
+        // separate PST start at GST only; the contractor adds PST on the quote
+        // when it applies to their work.
+        const PROVINCE_TAX = {
+            ON: '0.13', NS: '0.14', NB: '0.15', NL: '0.15', PE: '0.15', QC: '0.14975',
+            BC: '0.05', AB: '0.05', SK: '0.05', MB: '0.05', YT: '0.05', NT: '0.05', NU: '0.05', NONE: '0',
+        };
+        function defaultQuoteTax() {
+            const province = getContractorProfile().profileProvince;
+            if (province && PROVINCE_TAX[province] !== undefined) return PROVINCE_TAX[province];
+            try { return localStorage.getItem(TAX_KEY) || '0'; } catch { return '0'; }
+        }
+        // The change-order tax picker starts at the province's tax.
+        function syncChangeOrderTax(sync = true) {
+            const select = document.getElementById('co_tax');
+            if (!select) return;
+            if (!select.options.length) select.innerHTML = TAX_OPTIONS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
+            const fallback = defaultQuoteTax();
+            for (const option of select.options) option.defaultSelected = option.value === fallback;
+            if (!select.dataset.touched) select.value = fallback;
+            if (!select.value) select.value = '0';
+            if (sync) syncFormControls();
+        }
+        syncChangeOrderTax(false);
         const QUOTE_UNITS = ['each', 'lot', 'hr', 'day', 'sq ft', 'lin ft', 'sq m', 'm', '%'];
 
         const rateKey = text => String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -3066,12 +3418,18 @@
             }
             return bestScore >= 0.75 ? best : null;
         }
+        function writeRateBook(book) {
+            const entries = Object.entries(book).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
+            try { localStorage.setItem(RATE_BOOK_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
+        }
         function rememberRate(description, unit, rate) {
             if (!description || unit === '%' || !(rate > 0)) return;
             const book = readRateBook();
-            book[rateKey(description)] = { unit, rate, at: Date.now() };
-            const entries = Object.entries(book).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
-            try { localStorage.setItem(RATE_BOOK_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
+            const key = rateKey(description);
+            if (book[key]?.unit === unit && book[key]?.rate === rate) return;
+            book[key] = { unit, rate, at: Date.now() };
+            writeRateBook(book);
+            scheduleAccountPush('rates');
         }
 
         const quoteMoney = n => '$' + (Number(n) || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -3131,7 +3489,8 @@
                         <span></span>
                     </div>`).join('');
             }
-            const taxSaved = (() => { try { return localStorage.getItem(TAX_KEY) || '0'; } catch { return '0'; } })();
+            const taxSaved = defaultQuoteTax();
+            const hasProvince = Boolean(getContractorProfile().profileProvince);
             const taxSelect = `<select id="quoteTax" onchange="quoteEdited(this)" aria-label="Tax">${TAX_OPTIONS.map(([v, label]) => `<option value="${v}" ${v === taxSaved ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
             const totals = locked ? `
                     <div class="q-totals">
@@ -3146,7 +3505,7 @@
                         <div class="grand"><span>Total</span><span id="quoteTotal" class="font-mono-num"></span></div>
                     </div>`;
             const hint = locked ? '' : `
-                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.</span></div>`;
+                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.${hasProvince ? '' : ' Set your province in Tools, Business profile, to add tax automatically.'}</span></div>`;
             return `
                 <div class="scope-section-reveal q-section" style="animation-delay: 0.04s;">
                     <div class="flex items-center justify-between mb-3">
@@ -3358,7 +3717,8 @@
             }
             text += `\nSubtotal: ${quoteMoney(q.subtotal)}\n`;
             if (q.taxRate > 0) text += `${q.taxLabel}: ${quoteMoney(q.tax)}\n`;
-            text += `TOTAL (CAD): ${quoteMoney(q.total)}\n\n\n`;
+            text += `TOTAL (CAD): ${quoteMoney(q.total)}\n`;
+            text += `Valid for ${Number(getContractorProfile().profileValidDays) || 30} days.\n\n\n`;
             return text;
         }
 
@@ -3493,6 +3853,10 @@
                 return result + "\n\n";
             };
 
+            const coMoney = changeOrderAmounts();
+            if (coMoney?.rate) {
+                text += `PRICE\nThis change: ${formatMoney(coMoney.subtotal, coMoney.like)}\n${coMoney.label}: ${formatMoney(coMoney.tax, coMoney.like)}\nTotal for this change: ${formatMoney(coMoney.total, coMoney.like)}\n\n\n`;
+            }
             const contractTotals = getContractTotals();
             if (contractTotals) {
                 text += `CONTRACT TOTAL\nOriginal contract: ${contractTotals.original}\nThis change order: ${contractTotals.change}\nNew contract total: ${contractTotals.total}\n\n\n`;
@@ -3559,7 +3923,11 @@
             }
             if (dateEl) dateEl.textContent = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
             if (clientEl) clientEl.textContent = clientVal ? `Client / Project: ${clientVal}` : '';
-            if (rateEl) rateEl.textContent = rateVal || '—';
+            const coMoney = changeOrderAmounts();
+            if (rateEl) rateEl.textContent = coMoney?.rate ? `${formatMoney(coMoney.total, coMoney.like)} (incl. ${coMoney.label})` : (rateVal || '—');
+            const logo = document.getElementById('printLogo');
+            const logoUrl = mediaUrl(getContractorProfile().profileLogo);
+            if (logo) { logo.hidden = !logoUrl; if (logoUrl) logo.src = logoUrl; }
             const rateLabel = document.getElementById('printDocRateLabel');
             if (rateLabel) rateLabel.textContent = isQuoteShown() ? 'Total' : 'Rate';
             if (timelineEl) timelineEl.textContent = timelineVal || '—';
@@ -3663,7 +4031,8 @@
         function approvalMessage() {
             const client = (document.getElementById('client_name')?.value || '').trim().split(/[\s—-]/)[0];
             const isChange = document.getElementById('mode')?.value === 'Change Order';
-            const price = (document.getElementById('price')?.value || '').trim();
+            const coMoney = changeOrderAmounts();
+            const price = coMoney?.rate ? formatMoney(coMoney.total, coMoney.like) : (document.getElementById('price')?.value || '').trim();
             const timeline = (document.getElementById('timeline')?.value || '').trim();
             const what = isChange ? 'change order' : (isQuoteShown() ? 'quote' : 'scope of work');
             const facts = [price, timeline].filter(Boolean).join(', ');
@@ -3709,6 +4078,13 @@
             try {
                 const mode = document.getElementById('mode')?.value;
                 const clientName = (document.getElementById('client_name')?.value || '').trim();
+                const clientEmail = (document.getElementById('client_email')?.value || '').trim();
+                const clientPhone = (document.getElementById('client_phone')?.value || '').trim();
+                const q = isQuoteShown() ? computeQuote() : null;
+                const co = changeOrderAmounts();
+                const amounts = q
+                    ? { subtotal: quoteMoney(q.subtotal), taxRate: q.taxRate, taxLabel: q.taxRate ? q.taxLabel : '' }
+                    : (co ? { subtotal: formatMoney(co.subtotal, co.like), taxRate: co.rate, taxLabel: co.label } : undefined);
                 const response = await fetch('/api/approvals', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
@@ -3717,6 +4093,10 @@
                         mode,
                         jobId: mode === 'Change Order' ? (readLinkedJob()?.id || undefined) : undefined,
                         clientName,
+                        clientEmail,
+                        clientPhone,
+                        amounts,
+                        photos: readPhotos().map(p => p.id),
                         price: document.getElementById('price')?.value || '',
                         timeline: document.getElementById('timeline')?.value || '',
                         paymentSplit: document.getElementById('payment_split')?.value || '',
@@ -3727,7 +4107,8 @@
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
-                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null };
+                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null };
+                if (clientName) rememberClient({ name: clientName, email: clientEmail, phone: clientPhone });
                 sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                 triggerHaptic(16);
                 renderApprovalPanel();
@@ -3816,14 +4197,22 @@
                     list.innerHTML = '<li class="text-[var(--text-secondary)]">Nothing sent for signature yet.</li>';
                     return;
                 }
+                followUpCache.approvals = approvals;
                 list.innerHTML = approvals.slice(0, 12).map(a => {
                     const signed = a.status === 'approved';
                     const who = escapeHtml(a.clientName || a.title || 'Client');
                     const when = new Date(signed ? a.approval?.approvedAt : a.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
+                    const ref = a.quoteNumber ? `${escapeHtml(a.quoteNumber)} · ` : '';
+                    const waiting = !signed && a.status === 'pending' && !a.expired;
+                    const nudge = waiting && daysSince(a.createdAt) >= 2 ? `<button type="button" class="text-[11px] font-bold underline dropbox-text cursor-pointer" onclick="remindApproval('${escapeHtml(a.id)}')">Nudge</button>` : '';
+                    const badge = signed ? ['Signed', 'color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent);']
+                        : a.expired ? ['Expired', 'color: var(--text-secondary); background: var(--bg-subtle);']
+                        : a.status === 'withdrawn' ? ['Withdrawn', 'color: var(--text-secondary); background: var(--bg-subtle);']
+                        : [daysSince(a.createdAt) >= 2 ? `Unsigned ${daysSince(a.createdAt)}d` : 'Waiting', 'color: var(--accent); background: var(--accent-soft);'];
                     return `<li class="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-color)]">
-                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(a.price || '')} · ${when}</span></a>
-                        ${signed ? `<a href="/certificate#${escapeHtml(a.id)}" target="_blank" rel="noopener" class="text-[11px] font-bold underline dropbox-text">Certificate</a>` : ''}
-                        <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${signed ? 'color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent);' : 'color: var(--accent); background: var(--accent-soft);'}">${signed ? 'Signed' : 'Waiting'}</span>
+                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}</span></a>
+                        ${signed ? `<a href="/certificate#${escapeHtml(a.id)}" target="_blank" rel="noopener" class="text-[11px] font-bold underline dropbox-text">Certificate</a>` : nudge}
+                        <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${badge[1]}">${badge[0]}</span>
                     </li>`;
                 }).join('');
             } catch {
@@ -3841,6 +4230,12 @@
         var invoiceJob = null;
         var lastInvoice = null;
 
+        var followUpCache = { approvals: null, invoices: null };
+        var followUpItems = {};
+        var paymentInvoice = null;
+        var daysSince = iso => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+        var todayIso = () => new Date().toISOString().slice(0, 10);
+        var firstName = name => (String(name || '').trim().split(/[\s—-]/)[0] || '');
         var fmtCents = (cents, symbol = '$') => {
             const n = (Number(cents) || 0) / 100;
             const hasCents = Math.round(Math.abs(Number(cents) || 0)) % 100 !== 0;
@@ -3869,6 +4264,19 @@
             return jobsLoading;
         }
 
+        function invoiceIsPaid(inv) {
+            if (inv.paid === true || inv.balanceCents === 0) return true;
+            return inv.balanceCents === undefined && parseMoney(inv.balance) === 0;
+        }
+        function invoiceSummaryHtml(inv) {
+            const paid = invoiceIsPaid(inv);
+            const overdue = !paid && inv.dueDate && todayIso() > inv.dueDate;
+            const state = paid ? '<span class="inv-status paid">Paid</span>'
+                : `${escapeHtml(inv.balance)} owing${overdue ? ' · <span class="inv-status overdue">Overdue</span>' : ''}`;
+            const pay = paid ? '' : ` · <a href="#" onclick="openPayment('${escapeHtml(inv.id)}', '${escapeHtml(inv.number)}', '${escapeHtml(inv.balance)}'); return false;">Record payment</a>`;
+            return `<span>${escapeHtml(inv.number)} · ${state} · <a href="${escapeHtml(inv.url)}" target="_blank" rel="noopener">Open</a>${pay}</span>`;
+        }
+
         function jobCardHtml(job) {
             const id = escapeHtml(job.id);
             const sym = job.symbol || '$';
@@ -3879,7 +4287,7 @@
             }
             lines += `<div class="grand"><span>Contract total</span><span class="font-mono-num">${escapeHtml(job.contractTotal)}</span></div>`;
             if (job.pendingCents > 0) lines += `<div class="muted" style="font-size: 0.75rem"><span>Waiting for signature (not in total)</span><span class="font-mono-num">${fmtCents(job.pendingCents, sym)}</span></div>`;
-            const invoices = (job.invoices || []).slice(0, 3).map(inv => `<span>${escapeHtml(inv.number)} · ${escapeHtml(inv.balance)} owing · <a href="${escapeHtml(inv.url)}" target="_blank" rel="noopener">Open</a></span>`).join('');
+            const invoices = (job.invoices || []).slice(0, 3).map(invoiceSummaryHtml).join('');
             return `<div class="job-card">
                 <div class="job-head"><span class="job-name">${escapeHtml(jobName(job))}</span><span class="job-meta">Signed ${escapeHtml(shortDate(job.signedAt))} · <a href="${escapeHtml(job.url)}" target="_blank" rel="noopener" class="underline">Quote</a></span></div>
                 <div class="job-lines">${lines}</div>
@@ -3915,6 +4323,7 @@
             }
             if (!jobsCache) list.innerHTML = '<p class="text-sm text-[var(--text-secondary)]">Loading…</p>';
             else list.innerHTML = jobsCache.map(jobCardHtml).join('');
+            loadFollowUps();
             const jobs = await fetchJobs(true);
             if (document.getElementById('jobsModal').hidden) return;
             list.innerHTML = jobs.length
@@ -4036,6 +4445,8 @@
             const signed = (job.changeOrders || []).filter(c => c.status === 'approved');
             for (const co of signed) rows += `<div class="inv-row"><span>${co.number ? `Change order ${co.number}` : 'Change order'}</span><span class="font-mono-num">+${fmtCents(co.amountCents || 0, sym)}</span></div>`;
             rows += `<div class="inv-row" style="font-weight: 700; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 8px"><span>Contract total</span><span class="font-mono-num">${fmtCents(invoiceSubtotal(job), sym)}</span></div>`;
+            const taxCents = (job.originalTaxCents || 0) + signed.reduce((sum, c) => sum + (c.taxCents || 0), 0);
+            if (taxCents) rows += `<div class="inv-row" style="font-size: 0.75rem; color: var(--text-secondary)"><span>Includes tax</span><span class="font-mono-num">${fmtCents(taxCents, sym)}</span></div>`;
             document.getElementById('invoiceLines').innerHTML = rows;
             const waiting = (job.changeOrders || []).length - signed.length;
             const pending = document.getElementById('invoicePending');
@@ -4043,14 +4454,14 @@
             pending.textContent = waiting ? `${waiting} change order${waiting === 1 ? ' is' : 's are'} still waiting for a signature and ${waiting === 1 ? "isn't" : "aren't"} included.` : '';
             const deposit = depositGuess(job);
             document.getElementById('invoicePaid').value = deposit ? fmtCents(deposit, sym) : '';
-            document.getElementById('invoiceNote').value = localStorage.getItem(INVOICE_NOTE_KEY) || '';
+            document.getElementById('invoiceNote').value = localStorage.getItem(INVOICE_NOTE_KEY) || getContractorProfile().profilePayNote || '';
             document.getElementById('invoiceError').textContent = '';
             document.getElementById('invoiceForm').hidden = false;
             document.getElementById('invoiceDone').hidden = true;
             const past = document.getElementById('invoicePast');
             past.hidden = !(job.invoices || []).length;
             past.innerHTML = (job.invoices || []).length
-                ? '<span class="font-bold">Earlier invoices</span>' + job.invoices.slice(0, 5).map(inv => `<span>${escapeHtml(inv.number)} · ${escapeHtml(shortDate(inv.createdAt))} · ${escapeHtml(inv.balance)} owing · <a href="${escapeHtml(inv.url)}" target="_blank" rel="noopener">Open</a></span>`).join('')
+                ? '<span class="font-bold">Earlier invoices</span>' + job.invoices.slice(0, 5).map(invoiceSummaryHtml).join('')
                 : '';
             syncInvoiceBalance();
             closeJobs();
@@ -4118,14 +4529,206 @@
         window.openInvoicePdf = () => { if (lastInvoice) window.open(`${lastInvoice.url}?print=1`, '_blank', 'noopener'); };
 
         window.addEventListener('scope:plan', event => {
-            if (event.detail?.signedIn) { if (!jobsCache) fetchJobs(); }
-            else { jobsCache = null; renderJobsPeek(); }
+            if (event.detail?.signedIn) { if (!jobsCache) fetchJobs(); loadFollowUps(); }
+            else { jobsCache = null; renderJobsPeek(); followUpCache = { approvals: null, invoices: null }; renderFollowUps(); }
         });
         document.addEventListener('keydown', event => {
             if (event.key !== 'Escape') return;
-            ['jobsModal', 'jobPickerModal', 'invoiceModal'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+            ['jobsModal', 'jobPickerModal', 'invoiceModal', 'paymentModal'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
         });
         syncLinkedJobUi();
+
+        // --- Follow-ups: unsigned quotes and overdue invoices, with a one-tap reminder ---
+        // Reminders open the contractor's own Messages or mail app with the
+        // text written; nothing is sent to the client without them.
+        async function loadFollowUps() {
+            if (!currentAccess.signedIn) return;
+            try {
+                const headers = await authHeaders();
+                const [a, i] = await Promise.all([
+                    fetch('/api/approvals', { headers, cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+                    fetch('/api/invoices', { headers, cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
+                ]);
+                if (a) followUpCache.approvals = a.approvals || [];
+                if (i) followUpCache.invoices = i.invoices || [];
+            } catch {}
+            renderFollowUps();
+        }
+
+        function approvalReminder(a) {
+            const what = a.mode === 'Change Order' ? 'change order' : 'quote';
+            const ref = a.quoteNumber ? ` ${a.quoteNumber}` : '';
+            const first = firstName(a.clientName);
+            const until = a.validUntil ? ` It's valid until ${new Date(a.validUntil + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}.` : '';
+            return {
+                email: a.clientEmail || '', phone: a.clientPhone || '',
+                subject: `Following up on your ${what}${ref}`,
+                body: `Hi${first ? ' ' + first : ''}, just following up on the ${what}${ref}${a.price ? ` (${a.price})` : ''} I sent. You can review and sign it here: ${a.url}${until} Happy to answer any questions.`,
+            };
+        }
+
+        function invoiceReminder(inv) {
+            const first = firstName(inv.clientName);
+            const due = inv.dueDate ? new Date(inv.dueDate + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+            const payNote = (getContractorProfile().profilePayNote || '').trim();
+            return {
+                email: inv.contact?.email || '', phone: inv.contact?.phone || '',
+                subject: `Reminder: invoice ${inv.number}`,
+                body: `Hi${first ? ' ' + first : ''}, a friendly reminder that invoice ${inv.number} has ${inv.balance} owing${due ? `, due ${due}` : ''}. You can view it here: ${inv.url}${payNote ? `\n\nHow to pay: ${payNote}` : ''}\n\nThank you!`,
+            };
+        }
+
+        function renderFollowUps() {
+            const box = document.getElementById('followUps');
+            const badge = document.getElementById('jobsBadge');
+            followUpItems = {};
+            const rows = [];
+            for (const a of followUpCache.approvals || []) {
+                if (a.status !== 'pending' || a.expired || daysSince(a.createdAt) < 2) continue;
+                followUpItems['a' + a.id] = approvalReminder(a);
+                const kind = a.mode === 'Change Order' ? 'Change order' : (a.quoteNumber ? `Quote ${a.quoteNumber}` : 'Quote');
+                rows.push({ key: 'a' + a.id, title: `${kind} · ${a.clientName || 'Client'}`, detail: `Not signed after ${daysSince(a.createdAt)} days${a.price ? ` · ${a.price}` : ''}` });
+            }
+            for (const inv of followUpCache.invoices || []) {
+                if (inv.status !== 'overdue') continue;
+                followUpItems['i' + inv.id] = invoiceReminder(inv);
+                rows.push({ key: 'i' + inv.id, invoice: inv, title: `${inv.number} · ${inv.clientName || 'Client'}`, detail: `${inv.balance} overdue since ${new Date(inv.dueDate + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}` });
+            }
+            if (badge) { badge.hidden = !rows.length; badge.textContent = String(rows.length); }
+            if (!box) return;
+            box.hidden = !rows.length;
+            box.innerHTML = rows.length ? `<p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Needs a nudge</p>` + rows.slice(0, 8).map(row => {
+                const item = followUpItems[row.key];
+                const pay = row.invoice ? `<button type="button" class="tool-btn" onclick="openPayment('${escapeHtml(row.invoice.id)}', '${escapeHtml(row.invoice.number)}', '${escapeHtml(row.invoice.balance)}')">Paid</button>` : '';
+                return `<div class="follow-row"><span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(row.title)}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(row.detail)}</span></span>
+                    <span class="acts"><button type="button" class="tool-btn tool-primary" onclick="sendFollowUp('${row.key}', 'sms')">Text</button>${item.email ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'email')">Email</button>` : ''}${pay}</span></div>`;
+            }).join('') : '';
+        }
+
+        window.sendFollowUp = (key, via) => {
+            const item = followUpItems[key];
+            if (!item) return;
+            triggerHaptic(10);
+            const phone = String(item.phone || '').replace(/[^0-9+]/g, '');
+            if (via === 'email' && item.email) {
+                window.location.href = `mailto:${item.email}?subject=${encodeURIComponent(item.subject)}&body=${encodeURIComponent(item.body)}`;
+            } else {
+                window.location.href = `sms:${phone}?&body=${encodeURIComponent(item.body)}`;
+            }
+        };
+
+        window.remindApproval = id => {
+            const a = (followUpCache.approvals || []).find(x => x.id === id);
+            if (!a) return;
+            followUpItems['a' + id] = approvalReminder(a);
+            window.sendFollowUp('a' + id, a.clientPhone || !a.clientEmail ? 'sms' : 'email');
+        };
+
+        // --- Payments on an invoice ---
+        window.openPayment = (id, number, balance) => {
+            paymentInvoice = { id, number, balance };
+            document.getElementById('paymentTitle').textContent = `Payment on ${number}`;
+            document.getElementById('paymentSub').textContent = `${balance} still owing.`;
+            document.getElementById('paymentAmount').value = balance;
+            document.getElementById('paymentNote').value = '';
+            document.getElementById('paymentError').textContent = '';
+            document.getElementById('paymentModal').hidden = false;
+            triggerHaptic(8);
+        };
+        window.closePayment = () => { document.getElementById('paymentModal').hidden = true; };
+        window.savePayment = async (full) => {
+            if (!paymentInvoice) return;
+            const error = document.getElementById('paymentError');
+            error.textContent = '';
+            const buttons = [document.getElementById('paymentSaveBtn'), document.getElementById('paymentFullBtn')];
+            buttons.forEach(b => { b.disabled = true; });
+            try {
+                const response = await fetch(`/api/invoices/${encodeURIComponent(paymentInvoice.id)}/payment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                    body: JSON.stringify(full ? { full: true, note: document.getElementById('paymentNote').value.trim() } : { amount: document.getElementById('paymentAmount').value, note: document.getElementById('paymentNote').value.trim() }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Could not save the payment.');
+                triggerHaptic(16);
+                closePayment();
+                showToast(data.invoice.balanceCents <= 0 ? `${data.invoice.number} is paid in full` : `Payment saved. ${data.invoice.balance} still owing`, 'success');
+                await fetchJobs(true);
+                loadFollowUps();
+                if (!document.getElementById('jobsModal').hidden) document.getElementById('jobsList').innerHTML = (jobsCache || []).map(jobCardHtml).join('');
+                if (!document.getElementById('invoiceModal').hidden && invoiceJob) {
+                    const job = (jobsCache || []).find(j => j.id === invoiceJob.id);
+                    const past = document.getElementById('invoicePast');
+                    if (job && past) past.innerHTML = '<span class="font-bold">Earlier invoices</span>' + job.invoices.slice(0, 5).map(invoiceSummaryHtml).join('');
+                }
+            } catch (err) {
+                error.textContent = err.message || 'Could not save the payment.';
+            } finally {
+                buttons.forEach(b => { b.disabled = false; });
+            }
+        };
+
+        // --- Site photos ---
+        var PHOTOS_KEY = 'scopeShieldPhotos';
+        function readPhotos() {
+            try {
+                const list = JSON.parse(localStorage.getItem(PHOTOS_KEY) || '[]');
+                return Array.isArray(list) ? list.filter(p => p && /^[A-Za-z0-9_-]{22}$/.test(p.id)).slice(0, 6) : [];
+            } catch { return []; }
+        }
+        function renderPhotos() {
+            const photos = readPhotos();
+            const strip = document.getElementById('photoStrip');
+            if (strip) strip.innerHTML = photos.map(p => `<figure><img src="${mediaUrl(p.id)}" alt="Site photo" loading="lazy"><button type="button" onclick="removeSitePhoto('${p.id}')" aria-label="Remove photo">×</button></figure>`).join('');
+            const wrap = document.getElementById('resultPhotosWrap');
+            const grid = document.getElementById('resultPhotos');
+            if (wrap && grid) {
+                wrap.hidden = !photos.length;
+                grid.innerHTML = photos.map(p => `<img src="${mediaUrl(p.id)}" alt="Site photo" loading="lazy">`).join('');
+            }
+        }
+        window.addSitePhotos = async (input) => {
+            const files = [...(input.files || [])];
+            input.value = '';
+            if (!files.length) return;
+            if (!currentAccess.signedIn) { showToast('Sign in to add site photos', 'error'); window.focusAccountSignIn?.('signin'); return; }
+            const room = 6 - readPhotos().length;
+            if (room <= 0) { showToast('Up to 6 photos per document', 'error'); return; }
+            showToast(`Adding ${Math.min(room, files.length)} photo${Math.min(room, files.length) === 1 ? '' : 's'}…`, 'success');
+            for (const file of files.slice(0, room)) {
+                try {
+                    const id = await uploadImage(await shrinkImage(file, 1600), 'photo');
+                    localStorage.setItem(PHOTOS_KEY, JSON.stringify([...readPhotos(), { id }].slice(0, 6)));
+                    renderPhotos();
+                } catch (err) {
+                    showToast(err.message || 'Could not add that photo', 'error');
+                }
+            }
+            if (files.length > room) showToast('Up to 6 photos per document', 'error');
+        };
+        window.removeSitePhoto = id => {
+            localStorage.setItem(PHOTOS_KEY, JSON.stringify(readPhotos().filter(p => p.id !== id)));
+            renderPhotos();
+        };
+        renderPhotos();
+
+        // --- Saved clients: pick one and their contact fills in ---
+        (function () {
+            const nameInput = document.getElementById('client_name');
+            if (!nameInput) return;
+            const fill = () => {
+                const client = findClient(nameInput.value);
+                if (!client) return;
+                const email = document.getElementById('client_email');
+                const phone = document.getElementById('client_phone');
+                if (email && !email.value && client.email) email.value = client.email;
+                if (phone && !phone.value && client.phone) phone.value = client.phone;
+                saveFormDraft();
+            };
+            nameInput.addEventListener('change', fill);
+            nameInput.addEventListener('input', () => { if (findClient(nameInput.value)) fill(); });
+            renderClientList();
+        })();
 
         const scopeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('scopeShieldSync') : null;
 
