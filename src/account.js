@@ -71,6 +71,7 @@ window.scopeShieldAuth = {
 };
 
 function describePlan(access) {
+    if (access?.tester) return 'Tester pass: Premium for 7 days';
     if (access?.plan === 'subscription') return 'Premium access active';
     if (access?.plan === 'pack') return `5-Pack: ${access.credits} of ${access.packSize} scopes left`;
     return 'Signed in';

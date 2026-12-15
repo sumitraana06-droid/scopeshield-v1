@@ -26,6 +26,7 @@ const LABELS = [
     ['5-Pack purchases', k => k === 'purchase_pack'],
     ['Subscribers who hit the monthly New Scope limit', k => k === 'monthly_limit_hit'],
     ['Top-up purchases', k => k === 'purchase_topup'],
+    ['Tester codes redeemed', k => k === 'tester_code_redeemed'],
     ['Cancellations', k => k === 'subscription_canceled'],
 ];
 

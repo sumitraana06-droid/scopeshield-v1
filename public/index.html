@@ -1117,6 +1117,14 @@
                             <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" class="surface-card px-4 py-2 font-semibold inline-block">Buy 5-Pack ($29 CAD)</a>
                         </div>
                     </div>
+                    <form id="testerCodeBox" hidden class="mt-4 border-t pt-4 space-y-2" onsubmit="redeemTesterCode(event)">
+                        <label for="testerCodeInput" class="mb-1">Have a tester code?</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="testerCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="TEST-XXXX-XXXX" class="input-field py-2.5 text-sm font-mono-num flex-1 min-w-0">
+                            <button type="submit" id="testerCodeBtn" class="dropbox-blue px-4 py-2 rounded-[10px] font-semibold cursor-pointer">Apply</button>
+                        </div>
+                        <p class="text-xs text-[var(--text-secondary)]">Gives this account 7 days of Premium. One code per account.</p>
+                    </form>
                 </section>
 
                 <form id="scopeForm" class="space-y-4">
@@ -1493,7 +1501,7 @@
                 if (text) text.textContent = `Premium includes ${currentAccess.monthlyLimit || 60} New Scopes a month. Add ${currentAccess.topupSize || 20} more for $5 CAD (they never expire), or wait until ${formatResetDate()}. Change orders are still unlimited.`;
             }
             const billingTopup = document.getElementById('billingTopupLink');
-            if (billingTopup) billingTopup.hidden = currentAccess.plan !== 'subscription';
+            if (billingTopup) billingTopup.hidden = currentAccess.plan !== 'subscription' || Boolean(currentAccess.tester);
         }
 
         function openTopupCheckout() {
@@ -1527,7 +1535,45 @@
             syncPaywallCopy();
             if (typeof syncEmptyStateControls === 'function') syncEmptyStateControls();
             syncScopeAllowance();
+            syncTesterCodeBox();
         }
+
+        function syncTesterCodeBox() {
+            const box = document.getElementById('testerCodeBox');
+            if (box) box.hidden = !(currentAccess.signedIn && currentAccess.verified && currentAccess.plan !== 'subscription');
+        }
+
+        function formatTesterUntil() {
+            try { return new Date(currentAccess.testerUntil).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }); } catch { return 'in 7 days'; }
+        }
+
+        window.redeemTesterCode = async event => {
+            event.preventDefault();
+            const input = document.getElementById('testerCodeInput');
+            const btn = document.getElementById('testerCodeBtn');
+            const code = input.value.trim();
+            if (!code) { input.focus(); return; }
+            btn.disabled = true;
+            try {
+                const response = await fetch('/api/redeem', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                    body: JSON.stringify({ code }),
+                });
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !result?.ok) {
+                    showToast(result?.error || 'Could not apply the code. Please try again.', 'error');
+                    return;
+                }
+                input.value = '';
+                if (result.access) setAccess(result.access);
+                showToast(`Tester code applied: Premium until ${formatTesterUntil()}.`, 'success');
+            } catch {
+                showToast('Could not apply the code. Please try again.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
 
         async function getAuthToken() {
             try {
@@ -1582,7 +1628,7 @@
             if (!badgeEl) return;
 
             if (currentAccess.plan === 'subscription') {
-                badgeEl.textContent = `Pro · ${newScopesLeft()} left`;
+                badgeEl.textContent = `${currentAccess.tester ? 'Tester' : 'Pro'} · ${newScopesLeft()} left`;
             } else if (currentAccess.plan === 'pack') {
                 badgeEl.textContent = `${currentAccess.credits} of ${currentAccess.packSize} left`;
             } else if (currentAccess.hadPack) {
@@ -1870,16 +1916,18 @@
             if (link) link.href = email ? `${STRIPE_PORTAL_URL}?prefilled_email=${encodeURIComponent(email)}` : STRIPE_PORTAL_URL;
             const summary = document.getElementById('billingSummary');
             if (summary) {
-                summary.textContent = currentAccess.plan === 'subscription'
+                summary.textContent = currentAccess.tester
+                    ? `Tester pass: Premium until ${formatTesterUntil()}. ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} New Scopes left; change orders are unlimited. Nothing to pay or cancel.`
+                    : currentAccess.plan === 'subscription'
                     ? `Premium monthly: ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} New Scopes left this month (resets ${formatResetDate()})${currentAccess.topupCredits ? `, plus ${currentAccess.topupCredits} top-up` : ''}. Change orders and signatures are unlimited.`
                     : currentAccess.plan === 'pack'
                         ? `5-Pack: ${currentAccess.credits} of ${currentAccess.packSize} scopes left. Packs are one-time purchases and never renew.`
                         : 'Free account. No subscription to manage.';
             }
-            if (link) link.hidden = currentAccess.plan === 'pack';
+            if (link) link.hidden = currentAccess.plan === 'pack' || Boolean(currentAccess.tester);
             const cardLink = document.getElementById('accountManageLink');
             if (cardLink) {
-                cardLink.hidden = currentAccess.plan !== 'subscription';
+                cardLink.hidden = currentAccess.plan !== 'subscription' || Boolean(currentAccess.tester);
                 cardLink.href = link?.href || STRIPE_PORTAL_URL;
             }
         }
