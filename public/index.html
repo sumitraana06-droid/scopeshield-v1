@@ -2786,6 +2786,7 @@
 
             if (li.parentElement && li.parentElement.id === 'list-exclusions') {
                 syncExclusionsWithClientMessage();
+                moveExclusionToQuote(li, !isIncluded);
             }
 
             triggerHaptic(8);
@@ -2805,6 +2806,7 @@
                 const btn = li.querySelector('button');
                 if (content) content.classList.remove('line-through', 'opacity-45');
                 if (btn) btn.classList.remove('opacity-30');
+                if (li.parentElement?.id === 'list-exclusions') moveExclusionToQuote(li, true);
             });
             syncExclusionsWithClientMessage();
             triggerHaptic(10);
@@ -3081,6 +3083,15 @@
         window.quoteRemoveRow = (btn) => {
             if (!isUnlocked()) return;
             const row = btn.closest('.q-row');
+            // A line that came from "Out of scope" goes back there when removed.
+            const xid = row?.dataset.xid;
+            const li = xid ? document.querySelector(`#list-exclusions li[data-xid="${xid}"]`) : null;
+            if (li && li.getAttribute('data-included') === 'false') {
+                li.setAttribute('data-included', 'true');
+                li.querySelector('.item-content')?.classList.remove('line-through', 'opacity-45');
+                li.querySelector('button')?.classList.remove('opacity-30');
+                syncExclusionsWithClientMessage();
+            }
             const prev = row?.previousElementSibling;
             const next = row?.nextElementSibling;
             row?.remove();
@@ -3091,21 +3102,51 @@
             syncSavedScope();
         };
 
-        window.quoteAddRow = () => {
-            if (!isUnlocked()) return;
+        function appendQuoteRow(item) {
             const wrap = document.getElementById('quoteItems');
-            if (!wrap) return;
-            let last = wrap.lastElementChild;
-            if (!last?.closest('.q-row') || wrap.querySelector('.q-sec:last-of-type')?.dataset.added !== 'true') {
+            if (!wrap) return null;
+            const sections = wrap.querySelectorAll('.q-sec');
+            if (sections[sections.length - 1]?.dataset.added !== 'true') {
                 wrap.insertAdjacentHTML('beforeend', '<div class="q-sec" data-added="true"><span>Added items</span><span class="q-sec-total font-mono-num"></span></div>');
             }
-            wrap.insertAdjacentHTML('beforeend', quoteRowHtml({ description: 'New item', qty: 1, unit: 'each', rate: 0, src: 'mine' }));
-            const desc = wrap.lastElementChild.querySelector('.q-desc');
+            wrap.insertAdjacentHTML('beforeend', quoteRowHtml(item));
+            return wrap.lastElementChild;
+        }
+
+        window.quoteAddRow = () => {
+            if (!isUnlocked()) return;
+            const row = appendQuoteRow({ description: 'New item', qty: 1, unit: 'each', rate: 0, src: 'mine' });
+            const desc = row?.querySelector('.q-desc');
             desc?.focus();
             try { document.getSelection()?.selectAllChildren(desc); } catch {}
             recalcQuote();
             syncSavedScope();
         };
+
+        // Striking an exclusion on a quote means "we'll do this after all":
+        // it moves up into the line items for a price. Restoring the exclusion
+        // takes that line back out.
+        function moveExclusionToQuote(li, nowExcluded) {
+            if (!isQuoteShown() || !isUnlocked()) return;
+            if (!li.dataset.xid) li.dataset.xid = 'x' + Math.random().toString(36).slice(2, 10);
+            const linked = document.querySelector(`#quoteItems .q-row[data-xid="${li.dataset.xid}"]`);
+            if (nowExcluded) {
+                if (linked) quoteRemoveRow(linked.querySelector('.q-del'));
+                return;
+            }
+            if (linked) return;
+            const text = li.querySelector('.item-content')?.innerText.trim();
+            if (!text) return;
+            const row = appendQuoteRow({ description: text, qty: 1, unit: 'lot', rate: 0, src: 'mine' });
+            if (!row) return;
+            row.dataset.xid = li.dataset.xid;
+            row.querySelector('.q-tags')?.insertAdjacentHTML('beforeend', '<span class="q-pill missed">from out of scope</span>');
+            recalcQuote();
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const rate = row.querySelector('.q-rate');
+            setTimeout(() => { rate?.focus({ preventScroll: true }); rate?.select(); }, 350);
+            showToast('Moved into the quote. Add a price for it.', 'success');
+        }
 
         function isQuoteShown() {
             return Boolean(document.getElementById('quoteItems'));
