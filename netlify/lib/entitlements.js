@@ -1,6 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import { FREE_SCOPES, freeScopesUsed } from './trial.js';
 import { PREMIUM_ROLE } from './security.js';
+import { testerPassActive } from './tester-codes.js';
 
 // Purchases are recorded by email, so it does not matter whether someone
 // pays before or after creating their ScopeShield account.
@@ -144,7 +145,10 @@ export async function resolveAccess(user) {
     const record = await readEntitlement(user.email);
     // Accounts upgraded by the previous webhook carry the premium role.
     // Cancelling the subscription removes it (see stripe-webhook.js).
-    if (hasActiveSubscription(record) || user.roles.includes(PREMIUM_ROLE)) {
+    // A tester code gives a week of Premium, with the same monthly New Scope
+    // allowance as a paying subscriber.
+    const tester = !hasActiveSubscription(record) && !user.roles.includes(PREMIUM_ROLE) && testerPassActive(record);
+    if (hasActiveSubscription(record) || user.roles.includes(PREMIUM_ROLE) || tester) {
         const credits = Math.max(0, Number(record.packCredits) || 0);
         const used = Math.min(MONTHLY_NEW_SCOPES, monthlyUsed(record));
         return {
@@ -153,6 +157,8 @@ export async function resolveAccess(user) {
             monthlyLeft: MONTHLY_NEW_SCOPES - used,
             topupCredits: Math.max(0, Number(record.topupCredits) || 0),
             resetsAt: billingPeriod(record).end.toISOString(),
+            tester,
+            testerUntil: tester ? record.testerPass.until : null,
         };
     }
     const credits = Math.max(0, Number(record.packCredits) || 0);
@@ -248,5 +254,7 @@ export function publicAccess(access) {
         topupCredits: access.topupCredits || 0,
         topupSize: TOPUP_SIZE,
         resetsAt: access.resetsAt || null,
+        tester: Boolean(access.tester),
+        testerUntil: access.testerUntil || null,
     };
 }
