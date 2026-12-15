@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="light">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -34,7 +34,7 @@
     </script>
     <link rel="manifest" href="/manifest.json">
     <script src="/metrics.js" defer></script>
-    <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
+    <meta name="theme-color" id="themeColorMeta" content="#0D0F12">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -42,13 +42,11 @@
     <link rel="apple-touch-icon" href="/icon-192.png">
     <script>
         // Pick the theme before the page paints: a saved choice wins; otherwise
-        // phones and tablets open in dark mode and computers in light mode.
+        // everyone opens in dark mode. The Light Mode button switches and is remembered.
         (function () {
             var saved = null;
             try { saved = localStorage.getItem('scopeShieldTheme'); } catch (e) {}
-            var isPhone = window.matchMedia('(max-width: 767px)').matches ||
-                (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820);
-            var theme = (saved === 'dark' || saved === 'light') ? saved : (isPhone ? 'dark' : 'light');
+            var theme = saved === 'light' ? 'light' : 'dark';
             document.documentElement.className = theme;
             // The iOS / Android shells add "ScopeShieldApp" to their user agent.
             if (/ScopeShieldApp/i.test(navigator.userAgent)) document.documentElement.classList.add('native-app');
