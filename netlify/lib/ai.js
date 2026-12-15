@@ -7,6 +7,32 @@ const env = name => (typeof Netlify !== 'undefined' && Netlify.env?.get(name)) |
 
 export const SYSTEM_PROMPT = 'You generate ScopeShield scope-of-work JSON for contractors. Be concise and high-signal. Return ONLY a valid JSON object with exactly these four keys: deliverables, exclusions, payment_milestones, client_message. Never return markdown, code fences, headers, commentary, or an error key. Keep array items short and concrete. Make exclusions exactly 2 or 3 realistic, job-specific out-of-scope items. Write client_message in the requested language and tone, include the client name, price, timeline, and payment split exactly when provided, summarize the scope, and end with: Please reply APPROVED to confirm this scope so we can schedule the work. Preserve supplied numbers and terms; do not recalculate or invent them.';
 
+// New Scope builds a quote: the AI suggests priced line items and the app
+// does all the math. Change orders keep the shorter four-key format.
+export const QUOTE_SYSTEM_PROMPT = 'You build ScopeShield quotes for contractors. From the job notes, suggest the line items a professional contractor would put on a quote for this job. Return ONLY a valid JSON object with exactly these keys: line_items, exclusions, payment_milestones, client_message. Never return markdown, commentary, or an error key. Each line item has: section (a short trade or phase name such as Demolition, Plumbing, Electrical, Finishes, Site & admin), description (at most 10 words, concrete), qty (a number), unit (one of: each, lot, hr, day, sq ft, lin ft, sq m, m, %), rate (a number: a typical price per unit in the requested currency, or 0 when unknown or client-supplied), often_missed (true only for costs contractors often forget, such as permits, disposal, protection, cleanup, contingency). Use unit % only for a contingency, with qty as the percent and rate 0. Return 8 to 16 items, ordered by section in the order the work happens, and at most 3 often_missed items. Never add totals, subtotals or tax lines; the app calculates them. Make exclusions exactly 2 or 3 realistic, job-specific out-of-scope items. payment_milestones: short milestone names only, without amounts. Write client_message in the requested language and tone, include the client name and timeline when provided, summarize the work in one or two sentences, do NOT state any price or total (the app adds the quote total), and end with: Please review the attached quote and approve it so we can schedule the work.';
+
+export function quoteUserPrompt(input) {
+    return `Suggest the line items for a quote from these inputs:
+Language: ${input.language}
+Tone: ${input.tone}
+Currency: CAD
+Client: ${input.client_name}
+Budget or price the contractor mentioned (may be empty): ${input.price}
+Timeline: ${input.timeline}
+Payment split: ${input.payment_split}
+Notes: ${input.notes}
+
+Rules:
+- Cover everything the notes describe, plus the items a careful contractor would add (prep, protection, disposal, permits, cleanup) marked often_missed when they are easy to forget.
+- Use quantities stated in the notes. When a quantity is not stated, make a sensible estimate.
+- If the contractor mentioned a budget, keep the suggested items roughly in line with it.
+- Keep descriptions short so the quote fits on a phone screen.`;
+}
+
+export function isQuoteMode(input) {
+    return input?.mode !== 'Change Order';
+}
+
 export function userPrompt(input) {
     return `Create a concise scope of work from these webhook inputs:
 Mode: ${input.mode}
@@ -38,6 +64,63 @@ const SCHEMA = {
     additionalProperties: false,
 };
 
+const QUOTE_UNITS = ['each', 'lot', 'hr', 'day', 'sq ft', 'lin ft', 'sq m', 'm', '%'];
+
+const QUOTE_SCHEMA = {
+    type: 'object',
+    required: ['line_items', 'exclusions', 'payment_milestones', 'client_message'],
+    properties: {
+        line_items: {
+            type: 'array',
+            items: {
+                type: 'object',
+                required: ['section', 'description', 'qty', 'unit', 'rate', 'often_missed'],
+                properties: {
+                    section: { type: 'string' },
+                    description: { type: 'string' },
+                    qty: { type: 'number' },
+                    unit: { type: 'string', enum: QUOTE_UNITS },
+                    rate: { type: 'number' },
+                    often_missed: { type: 'boolean' },
+                },
+                additionalProperties: false,
+            },
+        },
+        exclusions: { type: 'array', items: { type: 'string' } },
+        payment_milestones: { type: 'array', items: { type: 'string' } },
+        client_message: { type: 'string' },
+    },
+    additionalProperties: false,
+};
+
+export const MAX_LINE_ITEMS = 24;
+const clipText = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const toNumber = (value, max) => {
+    const n = typeof value === 'number' ? value : parseFloat(String(value ?? '').replace(/[^0-9.\-]/g, ''));
+    return Number.isFinite(n) && n >= 0 ? Math.min(Math.round(n * 100) / 100, max) : 0;
+};
+
+// Cleans the AI's line items. Anything odd (missing description, negative
+// numbers, unknown unit) is fixed or dropped here, never trusted.
+export function normalizeLineItems(value) {
+    if (!Array.isArray(value)) return [];
+    return value
+        .filter(item => item && typeof item === 'object')
+        .map(item => {
+            const unit = QUOTE_UNITS.includes(String(item.unit).trim().toLowerCase()) ? String(item.unit).trim().toLowerCase() : 'each';
+            return {
+                section: clipText(item.section, 40) || 'Work',
+                description: clipText(item.description, 140),
+                qty: toNumber(item.qty, 100000) || (unit === '%' ? 0 : 1),
+                unit,
+                rate: unit === '%' ? 0 : toNumber(item.rate, 1000000),
+                often_missed: item.often_missed === true,
+            };
+        })
+        .filter(item => item.description)
+        .slice(0, MAX_LINE_ITEMS);
+}
+
 export class AiError extends Error {
     constructor(message, { retryable = true } = {}) {
         super(message);
@@ -47,12 +130,17 @@ export class AiError extends Error {
 
 export function normalize(payload) {
     const list = value => (Array.isArray(value) ? value.map(String).map(s => s.trim()).filter(Boolean) : []);
-    return {
-        deliverables: list(payload?.deliverables),
+    const lineItems = normalizeLineItems(payload?.line_items);
+    const result = {
+        // A quote's deliverables are its line items, so history, previews and
+        // older screens still have a list to show.
+        deliverables: lineItems.length ? lineItems.map(item => item.description) : list(payload?.deliverables),
         exclusions: list(payload?.exclusions),
         payment_milestones: list(payload?.payment_milestones),
         client_message: typeof payload?.client_message === 'string' ? payload.client_message : '',
     };
+    if (lineItems.length) result.line_items = lineItems;
+    return result;
 }
 
 // A result with nothing in it is a failure, not a scope.
@@ -60,7 +148,9 @@ export function isUsable(result) {
     return result.deliverables.length > 0 && result.client_message.trim().length > 0;
 }
 
-export async function generateWithAnthropic(input, { fetchImpl = fetch, timeoutMs = 20000 } = {}) {
+export async function generateWithAnthropic(input, { fetchImpl = fetch, timeoutMs } = {}) {
+    const quote = isQuoteMode(input);
+    timeoutMs ??= quote ? 24000 : 20000;
     const apiKey = env('ANTHROPIC_API_KEY');
     if (!apiKey) throw new AiError('Anthropic is not configured.');
     let response;
@@ -70,10 +160,10 @@ export async function generateWithAnthropic(input, { fetchImpl = fetch, timeoutM
             headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
             body: JSON.stringify({
                 model: env('ANTHROPIC_MODEL') || 'claude-sonnet-4-6',
-                max_tokens: 1400,
-                system: SYSTEM_PROMPT,
-                messages: [{ role: 'user', content: userPrompt(input) }],
-                output_config: { format: { type: 'json_schema', schema: SCHEMA } },
+                max_tokens: quote ? 3000 : 1400,
+                system: quote ? QUOTE_SYSTEM_PROMPT : SYSTEM_PROMPT,
+                messages: [{ role: 'user', content: quote ? quoteUserPrompt(input) : userPrompt(input) }],
+                output_config: { format: { type: 'json_schema', schema: quote ? QUOTE_SCHEMA : SCHEMA } },
             }),
             signal: AbortSignal.timeout(timeoutMs),
         });

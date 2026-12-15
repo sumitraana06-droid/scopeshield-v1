@@ -18,6 +18,7 @@ import { LIMITS, clientIp, hit, tooMany } from "../lib/ratelimit.js";
 // What someone who has not paid gets back. Everything else stays on the server.
 const PREVIEW_DELIVERABLES = 2;
 const PREVIEW_EXCLUSIONS = 1;
+const PREVIEW_LINE_ITEMS = 3;
 
 const FIELD_LIMITS = {
   mode: 40,
@@ -46,7 +47,30 @@ function cleanInput(body) {
   return clean;
 }
 
-function toPreview(result) {
+export function toPreview(result) {
+  const lineItems = Array.isArray(result.line_items) ? result.line_items : [];
+  if (lineItems.length) {
+    // A quote preview: the first few priced items, then only counts. The rest
+    // of the items, rates and totals never leave the server.
+    const shown = lineItems.slice(0, PREVIEW_LINE_ITEMS);
+    const rest = lineItems.slice(PREVIEW_LINE_ITEMS);
+    return {
+      line_items: shown,
+      deliverables: shown.map((item) => item.description),
+      exclusions: result.exclusions.slice(0, PREVIEW_EXCLUSIONS),
+      payment_milestones: [],
+      client_message: "",
+      locked: true,
+      hidden: {
+        line_items: rest.length,
+        often_missed: rest.filter((item) => item.often_missed).length,
+        deliverables: 0,
+        exclusions: Math.max(0, result.exclusions.length - PREVIEW_EXCLUSIONS),
+        payment_milestones: result.payment_milestones.length,
+        client_message: Boolean(result.client_message),
+      },
+    };
+  }
   return {
     deliverables: result.deliverables.slice(0, PREVIEW_DELIVERABLES),
     exclusions: result.exclusions.slice(0, PREVIEW_EXCLUSIONS),

@@ -34,6 +34,7 @@ export async function saveScope(userId, input, result) {
         exclusions: result.exclusions,
         payment_milestones: result.payment_milestones,
         client_message: result.client_message,
+        ...(result.line_items?.length ? { line_items: result.line_items } : {}),
     });
     for (let attempt = 0; attempt < 6; attempt += 1) {
         const existing = await blobs.getWithMetadata(indexKey(userId), { type: 'json' });
