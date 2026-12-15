@@ -1454,9 +1454,9 @@
         // Nothing stored in this browser can unlock a scope.
         let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false, freeLeft: 0, freeTotal: 3, monthlyLimit: 60, monthlyLeft: 0, topupCredits: 0, topupSize: 20, resetsAt: null };
 
-        // $5 CAD top-up (20 extra New Scopes for subscribers). Empty until the
-        // Stripe Payment Link exists; the button then explains it's coming.
-        const TOPUP_PAYMENT_LINK = '';
+        // $5 CAD top-up (20 extra New Scopes for subscribers). The webhook
+        // credits it via STRIPE_TOPUP_PAYMENT_LINK_IDS.
+        const TOPUP_PAYMENT_LINK = 'https://buy.stripe.com/00wdR2c4l7Fp9s68AG0sU02';
 
         // New Scopes a subscriber can still build: this month's allowance, then
         // top-ups, then any 5-Pack credits. Change orders are never counted.
