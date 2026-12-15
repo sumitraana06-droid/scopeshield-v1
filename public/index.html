@@ -760,6 +760,43 @@
             }
         }
 
+        /* New Scope quote builder */
+        .q-wrap { margin-top: 4px; }
+        .q-head, .q-row { display: grid; grid-template-columns: 26px minmax(0,1fr) 58px 74px 86px 100px 26px; gap: 6px; align-items: center; }
+        .q-head { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); padding: 0 2px 6px; }
+        .q-head .r, .q-row .r { text-align: right; }
+        .q-sec { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); padding: 14px 2px 6px; border-bottom: 1px solid var(--border-color); }
+        .q-row { padding: 8px 2px; border-bottom: 1px solid var(--bg-subtle); }
+        .q-row[data-on="false"] { opacity: .45; }
+        .q-row[data-on="false"] .q-desc { text-decoration: line-through; }
+        .q-row input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+        .q-row .q-desc { display: block; padding: 4px 6px; border-radius: 7px; border: 1px solid transparent; outline: none; word-break: break-word; color: var(--text-primary); }
+        .q-row input.q-f { width: 100%; min-width: 0; padding: 5px 6px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--text-primary); font: inherit; }
+        .q-row .q-desc:hover, .q-row .q-desc:focus, .q-row input.q-f:hover, .q-row input.q-f:focus { border-color: var(--border-color); background: var(--bg-surface); }
+        .q-row input.q-num { text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        .q-row .q-amt { text-align: right; font-weight: 700; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; }
+        .q-row .q-del { border: 0; background: none; color: var(--text-muted); font-size: 18px; cursor: pointer; line-height: 1; }
+        .q-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 0; }
+        .q-pill { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+        .q-pill.ai { background: #FEF3C7; color: #92400E; }
+        .q-pill.mine { background: #DCFCE7; color: #065F46; }
+        .q-pill.missed { background: var(--accent-soft); color: var(--accent); }
+        .q-locked .q-desc { color: var(--text-muted); }
+        .q-totals { margin: 14px 0 0 auto; width: min(340px, 100%); font-size: 14px; }
+        .q-totals > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; }
+        .q-totals .grand { border-top: 2px solid var(--text-primary); margin-top: 4px; padding-top: 9px; font-weight: 800; font-size: 19px; }
+        .q-totals select { border: 1px solid var(--border-color); border-radius: 8px; padding: 3px 6px; font: inherit; font-size: 13px; background: var(--bg-surface); color: var(--text-primary); }
+        .q-add { margin-top: 10px; width: 100%; border: 1px dashed var(--border-color); background: none; border-radius: 10px; padding: 9px 12px; font-weight: 600; font-size: 13px; color: var(--accent); cursor: pointer; }
+        .q-hint { display: flex; gap: 8px; align-items: flex-start; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--text-primary); margin-bottom: 8px; }
+        @media (max-width: 640px) {
+            .q-head { display: none; }
+            .q-row { grid-template-columns: 24px minmax(0,1fr) 92px; grid-template-areas: "c d a" ". n n"; row-gap: 2px; }
+            .q-row > .q-c { grid-area: c; } .q-row > .q-d { grid-area: d; } .q-row > .q-amt { grid-area: a; }
+            .q-row > .q-nums { grid-area: n; display: grid; grid-template-columns: 60px 76px 92px; gap: 6px; }
+            .q-row > .q-del { display: none; }
+        }
+        .q-nums { display: contents; }
+
         @media print {
             body {
                 background: #FFFFFF !important;
@@ -819,6 +856,12 @@
             li[data-included="false"] {
                 display: none !important;
             }
+            #generatedContent > div.q-section { break-inside: auto; page-break-inside: auto; }
+            .q-row[data-on="false"], .q-c, .q-del, .q-tags, .q-add, .q-hint { display: none !important; }
+            .q-head, .q-row { grid-template-columns: minmax(0,1fr) 54px 54px 80px 90px !important; }
+            .q-row { break-inside: avoid; }
+            .q-row input.q-f { border: 0 !important; padding: 0 4px !important; }
+            .q-totals select { border: 0 !important; appearance: none; -webkit-appearance: none; padding: 0 !important; }
         }
     </style>
 </head>
@@ -1304,7 +1347,7 @@
                             </div>
                         </div>
                         <div class="mt-3 pt-2.5 border-t flex flex-wrap gap-6 text-xs font-semibold">
-                            <span>Rate: <strong id="printDocRate" class="font-mono-num"></strong></span>
+                            <span><span id="printDocRateLabel">Rate</span>: <strong id="printDocRate" class="font-mono-num"></strong></span>
                             <span>Timeline: <strong id="printDocTimeline"></strong></span>
                             <span>Payment Terms: <strong id="printDocSplit"></strong></span>
                             <span id="printDocTotalWrap" hidden>New contract total: <strong id="printDocTotal" class="font-mono-num"></strong> <span style="color: #5A5F6B;">(was <span id="printDocOriginal" class="font-mono-num"></span>)</span></span>
@@ -2027,7 +2070,12 @@
             const originalField = document.getElementById('originalContractField');
             if (originalField) originalField.hidden = !isChange;
             const priceLabel = document.getElementById('priceLabel');
-            if (priceLabel) priceLabel.textContent = isChange ? 'Change price *' : 'Price *';
+            if (priceLabel) priceLabel.textContent = isChange ? 'Change price *' : 'Budget (optional)';
+            const priceInput = document.getElementById('price');
+            if (priceInput) {
+                priceInput.required = isChange;
+                priceInput.placeholder = isChange ? '$850' : 'Quote adds it up';
+            }
             const btnTextEl = document.getElementById('btnText');
             if (btnTextEl && !document.getElementById('submitBtn')?.disabled) {
                 btnTextEl.textContent = isChange ? 'Build change order' : 'Build scope';
@@ -2503,10 +2551,15 @@
             loadingSkeleton.classList.remove('hidden');
             loadingSkeleton.classList.add('flex', 'is-visible');
 
-            const loadingPhrases = [
+            const loadingPhrases = document.getElementById('mode').value === 'Change Order' ? [
                 "Analyzing job site notes...",
                 "Structuring boundaries...",
                 "Finalizing payment milestones..."
+            ] : [
+                "Reading your job notes...",
+                "Listing the line items...",
+                "Checking for often-missed costs...",
+                "Pricing the quote..."
             ];
 
             let phraseIndex = 0;
@@ -2602,6 +2655,14 @@
         function updateScopeMetrics() {
             const summaryEl = document.getElementById('scopeMetricsText');
             if (!summaryEl) return;
+            if (isQuoteShown()) {
+                const q = computeQuote();
+                const ex = document.querySelectorAll('#list-exclusions li[data-included="true"]').length;
+                summaryEl.textContent = q && isUnlocked()
+                    ? [`${q.items.filter(i => i.on).length} Line item${q.items.filter(i => i.on).length === 1 ? '' : 's'}`, `${ex} Exclusion${ex === 1 ? '' : 's'}`, quoteMoney(q.total)].join(' · ')
+                    : 'Quote preview';
+                return;
+            }
             const activeDeliverables = document.querySelectorAll('#list-deliverables li[data-included="true"]').length;
             const activeExclusions = document.querySelectorAll('#list-exclusions li[data-included="true"]').length;
             const rateVal = (document.getElementById('price')?.value || '').trim();
@@ -2780,6 +2841,295 @@
             return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         }
 
+        // ---- New Scope quote builder ----
+        // The AI suggests line items; everything below (totals, tax, deposit)
+        // is worked out here so the math is always right. Nothing here grants
+        // access: a locked preview only ever contains what the server sent.
+        const RATE_BOOK_KEY = 'scopeShieldRateBook';
+        const TAX_KEY = 'scopeShieldQuoteTax';
+        const TAX_OPTIONS = [
+            ['0', 'No tax'], ['0.05', 'GST 5%'], ['0.13', 'HST 13%'], ['0.14', 'HST 14%'], ['0.15', 'HST 15%'], ['0.14975', 'GST + QST 14.975%'],
+        ];
+        const QUOTE_UNITS = ['each', 'lot', 'hr', 'day', 'sq ft', 'lin ft', 'sq m', 'm', '%'];
+
+        const rateKey = text => String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+        function readRateBook() {
+            try { return JSON.parse(localStorage.getItem(RATE_BOOK_KEY) || '{}') || {}; } catch { return {}; }
+        }
+        // Finds a rate the contractor used before for the same kind of item:
+        // same unit and mostly the same words.
+        function lookupRate(book, description, unit) {
+            const key = rateKey(description);
+            if (book[key] && book[key].unit === unit) return book[key].rate;
+            const words = new Set(key.split(' ').filter(w => w.length > 2));
+            if (words.size < 2) return null;
+            let best = null, bestScore = 0;
+            for (const [other, entry] of Object.entries(book)) {
+                if (entry.unit !== unit) continue;
+                const otherWords = new Set(other.split(' ').filter(w => w.length > 2));
+                const shared = [...words].filter(w => otherWords.has(w)).length;
+                const score = shared / Math.max(words.size, otherWords.size);
+                if (score > bestScore) { bestScore = score; best = entry.rate; }
+            }
+            return bestScore >= 0.75 ? best : null;
+        }
+        function rememberRate(description, unit, rate) {
+            if (!description || unit === '%' || !(rate > 0)) return;
+            const book = readRateBook();
+            book[rateKey(description)] = { unit, rate, at: Date.now() };
+            const entries = Object.entries(book).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 400);
+            try { localStorage.setItem(RATE_BOOK_KEY, JSON.stringify(Object.fromEntries(entries))); } catch {}
+        }
+
+        const quoteMoney = n => '$' + (Number(n) || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const quoteNum = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n >= 0 ? n : 0; };
+
+        function quoteRowHtml(item, { locked = false } = {}) {
+            const on = item.on !== false;
+            const unit = QUOTE_UNITS.includes(item.unit) ? item.unit : 'each';
+            const isPct = unit === '%';
+            const tags = locked ? '' : `<div class="q-tags">${item.src === 'mine' ? '<span class="q-pill mine">your rate</span>' : (isPct || !(item.rate > 0) ? '' : '<span class="q-pill ai">check rate</span>')}${item.often_missed ? '<span class="q-pill missed">often missed</span>' : ''}</div>`;
+            return `
+                <div class="q-row" data-on="${on}" data-missed="${Boolean(item.often_missed)}" data-src="${item.src === 'mine' ? 'mine' : 'ai'}">
+                    <span class="q-c"><input type="checkbox" ${on ? 'checked' : ''} onchange="quoteEdited(this)" aria-label="Include this item"></span>
+                    <div class="q-d"><span class="q-desc" contenteditable="true" onblur="quoteEdited(this)" role="textbox" aria-label="Description">${escapeHtml(item.description)}</span>${tags}</div>
+                    <div class="q-nums">
+                        <input class="q-f q-num q-qty" value="${item.qty}" inputmode="decimal" onchange="quoteEdited(this)" aria-label="Quantity">
+                        <input class="q-f q-unit" value="${escapeHtml(unit)}" list="quoteUnits" onchange="quoteEdited(this)" aria-label="Unit">
+                        <input class="q-f q-num q-rate" value="${isPct ? '' : item.rate}" ${isPct ? 'disabled placeholder="—"' : ''} inputmode="decimal" onchange="quoteEdited(this)" aria-label="Rate">
+                    </div>
+                    <span class="q-amt"></span>
+                    <button type="button" class="q-del no-print" onclick="quoteRemoveRow(this)" title="Remove item" aria-label="Remove item">×</button>
+                </div>`;
+        }
+
+        function renderQuoteSection(data, locked) {
+            const book = locked ? {} : readRateBook();
+            let mine = 0;
+            const items = (data.line_items || []).map(item => {
+                const saved = locked ? null : lookupRate(book, item.description, item.unit);
+                if (saved !== null && saved !== undefined) mine += 1;
+                return {
+                    ...item,
+                    rate: saved ?? item.rate,
+                    src: saved !== null && saved !== undefined ? 'mine' : 'ai',
+                    // Often-missed costs start unticked: the contractor decides.
+                    on: !item.often_missed,
+                };
+            });
+            let body = '';
+            let section = null;
+            for (const item of items) {
+                if (item.section !== section) {
+                    section = item.section;
+                    body += `<div class="q-sec"><span>${escapeHtml(section)}</span><span class="q-sec-total font-mono-num"></span></div>`;
+                }
+                body += quoteRowHtml(item, { locked });
+            }
+            const hidden = data.hidden || {};
+            const lockedCount = Number(hidden.line_items) || 0;
+            if (locked && lockedCount) {
+                body += Array.from({ length: Math.min(lockedCount, 6) }, (_, i) => `
+                    <div class="q-row q-locked" data-locked="true" aria-label="Locked item">
+                        <span class="q-c"></span>
+                        <div class="q-d"><div class="h-4 ${['w-3/4', 'w-2/3', 'w-4/5'][i % 3]} skeleton-line"></div></div>
+                        <div class="q-nums"></div>
+                        <span class="q-amt"><span class="inline-block h-4 w-16 skeleton-line"></span></span>
+                        <span></span>
+                    </div>`).join('');
+            }
+            const taxSaved = (() => { try { return localStorage.getItem(TAX_KEY) || '0'; } catch { return '0'; } })();
+            const taxSelect = `<select id="quoteTax" onchange="quoteEdited(this)" aria-label="Tax">${TAX_OPTIONS.map(([v, label]) => `<option value="${v}" ${v === taxSaved ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+            const totals = locked ? `
+                    <div class="q-totals">
+                        <div><span class="text-[var(--text-secondary)]">Subtotal</span><span class="inline-block h-4 w-24 skeleton-line"></span></div>
+                        <div class="grand"><span>Total</span><span class="inline-block h-5 w-28 skeleton-line"></span></div>
+                    </div>
+                    <p class="text-sm font-semibold text-[var(--text-primary)] mt-3 no-print">${lockedCount} more line item${lockedCount === 1 ? '' : 's'} ready${hidden.often_missed ? `, including ${hidden.often_missed} often-missed cost${hidden.often_missed === 1 ? '' : 's'}` : ''}. Unlock to see every item, the totals and the client message.</p>` : `
+                    <div class="q-totals">
+                        <div><span class="text-[var(--text-secondary)]">Items included</span><span id="quoteCount" class="font-mono-num"></span></div>
+                        <div><span class="text-[var(--text-secondary)]">Subtotal</span><span id="quoteSubtotal" class="font-mono-num"></span></div>
+                        <div><span class="text-[var(--text-secondary)]">${taxSelect}</span><span id="quoteTaxAmount" class="font-mono-num"></span></div>
+                        <div class="grand"><span>Total</span><span id="quoteTotal" class="font-mono-num"></span></div>
+                    </div>`;
+            const hint = locked ? '' : `
+                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.</span></div>`;
+            return `
+                <div class="scope-section-reveal q-section" style="animation-delay: 0.04s;">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight">Quote</h4>
+                    </div>
+                    ${hint}
+                    <div class="q-wrap" id="quoteItems">
+                        <div class="q-head"><span></span><span>Item</span><span class="r">Qty</span><span>Unit</span><span class="r">Rate</span><span class="r">Amount</span><span></span></div>
+                        ${body}
+                    </div>
+                    ${locked ? '' : '<button type="button" class="q-add no-print" onclick="quoteAddRow()">+ Add your own line item</button>'}
+                    ${totals}
+                    <datalist id="quoteUnits">${QUOTE_UNITS.map(u => `<option value="${u}"></option>`).join('')}</datalist>
+                </div>`;
+        }
+
+        function quoteRows() {
+            return Array.from(document.querySelectorAll('#quoteItems .q-row:not([data-locked])'));
+        }
+
+        function readQuoteRow(row) {
+            return {
+                on: row.dataset.on !== 'false',
+                description: row.querySelector('.q-desc')?.innerText.trim() || '',
+                qty: quoteNum(row.querySelector('.q-qty')?.value),
+                unit: (row.querySelector('.q-unit')?.value || 'each').trim(),
+                rate: quoteNum(row.querySelector('.q-rate')?.value),
+            };
+        }
+
+        // Works out every amount from the rows on screen and writes them back.
+        function computeQuote() {
+            const rows = quoteRows();
+            if (!rows.length) return null;
+            const items = rows.map(row => ({ row, ...readQuoteRow(row) }));
+            const base = items.filter(i => i.on && i.unit !== '%').reduce((sum, i) => sum + i.qty * i.rate, 0);
+            for (const i of items) i.amount = i.unit === '%' ? base * i.qty / 100 : i.qty * i.rate;
+            const subtotal = items.filter(i => i.on).reduce((sum, i) => sum + i.amount, 0);
+            const taxEl = document.getElementById('quoteTax');
+            const taxRate = Number(taxEl?.value) || 0;
+            const tax = Math.round(subtotal * taxRate * 100) / 100;
+            return { items, subtotal, taxRate, taxLabel: taxEl?.selectedOptions?.[0]?.text || 'No tax', tax, total: subtotal + tax };
+        }
+
+        function paymentScheduleFor(total) {
+            const split = document.getElementById('payment_split')?.value || '';
+            const parts = [...split.matchAll(/(\d+(?:\.\d+)?)%\s*([^/]*)/g)].map(m => ({ pct: Number(m[1]), label: m[2].trim() }));
+            if (!parts.length || Math.round(parts.reduce((s, p) => s + p.pct, 0)) !== 100) return null;
+            let left = Math.round(total * 100);
+            return parts.map((p, idx) => {
+                const cents = idx === parts.length - 1 ? left : Math.round(total * p.pct);
+                left -= cents;
+                const label = p.label ? p.label.charAt(0).toUpperCase() + p.label.slice(1) : `Payment ${idx + 1}`;
+                return `${label} (${p.pct}%): ${quoteMoney(cents / 100)}`;
+            });
+        }
+
+        function recalcQuote() {
+            const q = computeQuote();
+            if (!q) return;
+            for (const i of q.items) {
+                const amt = i.row.querySelector('.q-amt');
+                if (amt) amt.textContent = quoteMoney(i.amount);
+            }
+            if (!isUnlocked()) return;
+            document.querySelectorAll('#quoteItems .q-sec').forEach(sec => {
+                let sum = 0;
+                for (let el = sec.nextElementSibling; el && !el.classList.contains('q-sec'); el = el.nextElementSibling) {
+                    const found = q.items.find(i => i.row === el);
+                    if (found?.on) sum += found.amount;
+                }
+                const out = sec.querySelector('.q-sec-total');
+                if (out) out.textContent = quoteMoney(sum);
+            });
+            const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+            set('quoteCount', String(q.items.filter(i => i.on).length));
+            set('quoteSubtotal', quoteMoney(q.subtotal));
+            set('quoteTaxAmount', quoteMoney(q.tax));
+            set('quoteTotal', quoteMoney(q.total));
+            // The total becomes the job price used by the signing link, the
+            // print header and the text/email message.
+            const priceEl = document.getElementById('price');
+            if (priceEl) priceEl.value = quoteMoney(q.total);
+            const schedule = paymentScheduleFor(q.total);
+            const list = document.getElementById('list-milestones');
+            if (schedule && list && list.dataset.auto === 'true') {
+                list.innerHTML = schedule.map(text => `
+                        <li class="flex items-start gap-3" data-included="true">
+                            <span class="font-bold mt-0.5" style="color: var(--success);" aria-hidden="true">$</span>
+                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content p-1 -ml-1 flex-1 font-mono-num">${escapeHtml(text)}</span>
+                        </li>`).join('');
+            }
+        }
+
+        window.quoteEdited = (el) => {
+            if (!isUnlocked()) return;
+            const row = el.closest?.('.q-row');
+            if (el.type === 'checkbox' && row) {
+                row.dataset.on = String(el.checked);
+                el.toggleAttribute('checked', el.checked);
+                triggerHaptic(8);
+            } else if (el.id === 'quoteTax') {
+                Array.from(el.options).forEach(o => o.toggleAttribute('selected', o.selected));
+                try { localStorage.setItem(TAX_KEY, el.value); } catch {}
+            } else if (el.tagName === 'INPUT') {
+                if (el.classList.contains('q-num')) {
+                    const n = quoteNum(el.value);
+                    el.value = String(n);
+                }
+                // Keep the value in the markup so a refresh keeps the edit.
+                el.setAttribute('value', el.value);
+                if (row && el.classList.contains('q-rate')) {
+                    const item = readQuoteRow(row);
+                    rememberRate(item.description, item.unit, item.rate);
+                    row.dataset.src = 'mine';
+                    const tags = row.querySelector('.q-tags');
+                    tags?.querySelector('.q-pill.ai')?.remove();
+                    if (tags && !tags.querySelector('.q-pill.mine')) tags.insertAdjacentHTML('afterbegin', '<span class="q-pill mine">your rate</span>');
+                }
+            }
+            recalcQuote();
+            syncSavedScope();
+        };
+
+        window.quoteRemoveRow = (btn) => {
+            if (!isUnlocked()) return;
+            const row = btn.closest('.q-row');
+            const prev = row?.previousElementSibling;
+            const next = row?.nextElementSibling;
+            row?.remove();
+            // Drop a section heading that has nothing under it any more.
+            if (prev?.classList.contains('q-sec') && (!next || next.classList.contains('q-sec'))) prev.remove();
+            triggerHaptic(8);
+            recalcQuote();
+            syncSavedScope();
+        };
+
+        window.quoteAddRow = () => {
+            if (!isUnlocked()) return;
+            const wrap = document.getElementById('quoteItems');
+            if (!wrap) return;
+            let last = wrap.lastElementChild;
+            if (!last?.closest('.q-row') || wrap.querySelector('.q-sec:last-of-type')?.dataset.added !== 'true') {
+                wrap.insertAdjacentHTML('beforeend', '<div class="q-sec" data-added="true"><span>Added items</span><span class="q-sec-total font-mono-num"></span></div>');
+            }
+            wrap.insertAdjacentHTML('beforeend', quoteRowHtml({ description: 'New item', qty: 1, unit: 'each', rate: 0, src: 'mine' }));
+            const desc = wrap.lastElementChild.querySelector('.q-desc');
+            desc?.focus();
+            try { document.getSelection()?.selectAllChildren(desc); } catch {}
+            recalcQuote();
+            syncSavedScope();
+        };
+
+        function isQuoteShown() {
+            return Boolean(document.getElementById('quoteItems'));
+        }
+
+        function quoteAsText() {
+            const q = computeQuote();
+            if (!q) return '';
+            let text = 'QUOTE\n';
+            let section = null;
+            for (const el of document.querySelectorAll('#quoteItems .q-sec, #quoteItems .q-row:not([data-locked])')) {
+                if (el.classList.contains('q-sec')) { section = el.querySelector('span')?.textContent.trim(); continue; }
+                const i = q.items.find(x => x.row === el);
+                if (!i?.on) continue;
+                if (section) { text += `\n${section}\n`; section = null; }
+                const qty = i.unit === '%' ? `${i.qty}%` : `${i.qty} ${i.unit} × ${quoteMoney(i.rate)}`;
+                text += `• ${i.description}: ${qty} = ${quoteMoney(i.amount)}\n`;
+            }
+            text += `\nSubtotal: ${quoteMoney(q.subtotal)}\n`;
+            if (q.taxRate > 0) text += `${q.taxLabel}: ${quoteMoney(q.tax)}\n`;
+            text += `TOTAL (CAD): ${quoteMoney(q.total)}\n\n\n`;
+            return text;
+        }
+
         function renderResults(data) {
             const locked = data.locked !== false;
             const hidden = data.hidden || {};
@@ -2787,6 +3137,10 @@
             const e = data.exclusions?.length ? data.exclusions : (locked ? [] : ["No exclusions specified."]);
             const p = data.payment_milestones?.length ? data.payment_milestones : (locked ? [] : ["No milestones specified."]);
             const msg = data.client_message || "No message generated.";
+            const isQuote = Array.isArray(data.line_items) && data.line_items.length > 0;
+            // A quote's payment schedule is worked out from the total and the
+            // payment split (custom splits keep the AI's milestones).
+            const autoSchedule = isQuote && !locked && Boolean(paymentScheduleFor(100));
             // Placeholders for the parts the server kept back. No real text is in them.
             const lockedRows = (count, widths = ['w-11/12', 'w-3/4', 'w-4/5', 'w-2/3']) => Array.from({ length: Math.min(Number(count) || 0, 8) }, (_, i) => `
                         <li class="flex items-start gap-3" data-locked="true" aria-label="Locked item">
@@ -2814,6 +3168,7 @@
                     </div>
                 </div>
 
+                ${isQuote ? renderQuoteSection(data, locked) : `
                 <div class="scope-section-reveal" style="animation-delay: 0.04s;">
                     <div class="flex items-center justify-between mb-4">
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight">Included Deliverables</h4>
@@ -2827,6 +3182,7 @@
                         </li>`).join('')}${locked ? lockedRows(hidden.deliverables) : ''}
                     </ul>
                 </div>
+                `}
 
                 <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.10s;">
                     <div class="flex items-center justify-between mb-4">
@@ -2844,10 +3200,10 @@
 
                 <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.16s;">
                     <div class="flex items-center justify-between mb-4">
-                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--success);"></span> Payment Milestones</h4>
-                        <button type="button" onclick="addCustomItem('list-milestones', '$', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--success);">+ Add Milestone</button>
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--success);"></span> ${autoSchedule ? 'Payment Schedule' : 'Payment Milestones'}</h4>
+                        ${autoSchedule ? '' : `<button type="button" onclick="addCustomItem('list-milestones', '$', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--success);">+ Add Milestone</button>`}
                     </div>
-                    <ul id="list-milestones" class="space-y-3">
+                    <ul id="list-milestones" class="space-y-3" data-auto="${autoSchedule}">
                         ${p.map(item => `
                         <li class="flex items-start gap-3" data-included="true">
                             <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--success);" title="Click to toggle item">$</button> 
@@ -2879,6 +3235,7 @@
             if (msgEl) {
                 msgEl.dataset.originalMessage = msgEl.innerText;
             }
+            if (isQuote) recalcQuote();
             updateScopeMetrics();
         }
 
@@ -2909,9 +3266,10 @@
                 text += `CONTRACT TOTAL\nOriginal contract: ${contractTotals.original}\nThis change order: ${contractTotals.change}\nNew contract total: ${contractTotals.total}\n\n\n`;
             }
 
+            if (isQuoteShown()) text += quoteAsText();
             text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
             text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
-            text += extractList("PAYMENT MILESTONES", "list-milestones", "$");
+            text += extractList(document.getElementById('list-milestones')?.dataset.auto === 'true' ? "PAYMENT SCHEDULE" : "PAYMENT MILESTONES", "list-milestones", "$");
 
             const msgElement = document.getElementById('editable-message');
             if (msgElement) {
@@ -2964,12 +3322,14 @@
             const sigLines = formatContractorSignatureLines();
             const firstSigLine = sigLines ? sigLines.split('\n')[0] : '';
             if (titleEl) {
-                const baseTitle = modeVal === 'Change Order' ? 'Change Order Agreement' : 'Scope of Work';
+                const baseTitle = modeVal === 'Change Order' ? 'Change Order Agreement' : (isQuoteShown() ? 'Quote' : 'Scope of Work');
                 titleEl.textContent = firstSigLine ? `${baseTitle} — ${firstSigLine}` : baseTitle;
             }
             if (dateEl) dateEl.textContent = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
             if (clientEl) clientEl.textContent = clientVal ? `Client / Project: ${clientVal}` : '';
             if (rateEl) rateEl.textContent = rateVal || '—';
+            const rateLabel = document.getElementById('printDocRateLabel');
+            if (rateLabel) rateLabel.textContent = isQuoteShown() ? 'Total' : 'Rate';
             if (timelineEl) timelineEl.textContent = timelineVal || '—';
             if (splitEl) splitEl.textContent = splitVal || '—';
             const totals = getContractTotals();
@@ -3009,7 +3369,7 @@
             const isChange = document.getElementById('mode')?.value === 'Change Order';
             const clientVal = (document.getElementById('client_name')?.value || '').trim();
             const business = (getContractorProfile().profileCompany || '').trim();
-            const subjectText = `${isChange ? 'Change order' : 'Scope of work'}${clientVal ? ` — ${clientVal}` : ''}${business ? ` | ${business}` : ''}`;
+            const subjectText = `${isChange ? 'Change order' : (isQuoteShown() ? 'Quote' : 'Scope of work')}${clientVal ? ` — ${clientVal}` : ''}${business ? ` | ${business}` : ''}`;
             const subject = encodeURIComponent(subjectText);
             const body = encodeURIComponent(finalDoc);
             window.location.href = `mailto:?subject=${subject}&body=${body}`;
@@ -3064,7 +3424,7 @@
             const isChange = document.getElementById('mode')?.value === 'Change Order';
             const price = (document.getElementById('price')?.value || '').trim();
             const timeline = (document.getElementById('timeline')?.value || '').trim();
-            const what = isChange ? 'change order' : 'scope of work';
+            const what = isChange ? 'change order' : (isQuoteShown() ? 'quote' : 'scope of work');
             const facts = [price, timeline].filter(Boolean).join(', ');
             return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You can read and sign it here: ${activeApproval?.url || ''}`;
         }
@@ -3112,7 +3472,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
                     body: JSON.stringify({
-                        title: mode === 'Change Order' ? 'Change order' : 'Scope of work',
+                        title: mode === 'Change Order' ? 'Change order' : (isQuoteShown() ? 'Quote' : 'Scope of work'),
                         mode,
                         clientName,
                         price: document.getElementById('price')?.value || '',
