@@ -45,7 +45,9 @@ export default async (request, context) => {
         const approvals = getStore({ name: 'approvals', consistency: 'strong' });
         const index = getStore({ name: 'approvals-by-owner', consistency: 'strong' });
         const owned = await index.get(ownerKey(user.email), { type: 'json' });
+        const jobLinks = getStore({ name: 'job-links', consistency: 'strong' });
         for (const id of owned?.ids || []) {
+            await jobLinks.delete(id);
             const doc = await approvals.get(id, { type: 'json' });
             if (doc && doc.owner === user.email) {
                 await approvals.setJSON(id, {
@@ -58,6 +60,12 @@ export default async (request, context) => {
             }
         }
         await index.delete(ownerKey(user.email));
+        // Invoices hold the contractor's details: remove them.
+        const invoices = getStore({ name: 'invoices', consistency: 'strong' });
+        const invoiceIndex = getStore({ name: 'invoices-by-owner', consistency: 'strong' });
+        const sentInvoices = await invoiceIndex.get(ownerKey(user.email), { type: 'json' });
+        for (const id of sentInvoices?.ids || []) await invoices.delete(id);
+        await invoiceIndex.delete(ownerKey(user.email));
         await entitlementStore().delete(encodeURIComponent(user.email));
         await deleteAllScopes(user.id);
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="light">
+<html lang="en" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -34,7 +34,7 @@
     </script>
     <link rel="manifest" href="/manifest.json">
     <script src="/metrics.js" defer></script>
-    <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
+    <meta name="theme-color" id="themeColorMeta" content="#0D0F12">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -42,13 +42,11 @@
     <link rel="apple-touch-icon" href="/icon-192.png">
     <script>
         // Pick the theme before the page paints: a saved choice wins; otherwise
-        // phones and tablets open in dark mode and computers in light mode.
+        // everyone opens in dark mode. The Light Mode button switches and is remembered.
         (function () {
             var saved = null;
             try { saved = localStorage.getItem('scopeShieldTheme'); } catch (e) {}
-            var isPhone = window.matchMedia('(max-width: 767px)').matches ||
-                (window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820);
-            var theme = (saved === 'dark' || saved === 'light') ? saved : (isPhone ? 'dark' : 'light');
+            var theme = saved === 'light' ? 'light' : 'dark';
             document.documentElement.className = theme;
             // The iOS / Android shells add "ScopeShieldApp" to their user agent.
             if (/ScopeShieldApp/i.test(navigator.userAgent)) document.documentElement.classList.add('native-app');
@@ -739,6 +737,34 @@
         @keyframes statusPulse { 0% { box-shadow: 0 0 0 0 var(--accent-soft); } 100% { box-shadow: 0 0 0 10px transparent; } }
         .approval-link { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px dashed var(--border-color); font-size: 0.75rem; overflow-wrap: anywhere; color: var(--text-secondary); }
 
+        /* ===== Jobs, linked change orders, invoices ===== */
+        #emptyState.has-jobs { justify-content: flex-start; overflow-y: auto; }
+        .job-card { padding: 16px; border-radius: 18px; border: 1px solid var(--border-color); background: var(--bg-surface); text-align: left; }
+        .job-card + .job-card { margin-top: 12px; }
+        .job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+        .job-name { font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+        .job-meta { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+        .job-lines { margin-top: 10px; display: grid; gap: 4px; font-size: 0.875rem; }
+        .job-lines > div { display: flex; justify-content: space-between; gap: 12px; }
+        .job-lines .muted { color: var(--text-secondary); }
+        .job-lines .grand { font-weight: 800; padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--border-color); }
+        .job-tag { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 2px 6px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+        .job-tag.ok { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+        .job-tag.wait { color: var(--accent); background: var(--accent-soft); }
+        .job-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .job-actions .tool-btn { justify-content: center; min-height: 44px; }
+        .job-invoices { margin-top: 10px; font-size: 0.75rem; color: var(--text-secondary); display: grid; gap: 2px; }
+        .job-invoices a { color: var(--accent); font-weight: 700; text-decoration: underline; }
+        .job-pick { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border-color); background: var(--bg-surface); text-align: left; cursor: pointer; transition: border-color .2s ease, transform .2s ease; }
+        .job-pick:hover { border-color: var(--accent); }
+        .job-pick:active { transform: scale(.98); }
+        .job-pick + .job-pick { margin-top: 8px; }
+        .linked-job { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 0.8125rem; }
+        .linked-job strong { color: var(--text-primary); }
+        .linked-job button { font-weight: 700; color: var(--accent); text-decoration: underline; cursor: pointer; white-space: nowrap; }
+        .inv-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.875rem; padding: 4px 0; }
+        .inv-row.grand { font-weight: 800; font-size: 1rem; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 8px; }
+
         /* Phone layout: compact header, icon buttons, thumb-reach Generate button */
         @media (max-width: 767px) {
             body { padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); }
@@ -910,6 +936,85 @@
     </div>
 
 
+    <!-- Jobs: every quote the client signed, with its change orders and invoices -->
+    <div id="jobsModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="jobsTitle" onclick="if (event.target === this) closeJobs()">
+        <div class="modal-card surface-card" style="max-width: 34rem">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="jobsTitle" class="text-xl font-extrabold tracking-tight">Jobs</h3>
+                    <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-1">Every quote your client signed becomes a job. Add change orders to it and invoice it in one tap. <a href="/help/#jobs" target="_blank" class="underline">How it works</a></p>
+                </div>
+                <button type="button" onclick="closeJobs()" class="tool-btn" aria-label="Close">✕</button>
+            </div>
+            <div id="jobsList" class="mt-4"></div>
+        </div>
+    </div>
+
+    <!-- Change order: which job is it for? -->
+    <div id="jobPickerModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="jobPickerTitle" onclick="if (event.target === this) chooseJob(null)">
+        <div class="modal-card surface-card">
+            <h3 id="jobPickerTitle" class="text-xl font-extrabold tracking-tight">Which job is this for?</h3>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-1">We'll fill in the client and the contract total for you.</p>
+            <div id="jobPickerList" class="mt-4"></div>
+            <button type="button" class="job-pick mt-2" onclick="chooseJob(null)" style="margin-top: 8px">
+                <span><span class="font-bold block">Not in ScopeShield</span><span class="text-xs text-[var(--text-secondary)]">A job you quoted somewhere else. Type the original amount yourself.</span></span>
+                <span aria-hidden="true">→</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- One-tap invoice from a signed job -->
+    <div id="invoiceModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="invoiceTitle" onclick="if (event.target === this) closeInvoice()">
+        <div class="modal-card surface-card" style="max-width: 32rem">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="invoiceTitle" class="text-xl font-extrabold tracking-tight">Invoice</h3>
+                    <p id="invoiceSub" class="text-sm text-[var(--text-secondary)] mt-1"></p>
+                </div>
+                <button type="button" onclick="closeInvoice()" class="tool-btn" aria-label="Close">✕</button>
+            </div>
+            <div id="invoiceForm">
+                <div id="invoiceLines" class="mt-4"></div>
+                <p id="invoicePending" class="text-xs text-[var(--text-secondary)] mt-2" hidden></p>
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <div>
+                        <label for="invoicePaid">Already paid</label>
+                        <input type="text" id="invoicePaid" inputmode="decimal" class="input-field font-mono-num" oninput="syncInvoiceBalance()">
+                        <p class="text-[11px] text-[var(--text-secondary)] mt-1">Deposit or payments so far</p>
+                    </div>
+                    <div>
+                        <label for="invoiceDue">Due</label>
+                        <select id="invoiceDue" class="input-field cursor-pointer">
+                            <option value="0">On receipt</option>
+                            <option value="7">In 7 days</option>
+                            <option value="14" selected>In 14 days</option>
+                            <option value="30">In 30 days</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="inv-row grand"><span>Balance owing</span><span id="invoiceBalance" class="font-mono-num"></span></div>
+                <label for="invoiceNote" class="mt-3">How to pay (optional)</label>
+                <textarea id="invoiceNote" rows="2" maxlength="600" placeholder="e.g. E-transfer to pay@yourcompany.com, or cheque to Apex Electric" class="input-field resize-none"></textarea>
+                <button type="button" id="invoiceCreateBtn" onclick="createInvoice()" class="w-full dropbox-blue font-semibold py-3.5 px-4 rounded-[12px] mt-4 cursor-pointer">Create invoice</button>
+                <p id="invoiceError" role="alert" class="text-sm font-semibold mt-2" style="color: var(--danger);"></p>
+            </div>
+            <div id="invoiceDone" hidden>
+                <div class="approval-panel is-approved mt-4" style="margin-bottom: 0">
+                    <p class="approval-state" id="invoiceDoneTitle"></p>
+                    <p class="text-sm text-[var(--text-secondary)] mt-1" id="invoiceDoneDetail"></p>
+                    <div class="approval-link"><span id="invoiceDoneUrl" class="font-mono-num"></span></div>
+                    <div class="grid grid-cols-2 gap-2 mt-3">
+                        <button type="button" onclick="textInvoiceLink()" class="tool-btn tool-primary justify-center">Text to client</button>
+                        <button type="button" onclick="shareInvoiceLink()" class="tool-btn justify-center">Share / email</button>
+                        <button type="button" onclick="copyInvoiceLink()" class="tool-btn justify-center">Copy link</button>
+                        <button type="button" onclick="openInvoicePdf()" class="tool-btn justify-center">Open PDF</button>
+                    </div>
+                </div>
+            </div>
+            <div id="invoicePast" class="job-invoices mt-4" hidden></div>
+        </div>
+    </div>
+
     <!-- Quick-Add & Scope Controls Drawer -->
     <div id="quickDrawerBackdrop" class="no-print" hidden onclick="closeQuickDrawer()">
         <aside id="quickDrawerPanel" data-nosnippet class="w-full max-w-md h-full p-6 md:p-8 flex flex-col justify-between overflow-y-auto" onclick="event.stopPropagation()">
@@ -993,6 +1098,15 @@
                 </div>
 
                 <div class="subtle-box p-4 space-y-2">
+                    <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Jobs &amp; invoices</p>
+                    <p class="text-sm text-[var(--text-primary)] leading-relaxed">Signed quotes become jobs. Add change orders to them and invoice in one tap.</p>
+                    <div class="flex flex-wrap gap-3">
+                        <button type="button" onclick="closeQuickDrawer(); openJobs();" class="text-sm font-bold dropbox-text cursor-pointer underline">Open jobs</button>
+                        <a href="/help/" target="_blank" class="text-sm font-bold dropbox-text underline">How it works</a>
+                    </div>
+                </div>
+
+                <div class="subtle-box p-4 space-y-2">
                     <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">AI data sharing</p>
                     <p id="aiConsentStatus" class="text-sm text-[var(--text-primary)]"></p>
                     <button type="button" id="aiConsentToggle" onclick="toggleAiConsent()" class="text-sm font-bold dropbox-text cursor-pointer underline"></button>
@@ -1071,6 +1185,10 @@
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>
                     <span class="btn-label">Tools</span>
                 </button>
+                <button type="button" id="jobsBtn" onclick="openJobs()" aria-label="Jobs and invoices" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2 hover-lift cursor-pointer">
+                    <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                    <span class="btn-label">Jobs</span>
+                </button>
                 <button type="button" id="newScopeBtn" onclick="startNewScope()" aria-label="New scope" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
                     <span class="btn-label">New Scope</span>
@@ -1141,6 +1259,10 @@
                         <div class="segmented no-print" role="group" aria-label="Document type">
                             <button type="button" data-set-mode="Change Order" aria-pressed="false">Change order</button>
                             <button type="button" data-set-mode="New Scope" aria-pressed="true">New job scope</button>
+                        </div>
+                        <div id="linkedJobBox" class="linked-job no-print" hidden aria-live="polite">
+                            <span>For job: <strong id="linkedJobName"></strong><br><span class="text-[var(--text-secondary)]">Contract so far <strong id="linkedJobTotal" class="font-mono-num"></strong></span></span>
+                            <button type="button" onclick="pickJobForChangeOrder()">Change</button>
                         </div>
                         <select id="mode" class="sr-only" required tabindex="-1" aria-hidden="true">
                             <option value="New Scope">New Scope of Work</option>
@@ -1274,6 +1396,14 @@
                     <h3 class="text-2xl font-bold tracking-tight text-[var(--text-primary)] mb-2">Awaiting Input</h3>
                     <p class="text-[var(--text-secondary)] max-w-md">Your structured deliverables, out-of-scope boundaries, milestones, and client message will appear here.</p>
 
+                    <div id="jobsPeek" class="mt-6 w-full max-w-xl text-left no-print" hidden>
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Your signed jobs</span>
+                            <button type="button" onclick="openJobs()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">All jobs →</button>
+                        </div>
+                        <div id="jobsPeekList"></div>
+                    </div>
+
                     <div id="sampleShowcase" class="mt-6 w-full max-w-xl text-left subtle-box p-4 no-print">
                         <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b">
                             <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before &amp; After Preview</span>
@@ -1388,6 +1518,11 @@
                         </div>
                     </div>
 
+                    <div id="approvalJobActions" class="job-actions no-print" hidden style="margin: -4px 0 16px">
+                        <button type="button" id="approvalAddCoBtn" class="tool-btn">+ Add change order</button>
+                        <button type="button" id="approvalInvoiceBtn" class="tool-btn tool-primary">Invoice</button>
+                    </div>
+
                     <!-- Unlock panel shown under a locked preview -->
                     <div id="paywallOverlay" class="hidden z-10 flex flex-col items-center p-4 md:p-5 pt-10 no-print">
                         <div class="surface-card p-6 max-w-sm w-full text-center space-y-4">
@@ -1431,7 +1566,7 @@
 
         <footer class="mt-16 border-t pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
             <p>ScopeShield &copy; 2026 &middot; Need help or billing support? <a href="mailto:support@getscopeshield.app" class="font-bold text-[var(--text-primary)] underline">support@getscopeshield.app</a></p>
-            <p class="mt-2 md:mt-0"><a href="/change-order-template/" class="underline">Change order template</a> &middot; <a href="/extra-work-outside-scope/" class="underline">Extra work guide</a> &middot; <a href="/privacy" class="underline">Privacy</a> &middot; <a href="/terms" class="underline">Terms</a> &middot; Not legal advice. Always review before sending.</p>
+            <p class="mt-2 md:mt-0"><a href="/help/" class="underline">How it works</a> &middot; <a href="/change-order-template/" class="underline">Change order template</a> &middot; <a href="/extra-work-outside-scope/" class="underline">Extra work guide</a> &middot; <a href="/privacy" class="underline">Privacy</a> &middot; <a href="/terms" class="underline">Terms</a> &middot; Not legal advice. Always review before sending.</p>
         </footer>
     </div>
 
@@ -1828,6 +1963,7 @@
                 const { item } = await response.json();
                 if (!response.ok || !item) throw new Error();
                 const set = (fieldId, value) => { const el = document.getElementById(fieldId); if (el && typeof value === 'string' && value) el.value = value; };
+                localStorage.removeItem('scopeShieldLinkedJob');
                 set('mode', item.mode); set('client_name', item.clientName); set('price', item.price);
                 set('timeline', item.timeline); set('payment_split', item.paymentSplit); set('language', item.language); set('tone', item.tone);
                 saveFormDraft();
@@ -2129,6 +2265,7 @@
                 btnTextEl.textContent = isChange ? 'Build change order' : 'Build scope';
             }
             if (typeof syncScopeAllowance === 'function') syncScopeAllowance();
+            if (typeof syncLinkedJobUi === 'function') syncLinkedJobUi();
             const totals = getContractTotals();
             const totalsEl = document.getElementById('contractTotals');
             if (totalsEl) {
@@ -2147,6 +2284,11 @@
             if (modeBtn) {
                 document.getElementById('mode').value = modeBtn.dataset.setMode;
                 triggerHaptic(8);
+                if (modeBtn.dataset.setMode === 'Change Order') {
+                    if (typeof askWhichJobIfAny === 'function') askWhichJobIfAny();
+                } else if (typeof setLinkedJob === 'function' && readLinkedJob()) {
+                    setLinkedJob(null);
+                }
                 saveFormDraft();
             } else if (splitBtn) {
                 document.getElementById('payment_split').value = splitBtn.dataset.split;
@@ -2570,6 +2712,7 @@
             if (scopeStorageKey) sessionStorage.removeItem(scopeStorageKey);
             sessionStorage.removeItem(GUEST_SCOPE_KEY);
             clearSavedDraft({ resetFields: true });
+            if (typeof setLinkedJob === 'function') { localStorage.removeItem(LINKED_JOB_KEY); syncLinkedJobUi(); }
             generatedContent.innerHTML = '';
             resultLocked = true;
             clearApproval();
@@ -3498,6 +3641,15 @@
             if (!panel) return;
             panel.hidden = !activeApproval;
             if (sendBtn) sendBtn.hidden = Boolean(activeApproval);
+            const jobActions = document.getElementById('approvalJobActions');
+            const jobId = activeApproval?.status === 'approved' ? (activeApproval.mode === 'Change Order' ? activeApproval.jobId : activeApproval.id) : null;
+            if (jobActions) {
+                jobActions.hidden = !jobId;
+                if (jobId) {
+                    document.getElementById('approvalAddCoBtn').onclick = () => window.startJobChangeOrder(jobId);
+                    document.getElementById('approvalInvoiceBtn').onclick = () => window.openInvoice(jobId);
+                }
+            }
             if (!activeApproval) return;
             const approved = activeApproval.status === 'approved';
             panel.classList.toggle('is-approved', approved);
@@ -3563,6 +3715,7 @@
                     body: JSON.stringify({
                         title: mode === 'Change Order' ? 'Change order' : (isQuoteShown() ? 'Quote' : 'Scope of work'),
                         mode,
+                        jobId: mode === 'Change Order' ? (readLinkedJob()?.id || undefined) : undefined,
                         clientName,
                         price: document.getElementById('price')?.value || '',
                         timeline: document.getElementById('timeline')?.value || '',
@@ -3574,7 +3727,7 @@
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
-                activeApproval = { id: data.id, url: data.url, status: 'pending' };
+                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null };
                 sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                 triggerHaptic(16);
                 renderApprovalPanel();
@@ -3627,6 +3780,7 @@
                     triggerHaptic(30);
                     showToast(`${match.approval?.name || 'Your client'} signed it`, 'success');
                     notifySigned(match.approval?.name);
+                    if (typeof fetchJobs === 'function') fetchJobs(true);
                 } else if (manual) {
                     showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
                 }
@@ -3676,6 +3830,302 @@
                 list.innerHTML = '<li class="text-[var(--text-secondary)]">Could not load signatures right now.</li>';
             }
         };
+
+        // ---- Jobs: signed quotes, linked change orders, one-tap invoices ----
+        // Everything here is read from /api/jobs: the server works out which
+        // quotes are signed, which change orders belong to them and the totals.
+        var LINKED_JOB_KEY = 'scopeShieldLinkedJob';
+        var INVOICE_NOTE_KEY = 'scopeShieldInvoiceNote';
+        var jobsCache = null;
+        var jobsLoading = null;
+        var invoiceJob = null;
+        var lastInvoice = null;
+
+        var fmtCents = (cents, symbol = '$') => {
+            const n = (Number(cents) || 0) / 100;
+            const hasCents = Math.round(Math.abs(Number(cents) || 0)) % 100 !== 0;
+            return symbol + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+        };
+        var shortDate = iso => { try { return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch { return ''; } };
+        var jobName = job => job.clientName || (job.title && job.title !== 'Scope of work' ? job.title : 'Signed quote');
+
+        async function fetchJobs(force = false) {
+            if (!currentAccess.signedIn) return [];
+            if (jobsCache && !force) return jobsCache;
+            if (jobsLoading) return jobsLoading;
+            jobsLoading = (async () => {
+                try {
+                    const response = await fetch('/api/jobs', { headers: await authHeaders(), cache: 'no-store' });
+                    if (!response.ok) throw new Error();
+                    const { jobs = [] } = await response.json();
+                    jobsCache = jobs;
+                } catch {
+                    jobsCache = jobsCache || null;
+                }
+                jobsLoading = null;
+                renderJobsPeek();
+                return jobsCache || [];
+            })();
+            return jobsLoading;
+        }
+
+        function jobCardHtml(job) {
+            const id = escapeHtml(job.id);
+            const sym = job.symbol || '$';
+            let lines = `<div><span>Original quote</span><span class="font-mono-num">${job.originalCents === null ? '—' : fmtCents(job.originalCents, sym)}</span></div>`;
+            for (const co of job.changeOrders || []) {
+                const signed = co.status === 'approved';
+                lines += `<div class="${signed ? '' : 'muted'}"><span>${co.number ? `Change order ${co.number}` : 'Change order'}<span class="job-tag ${signed ? 'ok' : 'wait'}">${signed ? 'Signed' : 'Waiting'}</span></span><span class="font-mono-num">+${escapeHtml(co.amountCents === null ? (co.price || '—') : fmtCents(co.amountCents, sym))}</span></div>`;
+            }
+            lines += `<div class="grand"><span>Contract total</span><span class="font-mono-num">${escapeHtml(job.contractTotal)}</span></div>`;
+            if (job.pendingCents > 0) lines += `<div class="muted" style="font-size: 0.75rem"><span>Waiting for signature (not in total)</span><span class="font-mono-num">${fmtCents(job.pendingCents, sym)}</span></div>`;
+            const invoices = (job.invoices || []).slice(0, 3).map(inv => `<span>${escapeHtml(inv.number)} · ${escapeHtml(inv.balance)} owing · <a href="${escapeHtml(inv.url)}" target="_blank" rel="noopener">Open</a></span>`).join('');
+            return `<div class="job-card">
+                <div class="job-head"><span class="job-name">${escapeHtml(jobName(job))}</span><span class="job-meta">Signed ${escapeHtml(shortDate(job.signedAt))} · <a href="${escapeHtml(job.url)}" target="_blank" rel="noopener" class="underline">Quote</a></span></div>
+                <div class="job-lines">${lines}</div>
+                <div class="job-actions">
+                    <button type="button" class="tool-btn" onclick="startJobChangeOrder('${id}')">+ Add change order</button>
+                    <button type="button" class="tool-btn tool-primary" onclick="openInvoice('${id}')">Invoice</button>
+                </div>
+                ${invoices ? `<div class="job-invoices">${invoices}</div>` : ''}
+            </div>`;
+        }
+
+        function renderJobsPeek() {
+            const peek = document.getElementById('jobsPeek');
+            const list = document.getElementById('jobsPeekList');
+            if (!peek || !list) return;
+            const jobs = currentAccess.signedIn ? (jobsCache || []) : [];
+            peek.hidden = !jobs.length;
+            list.innerHTML = jobs.slice(0, 2).map(jobCardHtml).join('');
+            // With jobs to show, the welcome panel scrolls from the top and skips the sample.
+            const empty = document.getElementById('emptyState');
+            empty?.classList.toggle('has-jobs', Boolean(jobs.length));
+            const sample = document.getElementById('sampleShowcase');
+            if (sample && jobs.length) sample.hidden = true;
+        }
+
+        window.openJobs = async () => {
+            const list = document.getElementById('jobsList');
+            document.getElementById('jobsModal').hidden = false;
+            triggerHaptic(8);
+            if (!currentAccess.signedIn) {
+                list.innerHTML = '<p class="text-sm text-[var(--text-secondary)]">Sign in to see your jobs.</p>';
+                return;
+            }
+            if (!jobsCache) list.innerHTML = '<p class="text-sm text-[var(--text-secondary)]">Loading…</p>';
+            else list.innerHTML = jobsCache.map(jobCardHtml).join('');
+            const jobs = await fetchJobs(true);
+            if (document.getElementById('jobsModal').hidden) return;
+            list.innerHTML = jobs.length
+                ? jobs.map(jobCardHtml).join('')
+                : '<div class="subtle-box p-4 text-sm leading-relaxed"><p class="font-bold">No signed jobs yet</p><p class="text-[var(--text-secondary)] mt-1">Build a quote with <strong>New job scope</strong>, then tap <strong>Send for signature</strong>. When your client signs, the job shows up here with buttons to add change orders and invoice it.</p></div>';
+        };
+        window.closeJobs = () => { document.getElementById('jobsModal').hidden = true; };
+
+        // --- Linking a change order to a job ---
+        function readLinkedJob() {
+            try { return JSON.parse(localStorage.getItem('scopeShieldLinkedJob') || 'null'); } catch { return null; }
+        }
+
+        function syncLinkedJobUi() {
+            const link = readLinkedJob();
+            const isChange = document.getElementById('mode')?.value === 'Change Order';
+            const box = document.getElementById('linkedJobBox');
+            const original = document.getElementById('original_contract');
+            if (box) box.hidden = !(link && isChange);
+            if (link && isChange) {
+                document.getElementById('linkedJobName').textContent = link.name;
+                document.getElementById('linkedJobTotal').textContent = link.contractTotal;
+            }
+            if (original) original.readOnly = Boolean(link && isChange);
+        }
+
+        function setLinkedJob(job) {
+            if (!job) {
+                localStorage.removeItem(LINKED_JOB_KEY);
+                const original = document.getElementById('original_contract');
+                if (original?.readOnly) { original.readOnly = false; original.value = ''; }
+            } else {
+                const link = { id: job.id, name: jobName(job), contractTotal: job.contractTotal };
+                localStorage.setItem(LINKED_JOB_KEY, JSON.stringify(link));
+                document.getElementById('mode').value = 'Change Order';
+                const client = document.getElementById('client_name');
+                if (client && job.clientName) client.value = job.clientName;
+                const original = document.getElementById('original_contract');
+                if (original) original.value = job.contractTotal;
+            }
+            saveFormDraft();
+            syncLinkedJobUi();
+        }
+
+        window.startJobChangeOrder = async (jobId) => {
+            const jobs = await fetchJobs();
+            const job = jobs.find(j => j.id === jobId);
+            if (!job) { showToast('Could not find that job. Try again.', 'error'); return; }
+            if (!resultsWrapper.classList.contains('hidden') && typeof window.startNewScope === 'function') window.startNewScope();
+            setLinkedJob(job);
+            const notes = document.getElementById('notes');
+            if (notes) notes.value = '';
+            const price = document.getElementById('price');
+            if (price) price.value = '';
+            saveFormDraft();
+            closeJobs();
+            closeInvoice();
+            triggerHaptic(10);
+            showToast(`Change order for ${jobName(job)}. Say what changed.`, 'success');
+            notes?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            setTimeout(() => notes?.focus(), 350);
+        };
+
+        window.pickJobForChangeOrder = async () => {
+            const jobs = await fetchJobs();
+            if (!jobs.length) return;
+            const list = document.getElementById('jobPickerList');
+            list.innerHTML = jobs.slice(0, 8).map(job => `<button type="button" class="job-pick" onclick="chooseJob('${escapeHtml(job.id)}')">
+                <span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(jobName(job))}</span><span class="text-xs text-[var(--text-secondary)]">Signed ${escapeHtml(shortDate(job.signedAt))} · ${(job.changeOrders || []).length} change order${(job.changeOrders || []).length === 1 ? '' : 's'}</span></span>
+                <span class="font-mono-num font-bold">${escapeHtml(job.contractTotal)}</span>
+            </button>`).join('');
+            document.getElementById('jobPickerModal').hidden = false;
+        };
+
+        window.chooseJob = (jobId) => {
+            document.getElementById('jobPickerModal').hidden = true;
+            const job = jobId ? (jobsCache || []).find(j => j.id === jobId) : null;
+            setLinkedJob(job);
+            triggerHaptic(8);
+            if (job) showToast(`Linked to ${jobName(job)}`, 'success');
+        };
+
+        // Tapping "Change order" asks which job, but only if there are jobs to pick.
+        async function askWhichJobIfAny() {
+            if (!currentAccess.signedIn || readLinkedJob()) return;
+            const jobs = await fetchJobs();
+            if (jobs.length && document.getElementById('mode')?.value === 'Change Order') window.pickJobForChangeOrder();
+        }
+
+        // --- Invoices ---
+        function depositGuess(job) {
+            const pct = Number((String(job.paymentSplit || '').match(/^(\d{1,3})%\s*Upfront/i) || [])[1]);
+            if (!pct || !job.originalCents) return 0;
+            return Math.round(job.originalCents * Math.min(pct, 100) / 100);
+        }
+
+        function invoiceSubtotal(job) {
+            return (job.originalCents || 0) + (job.changeOrders || []).filter(c => c.status === 'approved').reduce((sum, c) => sum + (c.amountCents || 0), 0);
+        }
+
+        window.syncInvoiceBalance = () => {
+            if (!invoiceJob) return;
+            const subtotal = invoiceSubtotal(invoiceJob);
+            const paid = Math.min(Math.round((parseMoney(document.getElementById('invoicePaid').value) || 0) * 100), subtotal);
+            document.getElementById('invoiceBalance').textContent = fmtCents(subtotal - paid, invoiceJob.symbol);
+        };
+
+        window.openInvoice = async (jobId) => {
+            if (!currentAccess.signedIn) { showToast('Sign in to make invoices', 'error'); window.focusAccountSignIn('signin'); return; }
+            const jobs = await fetchJobs(true);
+            const job = jobs.find(j => j.id === jobId);
+            if (!job) { showToast('Invoices start from a quote your client has signed', 'error'); return; }
+            invoiceJob = job;
+            lastInvoice = null;
+            const sym = job.symbol || '$';
+            document.getElementById('invoiceTitle').textContent = `Invoice · ${jobName(job)}`;
+            document.getElementById('invoiceSub').textContent = 'Amounts come from what your client signed.';
+            let rows = `<div class="inv-row"><span>Original quote</span><span class="font-mono-num">${fmtCents(job.originalCents || 0, sym)}</span></div>`;
+            const signed = (job.changeOrders || []).filter(c => c.status === 'approved');
+            for (const co of signed) rows += `<div class="inv-row"><span>${co.number ? `Change order ${co.number}` : 'Change order'}</span><span class="font-mono-num">+${fmtCents(co.amountCents || 0, sym)}</span></div>`;
+            rows += `<div class="inv-row" style="font-weight: 700; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 8px"><span>Contract total</span><span class="font-mono-num">${fmtCents(invoiceSubtotal(job), sym)}</span></div>`;
+            document.getElementById('invoiceLines').innerHTML = rows;
+            const waiting = (job.changeOrders || []).length - signed.length;
+            const pending = document.getElementById('invoicePending');
+            pending.hidden = !waiting;
+            pending.textContent = waiting ? `${waiting} change order${waiting === 1 ? ' is' : 's are'} still waiting for a signature and ${waiting === 1 ? "isn't" : "aren't"} included.` : '';
+            const deposit = depositGuess(job);
+            document.getElementById('invoicePaid').value = deposit ? fmtCents(deposit, sym) : '';
+            document.getElementById('invoiceNote').value = localStorage.getItem(INVOICE_NOTE_KEY) || '';
+            document.getElementById('invoiceError').textContent = '';
+            document.getElementById('invoiceForm').hidden = false;
+            document.getElementById('invoiceDone').hidden = true;
+            const past = document.getElementById('invoicePast');
+            past.hidden = !(job.invoices || []).length;
+            past.innerHTML = (job.invoices || []).length
+                ? '<span class="font-bold">Earlier invoices</span>' + job.invoices.slice(0, 5).map(inv => `<span>${escapeHtml(inv.number)} · ${escapeHtml(shortDate(inv.createdAt))} · ${escapeHtml(inv.balance)} owing · <a href="${escapeHtml(inv.url)}" target="_blank" rel="noopener">Open</a></span>`).join('')
+                : '';
+            syncInvoiceBalance();
+            closeJobs();
+            document.getElementById('invoiceModal').hidden = false;
+            triggerHaptic(8);
+        };
+
+        window.closeInvoice = () => { document.getElementById('invoiceModal').hidden = true; };
+
+        window.createInvoice = async () => {
+            if (!invoiceJob) return;
+            const btn = document.getElementById('invoiceCreateBtn');
+            const error = document.getElementById('invoiceError');
+            error.textContent = '';
+            btn.disabled = true;
+            btn.textContent = 'Creating invoice…';
+            const note = document.getElementById('invoiceNote').value.trim();
+            try {
+                localStorage.setItem(INVOICE_NOTE_KEY, note);
+                const response = await fetch('/api/invoices', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+                    body: JSON.stringify({
+                        jobId: invoiceJob.id,
+                        paid: document.getElementById('invoicePaid').value,
+                        dueDays: Number(document.getElementById('invoiceDue').value),
+                        note,
+                        contractor: formatContractorSignatureLines(),
+                    }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Could not create the invoice.');
+                lastInvoice = { url: data.url, ...data.invoice };
+                const due = lastInvoice.dueDays ? `due ${new Date(lastInvoice.dueDate + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}` : 'due on receipt';
+                document.getElementById('invoiceDoneTitle').textContent = `${lastInvoice.number} is ready`;
+                document.getElementById('invoiceDoneDetail').textContent = `Balance owing ${lastInvoice.balance}, ${due}. Send the link, or open the PDF to print or attach it.`;
+                document.getElementById('invoiceDoneUrl').textContent = data.url;
+                document.getElementById('invoiceForm').hidden = true;
+                document.getElementById('invoiceDone').hidden = false;
+                triggerHaptic(16);
+                fetchJobs(true);
+            } catch (err) {
+                error.textContent = err.message || 'Could not create the invoice.';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Create invoice';
+            }
+        };
+
+        function invoiceMessage() {
+            if (!lastInvoice) return '';
+            const first = (lastInvoice.clientName || '').trim().split(/[\s—-]/)[0];
+            return `Hi${first ? ' ' + first : ''}, here's invoice ${lastInvoice.number}. Balance owing: ${lastInvoice.balance}. You can view or download it here: ${lastInvoice.url}`;
+        }
+        window.textInvoiceLink = () => { if (lastInvoice) window.location.href = `sms:?&body=${encodeURIComponent(invoiceMessage())}`; };
+        window.shareInvoiceLink = async () => {
+            if (!lastInvoice) return;
+            if (navigator.share) { try { await navigator.share({ title: `Invoice ${lastInvoice.number}`, text: invoiceMessage() }); } catch {} }
+            else window.copyInvoiceLink();
+        };
+        window.copyInvoiceLink = async () => {
+            if (!lastInvoice) return;
+            try { await navigator.clipboard.writeText(lastInvoice.url); showToast('Invoice link copied', 'success'); } catch { showToast('Could not copy the link', 'error'); }
+        };
+        window.openInvoicePdf = () => { if (lastInvoice) window.open(`${lastInvoice.url}?print=1`, '_blank', 'noopener'); };
+
+        window.addEventListener('scope:plan', event => {
+            if (event.detail?.signedIn) { if (!jobsCache) fetchJobs(); }
+            else { jobsCache = null; renderJobsPeek(); }
+        });
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            ['jobsModal', 'jobPickerModal', 'invoiceModal'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+        });
+        syncLinkedJobUi();
 
         const scopeChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('scopeShieldSync') : null;
 

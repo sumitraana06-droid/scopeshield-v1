@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scopeshield-v9-2026-12-12';
+const CACHE_NAME = 'scopeshield-v10-2026-12-15';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/icon-192.png',

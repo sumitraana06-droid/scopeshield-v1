@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex">
+    <meta name="description" content="Your invoice. Sent with ScopeShield.">
+    <meta property="og:site_name" content="ScopeShield">
+    <meta property="og:title" content="Your invoice">
+    <meta property="og:description" content="View, download or print your invoice.">
+    <meta property="og:image" content="https://getscopeshield.app/icon-512.png">
+    <meta name="twitter:card" content="summary">
+    <title>Invoice | ScopeShield</title>
+    <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var isPhone = window.matchMedia('(max-width: 767px)').matches;
+            document.documentElement.className = isPhone ? 'dark' : 'light';
+            document.getElementById('themeColorMeta').setAttribute('content', isPhone ? '#0D0F12' : '#F7F5F2');
+        })();
+    </script>
+    <style>
+        :root { --bg: #F7F5F2; --surface: #FFFFFF; --subtle: #F1EFEA; --border: #D6D3CD; --text: #16181D; --text2: #5A5F6B; --accent: #0061FE; --accent-hover: #0050D1; --on-accent: #FFFFFF; --soft: rgba(0,97,254,0.10); --ok: #057A55; --bad: #E02424; --grid: rgba(22,24,29,0.035); --glow: rgba(0,97,254,0.06); }
+        html.dark { --bg: #0D0F12; --surface: #15181E; --subtle: #1C2028; --border: #2A303C; --text: #F3F4F6; --text2: #9CA3AF; --accent: #D4AF37; --accent-hover: #E5C158; --on-accent: #0D0F12; --soft: rgba(212,175,55,0.14); --ok: #10B981; --bad: #F87171; --grid: rgba(212,175,55,0.045); --glow: rgba(212,175,55,0.08); }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased;
+            background-color: var(--bg); background-image: radial-gradient(800px 380px at 50% -10%, var(--glow), transparent 65%), linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px); background-size: 100% 100%, 28px 28px, 28px 28px; }
+        .wrap { max-width: 640px; margin: 0 auto; }
+        .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: -0.03em; font-size: 15px; margin: 8px 4px 20px; }
+        .brand svg { color: var(--accent); }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 24px 48px -30px rgba(0,0,0,0.35); padding: 24px; animation: rise .8s cubic-bezier(.16,1,.3,1) both; }
+        .card + .card { margin-top: 14px; animation-delay: .1s; }
+        @keyframes rise { from { opacity: 0; transform: translateY(16px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+        .eyebrow { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--text2); }
+        h1 { margin: 6px 0 0; font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.035em; }
+        .money { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+        .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+        .fact { background: var(--subtle); border: 1px solid var(--border); border-radius: 14px; padding: 12px; min-width: 0; }
+        .fact span { display: block; font-size: 11px; color: var(--text2); font-weight: 600; }
+        .fact strong { display: block; margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
+        .totals { margin-top: 12px; border-radius: 14px; padding: 12px 14px; background: var(--soft); font-size: 14px; display: grid; gap: 4px; }
+        .totals div { display: flex; justify-content: space-between; gap: 12px; }
+        .totals .grand { font-weight: 800; font-size: 16px; padding-top: 6px; border-top: 1px solid var(--border); margin-top: 4px; }
+        .doc { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); white-space: pre-wrap; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+        .from { margin-top: 16px; font-size: 13px; color: var(--text2); white-space: pre-wrap; }
+        label.field { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); margin-bottom: 8px; }
+        input[type=text] { width: 100%; font: 500 17px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; outline: none; transition: border-color .2s, box-shadow .2s; }
+        input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+        .consent { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+        .consent input { width: 22px; height: 22px; margin-top: 1px; accent-color: var(--accent); flex-shrink: 0; }
+        .btn { margin-top: 18px; width: 100%; min-height: 58px; border: 0; border-radius: 18px; background: var(--accent); color: var(--on-accent); font: 700 17px 'Plus Jakarta Sans', sans-serif; cursor: pointer; position: relative; overflow: hidden; box-shadow: 0 16px 34px -16px var(--accent); transition: transform .35s cubic-bezier(.16,1,.3,1), background-color .2s; }
+        .btn:hover { background: var(--accent-hover); transform: translateY(-2px); }
+        .btn:active { transform: scale(.97); }
+        .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+        .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); box-shadow: none; min-height: 48px; font-size: 15px; }
+        .error { color: var(--bad); font-size: 14px; font-weight: 600; margin: 12px 0 0; min-height: 1em; }
+        .small { font-size: 12px; color: var(--text2); line-height: 1.5; margin: 14px 0 0; }
+        .done { text-align: center; }
+        .check { width: 64px; height: 64px; border-radius: 50%; margin: 4px auto 14px; display: flex; align-items: center; justify-content: center; background: var(--ok); color: #fff; animation: pop .6s cubic-bezier(.16,1.4,.3,1) both; }
+        @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+        .receipt { margin-top: 16px; text-align: left; background: var(--subtle); border: 1px solid var(--border); border-radius: 14px; padding: 14px; font-size: 13px; display: grid; gap: 6px; }
+        .receipt div { display: flex; justify-content: space-between; gap: 12px; }
+        .receipt span:first-child { color: var(--text2); }
+        .receipt span:last-child { text-align: right; overflow-wrap: anywhere; }
+        .skeleton { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--subtle) 25%, var(--border) 50%, var(--subtle) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; margin-top: 10px; }
+        @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+        .powered { margin: 22px 4px 8px; text-align: center; font-size: 12px; color: var(--text2); }
+        .powered a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+        .powered a:hover { color: var(--accent); border-color: var(--accent); }
+        [hidden] { display: none !important; }
+        @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .card { padding: 20px; } h1 { font-size: 24px; } }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+        @media print { body { background: #fff; color: #000; } .no-print { display: none !important; } .card { box-shadow: none; border-color: #ccc; } }
+            .inv-top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+        .inv-from { font-size: 13px; color: var(--text2); white-space: pre-wrap; text-align: right; max-width: 260px; }
+        @media (max-width: 480px) { .inv-from { text-align: left; max-width: none; } }
+        table.lines { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 14px; }
+        table.lines th { text-align: left; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--text2); padding: 8px 0; border-bottom: 1px solid var(--border); }
+        table.lines td { padding: 10px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+        table.lines td.amt, table.lines th.amt { text-align: right; white-space: nowrap; padding-left: 12px; }
+        table.lines .ref { display: block; font-size: 12px; color: var(--text2); margin-top: 2px; }
+        .sum { margin-top: 12px; display: grid; gap: 6px; font-size: 14px; }
+        .sum div { display: flex; justify-content: space-between; gap: 12px; }
+        .sum .due { font-weight: 800; font-size: 20px; padding: 12px 14px; border-radius: 14px; background: var(--soft); margin-top: 6px; }
+        .note { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--subtle); border: 1px solid var(--border); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .actions .btn { margin-top: 14px; min-height: 52px; font-size: 15px; }
+        @media print { html.dark, html { --bg: #fff; --surface: #fff; --subtle: #f5f5f5; --border: #ddd; --text: #000; --text2: #444; --soft: #eef3ff; } .card { border: 0; padding: 0; animation: none; } .sum .due { background: #eef3ff; } a { color: inherit; } .inv-from { color: #333; } }
+    </style>
+</head>
+<body>
+<main class="wrap">
+    <div class="brand no-print">
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        ScopeShield
+    </div>
+
+    <section id="loading" class="card" aria-busy="true">
+        <p class="eyebrow">Loading</p>
+        <div class="skeleton" style="width: 70%"></div><div class="skeleton"></div><div class="skeleton" style="width: 85%"></div>
+    </section>
+
+    <section id="notFound" class="card" hidden>
+        <h1>Invoice not found</h1>
+        <p class="small">This invoice link doesn't exist or was typed incorrectly. Ask your contractor to send it again.</p>
+    </section>
+
+    <section id="invCard" class="card" hidden>
+        <div class="inv-top">
+            <div>
+                <p class="eyebrow">Invoice</p>
+                <h1 id="invNumber"></h1>
+                <p class="small" style="margin-top: 8px">Billed to <strong id="invClient"></strong><br>Issued <span id="invIssued"></span> · <span id="invDue"></span></p>
+            </div>
+            <div id="invFrom" class="inv-from"></div>
+        </div>
+        <table class="lines">
+            <thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead>
+            <tbody id="invLines"></tbody>
+        </table>
+        <div class="sum">
+            <div><span>Contract total</span><span id="invSubtotal" class="money"></span></div>
+            <div><span>Paid so far</span><span id="invPaid" class="money"></span></div>
+            <div class="due"><span>Balance owing</span><span id="invBalance" class="money"></span></div>
+        </div>
+        <div id="invNote" class="note" hidden></div>
+        <p class="small">Amounts are as agreed in the signed quote and signed change orders listed above. Each reference matches the document the client signed.</p>
+    </section>
+
+    <section id="invActions" class="no-print" hidden>
+        <div class="actions">
+            <button class="btn" type="button" onclick="window.print()">Download PDF</button>
+            <button class="btn secondary" type="button" id="shareBtn">Share</button>
+        </div>
+        <p class="small" style="text-align: center">Questions about this invoice? Contact your contractor directly.</p>
+    </section>
+
+    <footer class="powered no-print">
+        Sent with <a href="https://getscopeshield.app/?ref=invoice" target="_blank" rel="noopener"><strong>ScopeShield</strong></a> · Quotes, change orders and invoices for contractors<br>
+        <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a>
+    </footer>
+</main>
+
+<script>
+    const id = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
+    const $ = s => document.getElementById(s);
+    const day = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
+    const dayOf = iso => { try { return new Date(iso).toLocaleDateString([], { dateStyle: 'medium' }); } catch { return ''; } };
+
+    function render(inv) {
+        document.title = `Invoice ${inv.number} | ScopeShield`;
+        $('invNumber').textContent = inv.number;
+        $('invClient').textContent = inv.clientName || 'Client';
+        $('invIssued').textContent = day(inv.issueDate);
+        $('invDue').textContent = inv.dueDays ? `Due ${day(inv.dueDate)}` : 'Due on receipt';
+        $('invFrom').textContent = inv.contractor ? `From\n${inv.contractor}` : '';
+        const body = $('invLines');
+        body.textContent = '';
+        for (const line of inv.lines || []) {
+            const tr = document.createElement('tr');
+            const desc = document.createElement('td');
+            desc.textContent = line.label;
+            const ref = document.createElement('span');
+            ref.className = 'ref';
+            ref.textContent = `Ref ${line.reference}${line.signedAt ? ` · signed ${dayOf(line.signedAt)}` : ''}`;
+            desc.appendChild(ref);
+            const amt = document.createElement('td');
+            amt.className = 'amt money';
+            amt.textContent = line.amount;
+            tr.append(desc, amt);
+            body.appendChild(tr);
+        }
+        $('invSubtotal').textContent = inv.subtotal;
+        $('invPaid').textContent = inv.paidCents ? `-${inv.paid}` : inv.paid;
+        $('invBalance').textContent = inv.balance;
+        $('invNote').textContent = inv.note ? `How to pay\n${inv.note}` : '';
+        $('invNote').hidden = !inv.note;
+        $('loading').hidden = true;
+        $('invCard').hidden = false;
+        $('invActions').hidden = false;
+        $('shareBtn').onclick = async () => {
+            const text = `Invoice ${inv.number}: ${inv.balance} owing. ${location.href}`;
+            if (navigator.share) { try { await navigator.share({ title: `Invoice ${inv.number}`, text }); } catch {} }
+            else { try { await navigator.clipboard.writeText(location.href); $('shareBtn').textContent = 'Link copied'; } catch {} }
+        };
+        if (new URLSearchParams(location.search).get('print') === '1') setTimeout(() => window.print(), 400);
+    }
+
+    (async () => {
+        try {
+            const r = await fetch(`/api/invoices/${encodeURIComponent(id)}`, { cache: 'no-store' });
+            const data = await r.json();
+            if (!r.ok || !data.invoice) throw new Error();
+            render(data.invoice);
+        } catch {
+            $('loading').hidden = true;
+            $('notFound').hidden = false;
+        }
+    })();
+</script>
+</body>
+</html>

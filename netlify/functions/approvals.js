@@ -6,6 +6,7 @@ import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
+import { jobLinks, linkChangeOrder, readOwnedJob } from '../lib/jobs.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -71,6 +72,8 @@ function publicView(record) {
         timeline: record.timeline,
         paymentSplit: record.paymentSplit,
         contract: record.contract,
+        jobId: record.jobId || null,
+        changeOrderNumber: record.changeOrderNumber || null,
         document: record.document,
         contractor: record.contractor,
         documentHash: record.documentHash,
@@ -98,13 +101,25 @@ async function createApproval(request) {
     const document = clean(body.document, MAX_TEXT);
     if (document.length < 20) return json({ error: 'Generate a scope before sending it for approval.' }, 400);
 
+    const mode = body.mode === 'Change Order' ? 'Change Order' : 'New Scope';
+    // A change order started from a signed job is linked to it.
+    let job = null;
+    let changeOrderNumber = null;
+    if (mode === 'Change Order' && body.jobId) {
+        job = await readOwnedJob(body.jobId, user.email);
+        if (!job) return json({ error: 'That job was not found. Pick it again, or choose "Not in ScopeShield".' }, 400);
+        const links = await jobLinks().get(job.id, { type: 'json' });
+        changeOrderNumber = (links?.changeOrders?.length || 0) + 1;
+    }
+
     const id = randomBytes(16).toString('base64url');
     const record = {
         id,
         owner: user.email,
         status: 'pending',
         title: clean(body.title, 140) || 'Scope of work',
-        mode: body.mode === 'Change Order' ? 'Change Order' : 'New Scope',
+        mode,
+        ...(job ? { jobId: job.id, changeOrderNumber } : {}),
         clientName: clean(body.clientName, 120),
         price: clean(body.price, 60),
         timeline: clean(body.timeline, 120),
@@ -122,6 +137,7 @@ async function createApproval(request) {
     };
 
     await approvals().setJSON(id, record, { onlyIfNew: true });
+    if (job) await linkChangeOrder(job.id, id);
     await track('approval_sent');
 
     // Keep a short list per contractor so the app can show statuses.
@@ -152,6 +168,8 @@ async function listMine(request) {
             title: record.title,
             clientName: record.clientName,
             price: record.price,
+            mode: record.mode,
+            jobId: record.jobId || null,
             createdAt: record.createdAt,
             approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt } : null,
             url: new URL(`/approve/${record.id}`, request.url).href,

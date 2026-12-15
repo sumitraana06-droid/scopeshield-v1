@@ -17,6 +17,12 @@
   to = "/approve.html"
   status = 200
 
+# Invoice links: /invoice/<id> opens the invoice page.
+[[redirects]]
+  from = "/invoice/*"
+  to = "/invoice.html"
+  status = 200
+
 # Security headers for every page.
 [[headers]]
   for = "/*"
@@ -39,6 +45,14 @@
     X-Robots-Tag = "noindex, nofollow"
 [[headers]]
   for = "/approve.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/invoice/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+[[headers]]
+  for = "/invoice.html"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 [[headers]]
