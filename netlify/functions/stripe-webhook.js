@@ -5,6 +5,7 @@ import { track } from '../lib/metrics.js';
 import { json, PREMIUM_ROLE } from '../lib/security.js';
 import {
     PACK_SIZE,
+    TOPUP_SIZE,
     customerStore,
     eventStore,
     hasActiveSubscription,
@@ -51,13 +52,16 @@ async function emailForCustomer(customerId) {
 async function handleCheckout(session) {
     if (session.payment_status !== 'paid') return { ignored: 'unpaid' };
 
-    const allowedLinks = (Netlify.env.get('STRIPE_PREMIUM_PAYMENT_LINK_IDS') ?? '')
-        .split(',').map(link => link.trim()).filter(Boolean);
-    if (!allowedLinks.length || allowedLinks.some(link => !/^plink_[a-zA-Z0-9]+$/.test(link))) {
+    const linkList = name => (Netlify.env.get(name) ?? '').split(',').map(link => link.trim()).filter(Boolean);
+    const premiumLinks = linkList('STRIPE_PREMIUM_PAYMENT_LINK_IDS');
+    // The $5 top-up (TOPUP_SIZE extra New Scopes for subscribers) has its own link.
+    const topupLinks = linkList('STRIPE_TOPUP_PAYMENT_LINK_IDS');
+    if (!premiumLinks.length || [...premiumLinks, ...topupLinks].some(link => !/^plink_[a-zA-Z0-9]+$/.test(link))) {
         throw Object.assign(new Error('Premium payment links are not configured.'), { status: 503 });
     }
     const paymentLink = typeof session.payment_link === 'string' ? session.payment_link : session.payment_link?.id;
-    if (!allowedLinks.includes(paymentLink)) return { ignored: 'other-link' };
+    const isTopup = topupLinks.includes(paymentLink);
+    if (!isTopup && !premiumLinks.includes(paymentLink)) return { ignored: 'other-link' };
 
     const email = normalizeEmail(session.customer_details?.email || session.customer_email);
     if (!email) throw Object.assign(new Error('Checkout email unavailable.'), { status: 422 });
@@ -65,13 +69,33 @@ async function handleCheckout(session) {
     const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
     if (customerId) await customerStore().set(customerId, email);
 
+    if (isTopup) {
+        if (session.mode !== 'payment') return { ignored: 'mode' };
+        await updateEntitlement(email, record => {
+            const sessions = Array.isArray(record.topupSessions) ? record.topupSessions : [];
+            if (sessions.includes(session.id)) return null; // already credited
+            record.topupSessions = [...sessions, session.id];
+            record.topupCredits = Math.max(0, Number(record.topupCredits) || 0) + TOPUP_SIZE;
+            return record;
+        });
+        await track('purchase_topup');
+        return { granted: 'topup' };
+    }
+
     if (session.mode === 'subscription') {
         const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
         await updateEntitlement(email, record => {
+            const previous = record.subscription;
+            const sameSubscription = previous?.subscriptionId && previous.subscriptionId === subscriptionId;
             record.subscription = {
                 customerId: customerId || null,
                 subscriptionId: subscriptionId || null,
                 status: 'active',
+                // The monthly New Scope allowance resets on the billing date.
+                // Stripe's anchor arrives with the subscription events; until
+                // then the checkout time stands in for it.
+                billingAnchor: sameSubscription ? previous.billingAnchor || null : null,
+                startedAt: sameSubscription && previous.startedAt ? previous.startedAt : new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
             };
             return record;
@@ -111,10 +135,16 @@ async function handleSubscription(subscription, eventType) {
             && !['active', 'trialing', 'past_due'].includes(status)) {
             return null;
         }
+        const sameSubscription = existing?.subscriptionId === subscription.id;
+        const anchor = Number(subscription.billing_cycle_anchor)
+            ? new Date(Number(subscription.billing_cycle_anchor) * 1000).toISOString()
+            : (sameSubscription ? existing.billingAnchor || null : null);
         current.subscription = {
             customerId,
             subscriptionId: subscription.id,
             status,
+            billingAnchor: anchor,
+            startedAt: (sameSubscription && existing.startedAt) || new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };
         return current;

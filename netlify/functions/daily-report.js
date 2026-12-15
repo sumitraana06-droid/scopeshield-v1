@@ -24,6 +24,8 @@ const LABELS = [
     ['Checkout clicks', k => k === 'checkout_click'],
     ['New subscriptions', k => k === 'purchase_subscription'],
     ['5-Pack purchases', k => k === 'purchase_pack'],
+    ['Subscribers who hit the monthly New Scope limit', k => k === 'monthly_limit_hit'],
+    ['Top-up purchases', k => k === 'purchase_topup'],
     ['Cancellations', k => k === 'subscription_canceled'],
 ];
 
