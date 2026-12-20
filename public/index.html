@@ -719,6 +719,7 @@
         .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
         .choice-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; font-size: 0.8125rem; font-weight: 700; color: var(--text-secondary); border: 1px solid var(--border-color); background: var(--bg-surface); cursor: pointer; transition: all .25s cubic-bezier(.16,1,.3,1); }
         .choice-chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+        .preset-chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
         .contract-totals { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); display: grid; gap: 4px; font-size: 0.875rem; animation: riseIn .5s cubic-bezier(.16,1,.3,1) both; }
         .contract-totals > div { display: flex; justify-content: space-between; gap: 12px; }
         .contract-totals .grand { font-weight: 800; padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--border-color); }
@@ -778,7 +779,7 @@
         .inv-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.875rem; padding: 4px 0; }
         .inv-row.grand { font-weight: 800; font-size: 1rem; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 8px; }
 
-        /* Phone layout: compact header, icon buttons, thumb-reach Generate button */
+        /* Phone layout: compact header, icon buttons, thumb-reach Build button */
         @media (max-width: 767px) {
             body { padding: calc(0.75rem + env(safe-area-inset-top)) 1rem calc(1rem + env(safe-area-inset-bottom)); }
             header .brand-heading { font-size: 1.5rem; }
@@ -844,7 +845,7 @@
                 padding: 0.35in !important;
                 font-size: 11pt !important;
             }
-            header, #leftPanel, #paywallOverlay, #postUnlockAccountNotice, #generatedContent[inert], #actionButtons, #toast-container, #quickDrawerBackdrop, footer, .no-print {
+            header, #leftPanel, #paywallOverlay, #checkoutStatus, #generatedContent[inert], #actionButtons, #toast-container, #quickDrawerBackdrop, footer, .no-print {
                 display: none !important;
             }
             *, *::before, *::after { animation: none !important; transition: none !important; transform: none !important; filter: none !important; }
@@ -924,7 +925,7 @@
         <div class="modal-card surface-card">
             <p class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before we write your scope</p>
             <h3 id="aiConsentTitle" class="text-xl font-extrabold tracking-tight mt-1.5">Allow AI to read your job details?</h3>
-            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-3">To write your scope, ScopeShield sends what you enter here to <strong class="text-[var(--text-primary)]">Anthropic (Claude AI)</strong>, through our automation provider <strong class="text-[var(--text-primary)]">Make</strong>:</p>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-3">To write your scope, ScopeShield sends what you enter here to <strong class="text-[var(--text-primary)]">Anthropic (Claude AI)</strong>. If that direct connection fails, it goes through our backup automation provider, <strong class="text-[var(--text-primary)]">Make</strong>. What is sent:</p>
             <ul class="modal-list">
                 <li>Your job notes (including anything about your client you type in them)</li>
                 <li>Client or job name, price, timeline and payment terms</li>
@@ -1371,7 +1372,7 @@
                         <div class="step-head">
                             <span class="step-num" aria-hidden="true">1</span>
                             <div>
-                                <h2 id="step1Title" class="step-title">What changed?</h2>
+                                <h2 id="step1Title" class="step-title">What's the job?</h2>
                                 <p class="step-sub">Talk it through, paste the client's text, or type.</p>
                             </div>
                         </div>
@@ -1398,9 +1399,9 @@
                             <p class="text-[11px] text-[var(--text-secondary)] mt-1">Saved to your clients for reminders. Never sent to the AI.</p>
                         </div>
                         <div class="mt-4">
-                            <label for="notes">What they asked for *</label>
+                            <label for="notes" id="notesLabel">Job details *</label>
                             <div class="notes-wrap">
-                                <textarea id="notes" rows="5" maxlength="5000" required placeholder="&quot;Can you add 4 pot lights in the hallway and swap the vanity faucet while you're here?&quot;" class="input-field resize-none"></textarea>
+                                <textarea id="notes" rows="5" maxlength="5000" required placeholder="Bathroom refresh: replace the vanity and faucet, add 4 pot lights, patch and paint the ceiling." class="input-field resize-none"></textarea>
                                 <div class="notes-tools no-print">
                                     <button type="button" id="dictateBtn" onclick="toggleVoiceDictation()" class="tool-btn tool-primary"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="dictate-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="dictateLabel">Dictate</span></button>
                                     <button type="button" onclick="pasteClipboardToNotes()" class="tool-btn"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>Paste text</button>
@@ -1439,7 +1440,9 @@
                                     <button type="button" onclick="applyFieldPreset('price', '$1,500')" class="preset-chip font-mono-num">$1.5k</button>
                                     <button type="button" onclick="applyFieldPreset('price', '$2,500')" class="preset-chip font-mono-num">$2.5k</button>
                                     <button type="button" onclick="applyFieldPreset('price', '$5,000')" class="preset-chip font-mono-num">$5k</button>
+                                    <button type="button" id="creditToggle" hidden aria-pressed="false" onclick="toggleCreditPrice()" class="preset-chip" title="The client is dropping work: this change lowers the contract price">Credit</button>
                                 </div>
+                                <p id="creditHint" hidden class="text-[11px] text-[var(--text-secondary)] mt-1">A credit: this change lowers the contract price.</p>
                             </div>
                             <div>
                                 <label for="timeline">Timeline *</label>
@@ -1592,21 +1595,6 @@
 
                 <!-- Results Area -->
                 <div id="resultsWrapper" class="hidden relative h-full flex-col p-6 md:p-10">
-
-                    <!-- Bold Post-Unlock Account Creation Banner (Visible When Unlocked Without Signed-In Account) -->
-                    <div id="postUnlockAccountNotice" hidden class="account-save-banner mb-6 no-print">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div class="space-y-1">
-                                <p class="text-xs font-black uppercase tracking-wider dropbox-text"><span class="inline-flex items-center gap-1.5"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>Save Your Paid Access Across Devices</span></p>
-                                <p class="text-sm font-bold text-[var(--text-primary)] leading-relaxed">
-                                    Unlocked on this browser! Create a free ScopeShield account using the <span class="underline">exact same email you used on Stripe</span> so you never lose access if you switch phones or clear browser data.
-                                </p>
-                            </div>
-                            <button type="button" onclick="focusAccountSignIn('signup')" class="dropbox-blue px-4 py-2.5 rounded-[10px] text-xs font-extrabold uppercase tracking-wider shrink-0 cursor-pointer hover-lift">
-                                Create Account Now →
-                            </button>
-                        </div>
-                    </div>
 
                     <!-- Contract-Grade Print Header (Visible Only When Printing / Exporting PDF) -->
                     <div id="printHeader" class="print-only-header">
@@ -2160,22 +2148,38 @@
         window.applyFieldPreset = (fieldId, value) => {
             const el = document.getElementById(fieldId);
             if (!el) return;
-            el.value = value;
+            // A preset keeps the minus sign of a credit change order.
+            const keepCredit = fieldId === 'price' && document.getElementById('mode')?.value === 'Change Order' && isCreditPrice(el.value);
+            el.value = keepCredit ? '-' + value : value;
+            el.focus();
+            triggerHaptic(8);
+            saveFormDraft();
+        };
+
+        window.toggleCreditPrice = () => {
+            const el = document.getElementById('price');
+            if (!el) return;
+            const raw = el.value.trim();
+            el.value = isCreditPrice(raw) ? stripCreditSign(raw).replace(/\)$/, '').trim() : '-' + raw;
             el.focus();
             triggerHaptic(8);
             saveFormDraft();
         };
 
         window.loadSampleNote = () => {
-            const sampleText = "Client texted: hey can we add 4 hallway pot lights and swap the bathroom vanity faucet while you're here?";
-            if (!applyIncomingChangeNotes(sampleText)) return;
+            // The sample matches the document type that is selected.
+            const isChange = document.getElementById('mode')?.value === 'Change Order';
+            const sampleText = isChange
+                ? "Client texted: hey can we add 4 hallway pot lights and swap the bathroom vanity faucet while you're here?"
+                : 'Bathroom refresh for Jane at 14 Oak St: replace the vanity and faucet, add 4 pot lights in the hallway, patch and paint the ceiling. Client supplies the vanity.';
+            if (!applyIncomingNotes(sampleText)) return;
             const priceEl = document.getElementById('price');
             const timelineEl = document.getElementById('timeline');
-            if (priceEl && !priceEl.value.trim()) priceEl.value = '$850';
-            if (timelineEl && !timelineEl.value.trim()) timelineEl.value = '3 Days';
+            if (isChange && priceEl && !priceEl.value.trim()) priceEl.value = '$850';
+            if (timelineEl && !timelineEl.value.trim()) timelineEl.value = isChange ? '3 Days' : '2 Weeks';
             saveFormDraft();
             triggerHaptic(10);
-            showToast('Sample loaded — tap Generate', 'success');
+            showToast(`Sample loaded. Tap ${buildButtonLabel()}.`, 'success');
         };
 
         function syncInstallLabel() {
@@ -2773,10 +2777,23 @@
             return Number.isFinite(n) ? n : null;
         }
 
+        // A change order can be a credit that lowers the contract. It is
+        // written with a leading minus sign: "-$500".
+        function isCreditPrice(value) {
+            return /^\s*[-\u2212\u2013(]/.test(String(value || ''));
+        }
+        function stripCreditSign(value) {
+            return String(value || '').replace(/^\s*[-\u2212\u2013(]\s*/, '');
+        }
+        function parseSignedMoney(value) {
+            const n = parseMoney(value);
+            return n === null ? null : (isCreditPrice(value) ? -n : n);
+        }
+
         function formatMoney(n, like = '$') {
-            const symbol = (String(like).match(/^[^0-9\s.,-]+/) || ['$'])[0];
-            const hasCents = Math.round(n * 100) % 100 !== 0;
-            return symbol + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+            const symbol = (stripCreditSign(like).match(/^[^0-9\s.,-]+/) || ['$'])[0];
+            const hasCents = Math.round(Math.abs(n) * 100) % 100 !== 0;
+            return (n < 0 ? '-' : '') + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
         }
 
         // A change order's price is before tax; the tax picked under it is
@@ -2784,7 +2801,7 @@
         function changeOrderAmounts() {
             if (document.getElementById('mode')?.value !== 'Change Order') return null;
             const priceRaw = (document.getElementById('price')?.value || '').trim();
-            const subtotal = parseMoney(priceRaw);
+            const subtotal = parseSignedMoney(priceRaw);
             if (subtotal === null) return null;
             const select = document.getElementById('co_tax');
             const rate = Number(select?.value) || 0;
@@ -2801,10 +2818,14 @@
             if (original === null || !co) return null;
             return {
                 original: formatMoney(original, originalRaw.trim() || priceRaw.trim()),
-                change: '+' + formatMoney(co.total, priceRaw.trim()),
+                change: (co.total < 0 ? '' : '+') + formatMoney(co.total, priceRaw.trim()),
                 total: formatMoney(original + co.total, originalRaw.trim() || priceRaw.trim()),
                 ...(co.rate ? { taxNote: `incl. ${co.label}` } : {}),
             };
+        }
+
+        function buildButtonLabel() {
+            return document.getElementById('mode')?.value === 'Change Order' ? 'Build change order' : 'Build scope';
         }
 
         function syncFormControls() {
@@ -2824,8 +2845,29 @@
             }
             const btnTextEl = document.getElementById('btnText');
             if (btnTextEl && !document.getElementById('submitBtn')?.disabled) {
-                btnTextEl.textContent = isChange ? 'Build change order' : 'Build scope';
+                btnTextEl.textContent = buildButtonLabel();
             }
+            // Step 1 speaks about the document being built.
+            const step1Title = document.getElementById('step1Title');
+            if (step1Title) step1Title.textContent = isChange ? 'What changed?' : "What's the job?";
+            const notesLabel = document.getElementById('notesLabel');
+            if (notesLabel) notesLabel.textContent = isChange ? 'What they asked for *' : 'Job details *';
+            const notesField = document.getElementById('notes');
+            if (notesField) {
+                notesField.placeholder = isChange
+                    ? '"Can you add 4 pot lights in the hallway and swap the vanity faucet while you\'re here?"'
+                    : 'Bathroom refresh: replace the vanity and faucet, add 4 pot lights, patch and paint the ceiling.';
+            }
+            // A change order can be a credit: the chip puts a minus sign on
+            // the price (phone number pads have no minus key).
+            const credit = isChange && isCreditPrice(priceInput?.value);
+            const creditToggle = document.getElementById('creditToggle');
+            if (creditToggle) {
+                creditToggle.hidden = !isChange;
+                creditToggle.setAttribute('aria-pressed', String(credit));
+            }
+            const creditHint = document.getElementById('creditHint');
+            if (creditHint) creditHint.hidden = !credit;
             if (typeof syncScopeAllowance === 'function') syncScopeAllowance();
             syncPaywallCopy();
             if (typeof syncLinkedJobUi === 'function') syncLinkedJobUi();
@@ -2924,15 +2966,15 @@
             }
         }
 
-        function applyIncomingChangeNotes(rawText) {
+        // Puts pasted, shared or sample text into the notes. The document type
+        // stays whatever the contractor picked: it is never switched for them.
+        function applyIncomingNotes(rawText) {
             const cleaned = String(rawText || '').trim().slice(0, 5000);
             if (!cleaned) return false;
 
-            const modeEl = document.getElementById('mode');
             const notesEl = document.getElementById('notes');
             const countEl = document.getElementById('charCount');
 
-            if (modeEl) modeEl.value = 'Change Order';
             if (notesEl) {
                 notesEl.value = cleaned;
                 if (countEl) {
@@ -2952,14 +2994,14 @@
                     showToast('Clipboard is empty', 'error');
                     return;
                 }
-                if (applyIncomingChangeNotes(clipText)) {
+                if (applyIncomingNotes(clipText)) {
                     triggerHaptic(10);
-                    showToast('Change request pasted — tap Generate', 'success');
+                    showToast(`Pasted. Tap ${buildButtonLabel()}.`, 'success');
                 }
             } catch {
                 const notesEl = document.getElementById('notes');
                 if (notesEl) notesEl.focus();
-                showToast('Tap inside Job Site Notes and press Paste', 'error');
+                showToast('Tap inside the notes box and press Paste', 'error');
             }
         };
 
@@ -2982,7 +3024,7 @@
             }
 
             const modeParam = params.get('mode');
-            applyIncomingChangeNotes(combinedText);
+            applyIncomingNotes(combinedText);
             const modeEl = document.getElementById('mode');
             if (modeEl && (modeParam === 'Change Order' || modeParam === 'New Scope')) {
                 modeEl.value = modeParam;
@@ -2991,7 +3033,7 @@
 
             const cleanUrl = window.location.pathname + window.location.hash;
             window.history.replaceState({}, document.title, cleanUrl);
-            showToast('Change request loaded — tap Generate', 'success');
+            showToast(`Text loaded. Tap ${buildButtonLabel()}.`, 'success');
             window.scopeShieldTrack?.('deeplink_open');
         }
 
@@ -3062,7 +3104,6 @@
         const signOutButton = document.getElementById('signOut');
         const accountStatusEl = document.getElementById('accountStatus');
         const alreadyPaidAccountNotice = document.getElementById('alreadyPaidAccountNotice');
-        const postUnlockAccountNotice = document.getElementById('postUnlockAccountNotice');
         const loadSampleBtn = document.getElementById('loadSampleBtn');
 
         let scopeStorageKey = null;
@@ -3092,9 +3133,6 @@
             syncPaywallCopy();
             updateTierStatusBadge();
             syncEmptyStateControls();
-            if (postUnlockAccountNotice) {
-                postUnlockAccountNotice.hidden = true;
-            }
             if (!paywallOverlay || !generatedContent || !actionButtons) return;
             paywallOverlay.classList.toggle('hidden', unlocked);
             generatedContent.inert = !unlocked;
@@ -3337,7 +3375,7 @@
                 tone: document.getElementById('tone').value,
                 language: document.getElementById('language').value,
                 client_name: document.getElementById('client_name').value || "Client",
-                price: document.getElementById('price').value,
+                price: priceForAi(),
                 timeline: document.getElementById('timeline').value,
                 payment_split: document.getElementById('payment_split').value,
                 notes: notesInput.value,
@@ -3849,7 +3887,8 @@
         function scheduleTotal() {
             if (isQuoteShown()) return computeQuote()?.total ?? null;
             const co = changeOrderAmounts();
-            if (co) return co.total;
+            // A credit has nothing to collect, so it gets no payment amounts.
+            if (co) return co.total > 0 ? co.total : null;
             return parseMoney(document.getElementById('price')?.value);
         }
 
@@ -3897,10 +3936,6 @@
             set('quoteSubtotal', quoteMoney(q.subtotal));
             set('quoteTaxAmount', quoteMoney(q.tax));
             set('quoteTotal', quoteMoney(q.total));
-            // The total becomes the job price used by the signing link, the
-            // print header and the text/email message.
-            const priceEl = document.getElementById('price');
-            if (priceEl) priceEl.value = quoteMoney(q.total);
             const schedule = paymentScheduleFor(q.total);
             const list = document.getElementById('list-milestones');
             if (schedule && list && list.dataset.auto === 'true') {
@@ -4008,6 +4043,20 @@
 
         function isQuoteShown() {
             return Boolean(document.getElementById('quoteItems'));
+        }
+
+        // The price printed on the document: a quote's own total, otherwise
+        // what the contractor typed. The Budget field is left as they wrote it.
+        // The AI is told in words when a change order is a credit.
+        function priceForAi() {
+            const raw = document.getElementById('price').value;
+            const credit = document.getElementById('mode').value === 'Change Order' && isCreditPrice(raw) && parseMoney(raw) !== null;
+            return credit ? `${raw.trim()} (a credit that lowers the contract price)`.slice(0, 60) : raw;
+        }
+
+        function documentPrice() {
+            const q = isQuoteShown() ? computeQuote() : null;
+            return q ? quoteMoney(q.total) : (document.getElementById('price')?.value || '').trim();
         }
 
         function quoteAsText() {
@@ -4216,7 +4265,7 @@
         function populatePrintHeader() {
             const modeVal = document.getElementById('mode')?.value || 'Scope of Work';
             const clientVal = (document.getElementById('client_name')?.value || '').trim();
-            const rateVal = (document.getElementById('price')?.value || '').trim();
+            const rateVal = documentPrice();
             const timelineVal = (document.getElementById('timeline')?.value || '').trim();
             const splitVal = paymentTermsLabel();
 
@@ -4344,7 +4393,7 @@
             const client = (document.getElementById('client_name')?.value || '').trim().split(/[\s—-]/)[0];
             const isChange = document.getElementById('mode')?.value === 'Change Order';
             const coMoney = changeOrderAmounts();
-            const price = coMoney?.rate ? formatMoney(coMoney.total, coMoney.like) : (document.getElementById('price')?.value || '').trim();
+            const price = coMoney?.rate ? formatMoney(coMoney.total, coMoney.like) : documentPrice();
             const timeline = (document.getElementById('timeline')?.value || '').trim();
             const what = isChange ? 'change order' : (isQuoteShown() ? 'quote' : 'scope of work');
             const facts = [price, timeline].filter(Boolean).join(', ');
@@ -4409,7 +4458,7 @@
                         clientPhone,
                         amounts,
                         photos: readPhotos().map(p => p.id),
-                        price: document.getElementById('price')?.value || '',
+                        price: documentPrice(),
                         timeline: document.getElementById('timeline')?.value || '',
                         paymentSplit: paymentTermsLabel(),
                         contract: getContractTotals(),
@@ -4551,8 +4600,10 @@
         var fmtCents = (cents, symbol = '$') => {
             const n = (Number(cents) || 0) / 100;
             const hasCents = Math.round(Math.abs(Number(cents) || 0)) % 100 !== 0;
-            return symbol + n.toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+            return (n < 0 ? '-' : '') + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
         };
+        // "+$850" for an extra, "-$500" for a credit.
+        var signedCents = (cents, symbol = '$') => (Number(cents) < 0 ? '' : '+') + fmtCents(cents, symbol);
         var shortDate = iso => { try { return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch { return ''; } };
         var jobName = job => job.clientName || (job.title && job.title !== 'Scope of work' ? job.title : 'Signed quote');
 
@@ -4595,10 +4646,10 @@
             let lines = `<div><span>Original quote</span><span class="font-mono-num">${job.originalCents === null ? '—' : fmtCents(job.originalCents, sym)}</span></div>`;
             for (const co of job.changeOrders || []) {
                 const signed = co.status === 'approved';
-                lines += `<div class="${signed ? '' : 'muted'}"><span>${co.number ? `Change order ${co.number}` : 'Change order'}<span class="job-tag ${signed ? 'ok' : 'wait'}">${signed ? 'Signed' : 'Waiting'}</span></span><span class="font-mono-num">+${escapeHtml(co.amountCents === null ? (co.price || '—') : fmtCents(co.amountCents, sym))}</span></div>`;
+                lines += `<div class="${signed ? '' : 'muted'}"><span>${co.number ? `Change order ${co.number}` : 'Change order'}<span class="job-tag ${signed ? 'ok' : 'wait'}">${signed ? 'Signed' : 'Waiting'}</span></span><span class="font-mono-num">${escapeHtml(co.amountCents === null ? '+' + (co.price || '—') : signedCents(co.amountCents, sym))}</span></div>`;
             }
             lines += `<div class="grand"><span>Contract total</span><span class="font-mono-num">${escapeHtml(job.contractTotal)}</span></div>`;
-            if (job.pendingCents > 0) lines += `<div class="muted" style="font-size: 0.75rem"><span>Waiting for signature (not in total)</span><span class="font-mono-num">${fmtCents(job.pendingCents, sym)}</span></div>`;
+            if (job.pendingCents) lines += `<div class="muted" style="font-size: 0.75rem"><span>Waiting for signature (not in total)</span><span class="font-mono-num">${fmtCents(job.pendingCents, sym)}</span></div>`;
             const invoices = (job.invoices || []).slice(0, 3).map(invoiceSummaryHtml).join('');
             return `<div class="job-card">
                 <div class="job-head"><span class="job-name">${escapeHtml(jobName(job))}</span><span class="job-meta">Signed ${escapeHtml(shortDate(job.signedAt))} · <a href="${escapeHtml(job.url)}" target="_blank" rel="noopener" class="underline">Quote</a></span></div>
@@ -4755,7 +4806,7 @@
             document.getElementById('invoiceSub').textContent = 'Amounts come from what your client signed.';
             let rows = `<div class="inv-row"><span>Original quote</span><span class="font-mono-num">${fmtCents(job.originalCents || 0, sym)}</span></div>`;
             const signed = (job.changeOrders || []).filter(c => c.status === 'approved');
-            for (const co of signed) rows += `<div class="inv-row"><span>${co.number ? `Change order ${co.number}` : 'Change order'}</span><span class="font-mono-num">+${fmtCents(co.amountCents || 0, sym)}</span></div>`;
+            for (const co of signed) rows += `<div class="inv-row"><span>${co.number ? `Change order ${co.number}` : 'Change order'}</span><span class="font-mono-num">${signedCents(co.amountCents || 0, sym)}</span></div>`;
             rows += `<div class="inv-row" style="font-weight: 700; border-top: 1px solid var(--border-color); margin-top: 4px; padding-top: 8px"><span>Contract total</span><span class="font-mono-num">${fmtCents(invoiceSubtotal(job), sym)}</span></div>`;
             const taxCents = (job.originalTaxCents || 0) + signed.reduce((sum, c) => sum + (c.taxCents || 0), 0);
             if (taxCents) rows += `<div class="inv-row" style="font-size: 0.75rem; color: var(--text-secondary)"><span>Includes tax</span><span class="font-mono-num">${fmtCents(taxCents, sym)}</span></div>`;
@@ -5058,7 +5109,7 @@
                 if (msg.type === 'theme' && (msg.theme === 'dark' || msg.theme === 'light')) {
                     applyTheme(msg.theme);
                 } else if (msg.type === 'shared_notes' && typeof msg.notes === 'string' && msg.notes.trim()) {
-                    applyIncomingChangeNotes(msg.notes);
+                    applyIncomingNotes(msg.notes);
                     showToast('Change request synced from another tab', 'success');
                 }
             };

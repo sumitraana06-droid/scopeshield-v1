@@ -156,4 +156,24 @@ r = await call2(inv, 'GET', '/api/invoices/nope', { id: 'nope' }); assert.equal(
 r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-paid' }); assert.equal(r.body.jobs[0].invoices.length, 2); assert.equal(r.body.jobs[0].invoices[0].number, 'INV-0002');
 console.log('ok: invoices number themselves, total signed work, subtract what was paid, and hide the owner');
 
+// A change order can be a credit: a minus sign lowers the contract total and
+// shows as a negative line on the invoice.
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, price: '-$565', amounts: { subtotal: '-$500', taxRate: 0.13, taxLabel: 'HST 13%' } } });
+assert.equal(r.status, 201); const credit1 = r.body.id;
+r = await A('GET', '/api/approvals/' + credit1, { id: credit1 });
+assert.equal(r.body.approval.price, '-$565'); assert.equal(r.body.approval.amounts.totalCents, -56500); assert.equal(r.body.approval.amounts.taxCents, -6500);
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, price: '-$200' } }); const credit2 = r.body.id;
+await sign(credit1); await sign(credit2);
+r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-paid' });
+job = r.body.jobs[0];
+assert.equal(job.contractTotalCents, 1285000 - 56500 - 20000); assert.equal(job.contractTotal, '$12,085');
+assert.deepEqual(job.changeOrders.filter(c => c.amountCents < 0).map(c => c.amountCents), [-56500, -20000]);
+r = await call2(inv, 'POST', '/api/invoices', { token: 'tok-paid', body: { jobId: quoteId } });
+assert.equal(r.status, 201); assert.equal(r.body.invoice.subtotalCents, 1208500); assert.equal(r.body.invoice.taxCents, -6500);
+assert.deepEqual(r.body.invoice.lines.filter(l => l.amountCents < 0).map(l => l.amount), ['-$565', '-$200']);
+// A quote's price is never read as negative.
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', price: '-$700', amounts: { subtotal: '-$700' }, document: text } });
+r = await A('GET', '/api/approvals/' + r.body.id, { id: r.body.id }); assert.equal(r.body.approval.amounts.totalCents, 70000);
+console.log('ok: a credit change order lowers the contract total and the invoice');
+
 await server.stop(); proxy.close();
