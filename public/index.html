@@ -2618,6 +2618,9 @@
                 document.getElementById('payment_split').value = splitBtn.dataset.split;
                 triggerHaptic(8);
                 saveFormDraft();
+                // After a document is built, the same chips (here or above the
+                // payment section) redo its payment schedule.
+                if (typeof applySplitToResults === 'function') applySplitToResults();
             }
         });
 
@@ -3185,7 +3188,7 @@
             const activeDeliverables = document.querySelectorAll('#list-deliverables li[data-included="true"]').length;
             const activeExclusions = document.querySelectorAll('#list-exclusions li[data-included="true"]').length;
             const rateVal = (document.getElementById('price')?.value || '').trim();
-            const splitVal = (document.getElementById('payment_split')?.value || '').split('/')[0]?.trim() || '';
+            const splitVal = /^custom/i.test(document.getElementById('payment_split')?.value || '') ? 'Custom terms' : (document.getElementById('payment_split')?.value || '').split('/')[0]?.trim() || '';
             const parts = [
                 `${activeDeliverables} Deliverable${activeDeliverables === 1 ? '' : 's'}`,
                 `${activeExclusions} Exclusion${activeExclusions === 1 ? '' : 's'}`
@@ -3303,6 +3306,7 @@
                 btn.classList.remove('opacity-30');
             }
 
+            if (li.parentElement?.id === 'list-milestones') milestonesEdited();
             if (li.parentElement && li.parentElement.id === 'list-exclusions') {
                 syncExclusionsWithClientMessage();
                 moveExclusionToQuote(li, !isIncluded);
@@ -3563,6 +3567,74 @@
             });
         }
 
+        // What the client sees as the payment terms. "Custom" means the rows
+        // in the payment section are the terms.
+        function paymentTermsLabel() {
+            const split = (document.getElementById('payment_split')?.value || '').trim();
+            if (/^custom/i.test(split)) return document.getElementById('list-milestones') ? 'As listed in the payment milestones' : 'Custom';
+            return split;
+        }
+
+        function milestoneRowHtml(text, mono = false) {
+            return `
+                        <li class="flex items-start gap-3" data-included="true">
+                            <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--success);" title="Click to toggle item">$</button> 
+                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none p-1 -ml-1 flex-1${mono ? ' font-mono-num' : ''}" contenteditable="true" oninput="milestonesEdited()" onblur="syncSavedScope()">${escapeHtml(text)}</span>
+                        </li>`;
+        }
+
+        // A worked-out schedule follows the total until the contractor
+        // changes it by hand; from then on their rows are kept as written.
+        function setMilestonesAuto(auto) {
+            const list = document.getElementById('list-milestones');
+            if (!list) return;
+            list.setAttribute('data-auto', String(auto));
+            const title = document.getElementById('milestonesTitle');
+            if (title) title.textContent = auto ? 'Payment Schedule' : 'Payment Milestones';
+            const add = document.getElementById('addMilestoneBtn');
+            if (add) add.hidden = auto;
+        }
+
+        window.milestonesEdited = () => {
+            const list = document.getElementById('list-milestones');
+            if (!list || list.dataset.auto !== 'true') return;
+            setMilestonesAuto(false);
+            const split = document.getElementById('payment_split');
+            if (split) split.value = 'Custom (See Raw Notes)';
+            saveFormDraft();
+        };
+
+        // The total the payment split is worked out from, or null if there
+        // is no usable price.
+        function scheduleTotal() {
+            if (isQuoteShown()) return computeQuote()?.total ?? null;
+            const co = changeOrderAmounts();
+            if (co) return co.total;
+            return parseMoney(document.getElementById('price')?.value);
+        }
+
+        function applySplitToResults() {
+            const list = document.getElementById('list-milestones');
+            if (!list || !isUnlocked() || list.querySelector('[data-locked]')) return;
+            const total = scheduleTotal();
+            const schedule = total !== null && total > 0 ? paymentScheduleFor(total) : null;
+            if (schedule) {
+                list.innerHTML = schedule.map(text => milestoneRowHtml(text, true)).join('');
+                // A quote keeps following its total; other documents keep the
+                // rows as worked out from today's price.
+                setMilestonesAuto(isQuoteShown());
+            } else {
+                setMilestonesAuto(false);
+                if (!list.querySelector('li')) list.innerHTML = milestoneRowHtml('Deposit due before work starts');
+                const first = list.querySelector('.item-content');
+                if (first && /^custom/i.test(document.getElementById('payment_split')?.value || '')) {
+                    first.focus();
+                    showToast('Type your own payment terms in the rows below', 'success');
+                }
+            }
+            syncSavedScope();
+        }
+
         function recalcQuote() {
             const q = computeQuote();
             if (!q) return;
@@ -3592,11 +3664,7 @@
             const schedule = paymentScheduleFor(q.total);
             const list = document.getElementById('list-milestones');
             if (schedule && list && list.dataset.auto === 'true') {
-                list.innerHTML = schedule.map(text => `
-                        <li class="flex items-start gap-3" data-included="true">
-                            <span class="font-bold mt-0.5" style="color: var(--success);" aria-hidden="true">$</span>
-                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content p-1 -ml-1 flex-1 font-mono-num">${escapeHtml(text)}</span>
-                        </li>`).join('');
+                list.innerHTML = schedule.map(text => milestoneRowHtml(text, true)).join('');
             }
         }
 
@@ -3792,15 +3860,19 @@
 
                 <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.16s;">
                     <div class="flex items-center justify-between mb-4">
-                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--success);"></span> ${autoSchedule ? 'Payment Schedule' : 'Payment Milestones'}</h4>
-                        ${autoSchedule ? '' : `<button type="button" onclick="addCustomItem('list-milestones', '$', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--success);">+ Add Milestone</button>`}
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--success);"></span> <span id="milestonesTitle">${autoSchedule ? 'Payment Schedule' : 'Payment Milestones'}</span></h4>
+                        <button type="button" id="addMilestoneBtn" ${autoSchedule ? 'hidden' : ''} onclick="addCustomItem('list-milestones', '$', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--success);">+ Add Milestone</button>
                     </div>
+                    ${locked ? '' : (() => {
+                        const split = document.getElementById('payment_split')?.value || '';
+                        const chip = (value, label) => `<button type="button" class="choice-chip" data-split="${value}" aria-pressed="${value === split}">${label}</button>`;
+                        return `
+                    <div class="chip-row no-print mb-4" role="group" aria-label="Payment split">
+                        ${chip('50% Upfront / 50% on Completion', '50 / 50')}${chip('100% Upfront', '100% upfront')}${chip('33% Upfront / 33% Midway / 34% Final', '3 milestones')}${chip('Custom (See Raw Notes)', 'Custom')}
+                    </div>`;
+                    })()}
                     <ul id="list-milestones" class="space-y-3" data-auto="${autoSchedule}">
-                        ${p.map(item => `
-                        <li class="flex items-start gap-3" data-included="true">
-                            <button type="button" onclick="toggleItem(this)" class="font-bold mt-0.5 cursor-pointer" style="color: var(--success);" title="Click to toggle item">$</button> 
-                            <span class="text-[var(--text-primary)] leading-relaxed font-medium item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
-                        </li>`).join('')}${locked ? lockedRows(hidden.payment_milestones || 2) : ''}
+                        ${p.map(item => milestoneRowHtml(item)).join('')}${locked ? lockedRows(hidden.payment_milestones || 2) : ''}
                     </ul>
                 </div>
 
@@ -3906,7 +3978,7 @@
             const clientVal = (document.getElementById('client_name')?.value || '').trim();
             const rateVal = (document.getElementById('price')?.value || '').trim();
             const timelineVal = (document.getElementById('timeline')?.value || '').trim();
-            const splitVal = (document.getElementById('payment_split')?.value || '').trim();
+            const splitVal = paymentTermsLabel();
 
             const titleEl = document.getElementById('printDocTitle');
             const dateEl = document.getElementById('printDocDate');
@@ -4099,7 +4171,7 @@
                         photos: readPhotos().map(p => p.id),
                         price: document.getElementById('price')?.value || '',
                         timeline: document.getElementById('timeline')?.value || '',
-                        paymentSplit: document.getElementById('payment_split')?.value || '',
+                        paymentSplit: paymentTermsLabel(),
                         contract: getContractTotals(),
                         contractor: formatContractorSignatureLines(),
                         document: buildFinalDocument({ forApproval: true }),
