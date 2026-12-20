@@ -1297,6 +1297,24 @@
             </div>
         </header>
 
+        <!-- Shown after coming back from Stripe checkout. It only reports what
+             /api/access says: nothing here can grant access. -->
+        <div id="checkoutStatus" hidden class="account-save-banner mb-6 no-print" role="status" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-start gap-3" style="flex: 1 1 16rem; min-width: 0;">
+                    <svg id="checkoutStatusSpinner" class="animate-spin w-5 h-5 shrink-0 mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    <div>
+                        <p id="checkoutStatusTitle" class="text-sm font-bold text-[var(--text-primary)]"></p>
+                        <p id="checkoutStatusDetail" class="text-sm text-[var(--text-secondary)] leading-relaxed"></p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 shrink-0">
+                    <button type="button" id="checkoutStatusAction" hidden class="dropbox-blue px-4 py-2 rounded-[10px] text-sm font-semibold cursor-pointer"></button>
+                    <button type="button" id="checkoutStatusDismiss" hidden class="surface-card px-4 py-2 text-sm font-semibold cursor-pointer">Dismiss</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Two Column Layout -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start-grid">
             
@@ -1330,7 +1348,7 @@
                     <a id="accountManageLink" hidden href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="web-purchase mt-4 text-sm font-semibold text-[var(--text-secondary)] underline">Manage subscription</a></div>
                     <div id="checkoutOptions" hidden class="mt-4 border-t pt-4 web-purchase">
                         <h3 class="font-bold">Unlock premium generation</h3>
-                        <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Use your account email at checkout. Access is added to that email within a minute of paying.</p>
+                        <p class="my-3 text-sm font-semibold text-[var(--text-primary)]">Checkout opens with your account email already filled in. Access is added to this account within a minute of paying.</p>
                         <div class="flex flex-wrap gap-3">
                             <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" class="dropbox-blue px-4 py-2 rounded-[10px] font-semibold inline-block">Subscribe ($19 CAD/mo)</a>
                             <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" class="surface-card px-4 py-2 font-semibold inline-block">Buy 5-Pack ($29 CAD)</a>
@@ -1652,14 +1670,15 @@
                         <div class="surface-card p-6 max-w-sm w-full text-center space-y-4">
                             <h3 id="paywallTitle" class="text-xl font-bold text-[var(--text-primary)]">Scope Generated</h3>
                             <p id="paywallMessage" class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full scope.</p>
-                            <p class="text-xs font-bold text-[var(--text-primary)] subtle-box p-2.5 leading-relaxed">
-                                Use the same email at checkout as your ScopeShield account. Access is added to that email automatically.
+                            <p id="paywallEmailNote" class="text-xs font-bold text-[var(--text-primary)] subtle-box p-2.5 leading-relaxed">
+                                Checkout uses your ScopeShield account email, so your purchase is added to this account automatically.
                             </p>
-                            <div class="space-y-3 pt-1 web-purchase">
+                            <button type="button" id="paywallRebuild" hidden onclick="rebuildFullVersion()" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift cursor-pointer">Build the full version</button>
+                            <div id="paywallBuy" class="space-y-3 pt-1 web-purchase">
                                 <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19 CAD/mo)</a>
                                 <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" id="linkPack" class="block w-full surface-card font-semibold py-3 px-4 hover-lift">Buy 5-Pack ($29 CAD)</a>
                             </div>
-                            <div class="pt-2 flex items-center justify-center gap-4 text-xs">
+                            <div id="paywallSignInRow" class="pt-2 flex items-center justify-center gap-4 text-xs">
                                 <button type="button" onclick="focusAccountSignIn('signin')" class="dropbox-text font-semibold underline cursor-pointer">Sign in / Create account</button>
                             </div>
                         </div>
@@ -1769,8 +1788,44 @@
                 showToast('Top-ups are not switched on yet. This preview only shows how they will look.', 'error');
                 return;
             }
+            startCheckout(TOPUP_PAYMENT_LINK);
+        }
+
+        // Stripe grants a purchase to the email used at checkout (see
+        // stripe-webhook.js), so checkout always opens with the signed-in
+        // account's email filled in and locked. Visitors without an account are
+        // asked to create one first, so a payment can never land on an email
+        // that has no ScopeShield account behind it.
+        const CHECKOUT_BASELINE_KEY = 'scopeShieldCheckoutBaseline';
+
+        function checkoutUrl(base) {
             const email = window.scopeShieldAuth?.email || '';
-            window.location.href = email ? `${TOPUP_PAYMENT_LINK}?prefilled_email=${encodeURIComponent(email)}` : TOPUP_PAYMENT_LINK;
+            return email ? `${base}?locked_prefilled_email=${encodeURIComponent(email)}` : base;
+        }
+
+        function syncCheckoutLinks() {
+            document.querySelectorAll('a[href*="buy.stripe.com"]').forEach(link => {
+                link.href = checkoutUrl(link.href.split('?')[0]);
+            });
+        }
+
+        function startCheckout(base) {
+            if (!window.scopeShieldAuth?.email) {
+                showToast('Create a free account or sign in first, so your purchase is added to the right account.', 'success');
+                window.focusAccountSignIn('signup');
+                return;
+            }
+            // What this account held before paying, so the page can tell when
+            // the new purchase has arrived. Used for the message only.
+            try {
+                sessionStorage.setItem(CHECKOUT_BASELINE_KEY, JSON.stringify({
+                    credits: Number(currentAccess.credits) || 0,
+                    topupCredits: Number(currentAccess.topupCredits) || 0,
+                    at: Date.now(),
+                }));
+            } catch {}
+            window.scopeShieldTrack?.('checkout_click');
+            window.location.href = checkoutUrl(base);
         }
 
         document.addEventListener('click', event => {
@@ -1795,6 +1850,7 @@
             if (typeof syncEmptyStateControls === 'function') syncEmptyStateControls();
             syncScopeAllowance();
             syncTesterCodeBox();
+            syncCheckoutLinks();
         }
 
         function syncTesterCodeBox() {
@@ -1856,11 +1912,44 @@
             return currentAccess;
         }
 
+        // True when the server would build a full document (not a preview) for
+        // this account right now. For display only: generate-scope decides.
+        function canBuildFull() {
+            if (!currentAccess.signedIn || !currentAccess.verified) return false;
+            if (currentAccess.plan === 'subscription') {
+                return document.getElementById('mode')?.value === 'Change Order' || newScopesLeft() > 0;
+            }
+            if (currentAccess.plan === 'pack') return currentAccess.credits > 0;
+            return (Number(currentAccess.freeLeft) || 0) > 0;
+        }
+
         function syncPaywallCopy() {
             const titleEl = document.getElementById('paywallTitle');
             const msgEl = document.getElementById('paywallMessage');
             const packUsedUp = currentAccess.hadPack && currentAccess.plan === 'none';
             const freeUsedUp = currentAccess.verified && !packUsedUp && currentAccess.plan === 'none' && !currentAccess.freeLeft;
+
+            // A locked preview left on screen from before the account could
+            // build (for example, from just before paying): swap the sale for
+            // one button that builds the full version.
+            const ready = canBuildFull();
+            const setHidden = (id, hidden) => { const el = document.getElementById(id); if (el) el.hidden = hidden; };
+            setHidden('paywallRebuild', !ready);
+            setHidden('paywallBuy', ready);
+            setHidden('paywallEmailNote', ready || !currentAccess.signedIn);
+            setHidden('paywallSignInRow', ready || currentAccess.signedIn);
+            if (ready) {
+                if (titleEl) titleEl.textContent = 'Ready to Build';
+                if (msgEl) {
+                    const scopes = n => `${n} scope${n === 1 ? '' : 's'}`;
+                    msgEl.textContent = currentAccess.plan === 'subscription'
+                        ? `Your ${currentAccess.tester ? 'tester pass' : 'Premium plan'} is active. Build this again to get the full version.`
+                        : currentAccess.plan === 'pack'
+                            ? `Your 5-Pack has ${scopes(currentAccess.credits)} left. Building the full version uses one.`
+                            : `You have ${scopes(currentAccess.freeLeft)} free. Building the full version uses one.`;
+                }
+                return;
+            }
 
             if (titleEl) {
                 titleEl.textContent = packUsedUp ? '5-Pack Scopes Used' : freeUsedUp ? 'Free Scopes Used' : 'Preview Ready';
@@ -1900,6 +1989,156 @@
                 badgeEl.textContent = 'Preview';
             }
         }
+
+        // --- Back from Stripe checkout ---
+        // Stripe sends buyers back with ?plan=monthly, ?pack=5 or ?topup=20. Those
+        // parameters only choose which message to show. The purchase itself is
+        // granted by the Stripe webhook, and this page learns about it by asking
+        // /api/access until it shows up.
+        const CHECKOUT_WAIT_MS = 60000;
+        const CHECKOUT_POLL_MS = 3000;
+        const checkoutReturn = { kind: null, phase: 'idle', baseline: null, timer: null, deadline: 0, startedAt: 0 };
+
+        function showCheckoutBanner({ title, detail, busy = false, actionLabel = '', onAction = null }) {
+            const banner = document.getElementById('checkoutStatus');
+            if (!banner) return;
+            document.getElementById('checkoutStatusTitle').textContent = title;
+            document.getElementById('checkoutStatusDetail').textContent = detail;
+            document.getElementById('checkoutStatusSpinner').style.display = busy ? '' : 'none';
+            const action = document.getElementById('checkoutStatusAction');
+            action.hidden = !actionLabel;
+            action.textContent = actionLabel;
+            action.onclick = onAction;
+            const dismiss = document.getElementById('checkoutStatusDismiss');
+            dismiss.hidden = busy;
+            dismiss.onclick = hideCheckoutBanner;
+            banner.hidden = false;
+        }
+
+        function hideCheckoutBanner() {
+            const banner = document.getElementById('checkoutStatus');
+            if (banner) banner.hidden = true;
+        }
+
+        function checkoutPurchaseLanded() {
+            if (!currentAccess.signedIn) return false;
+            const before = checkoutReturn.baseline;
+            if (checkoutReturn.kind === 'plan') return currentAccess.plan === 'subscription' && !currentAccess.tester;
+            if (checkoutReturn.kind === 'pack') return (Number(currentAccess.credits) || 0) > (before ? before.credits : 0);
+            if (checkoutReturn.kind === 'topup') return (Number(currentAccess.topupCredits) || 0) > (before ? before.topupCredits : 0);
+            return hasPaidAccess();
+        }
+
+        function startCheckoutWait() {
+            clearTimeout(checkoutReturn.timer);
+            checkoutReturn.phase = 'waiting';
+            checkoutReturn.startedAt = Date.now();
+            checkoutReturn.deadline = checkoutReturn.startedAt + CHECKOUT_WAIT_MS;
+            showCheckoutBanner({
+                title: 'Activating your purchase…',
+                detail: 'Payment received. This usually takes a few seconds.',
+                busy: true,
+            });
+            checkoutReturn.timer = setTimeout(checkoutTick, 1500);
+        }
+
+        async function checkoutTick() {
+            if (checkoutReturn.phase !== 'waiting') return;
+            const auth = window.scopeShieldAuth;
+            if (auth?.signedIn) {
+                await refreshAccess();
+                evaluateCheckoutReturn();
+                if (checkoutReturn.phase !== 'waiting') return;
+            } else if (auth && Date.now() - checkoutReturn.startedAt > 4000) {
+                // Paid, but nobody is signed in on this browser.
+                checkoutReturn.phase = 'signin';
+                showCheckoutBanner({
+                    title: 'Payment received',
+                    detail: 'Sign in with the email you used at checkout to start using it.',
+                    actionLabel: 'Sign in',
+                    onAction: () => window.focusAccountSignIn('signin'),
+                });
+                window.focusAccountSignIn('signin');
+                return;
+            }
+            if (Date.now() >= checkoutReturn.deadline) {
+                checkoutReturn.phase = 'timeout';
+                const email = auth?.email || '';
+                showCheckoutBanner(email ? {
+                    title: 'Payment received, still activating',
+                    detail: `It is not showing on ${email} yet. Purchases are added to the email used at checkout and can take another minute. If it does not arrive, email support@getscopeshield.app and we will sort it out.`,
+                    actionLabel: 'Check again',
+                    onAction: startCheckoutWait,
+                } : {
+                    title: 'Payment received',
+                    detail: 'Sign in with the email you used at checkout to start using it.',
+                    actionLabel: 'Sign in',
+                    onAction: () => window.focusAccountSignIn('signin'),
+                });
+                return;
+            }
+            checkoutReturn.timer = setTimeout(checkoutTick, CHECKOUT_POLL_MS);
+        }
+
+        function evaluateCheckoutReturn() {
+            if (!checkoutReturn.kind || checkoutReturn.phase === 'idle' || checkoutReturn.phase === 'done') return;
+            if (checkoutPurchaseLanded()) {
+                checkoutSucceeded();
+            } else if (checkoutReturn.phase === 'signin' && currentAccess.signedIn) {
+                startCheckoutWait();
+            }
+        }
+
+        function checkoutSucceeded() {
+            clearTimeout(checkoutReturn.timer);
+            checkoutReturn.phase = 'done';
+            try { sessionStorage.removeItem(CHECKOUT_BASELINE_KEY); } catch {}
+            const scopes = n => `${n} scope${n === 1 ? '' : 's'}`;
+            const kind = checkoutReturn.kind === 'any' ? (currentAccess.plan === 'subscription' ? 'plan' : 'pack') : checkoutReturn.kind;
+            let title, detail;
+            if (kind === 'topup') {
+                title = `${currentAccess.topupSize || 20} New Scopes added`;
+                detail = `You now have ${newScopesLeft() ?? currentAccess.topupCredits} New Scopes to use. Top-ups never expire.`;
+            } else if (kind === 'plan') {
+                title = 'Premium is active';
+                detail = `${currentAccess.monthlyLimit || 60} New Scopes a month and unlimited change orders.`;
+            } else {
+                title = '5-Pack added';
+                detail = `${scopes(Number(currentAccess.credits) || 0)} ready to use.`;
+            }
+            const previewWaiting = resultLocked && !resultsWrapper.classList.contains('hidden') && canBuildFull();
+            showCheckoutBanner({
+                title,
+                detail: previewWaiting ? `${detail} Your preview is still locked: build it again to get the full version.` : detail,
+                actionLabel: previewWaiting ? 'Build the full version' : '',
+                onAction: previewWaiting ? () => { hideCheckoutBanner(); window.rebuildFullVersion(); } : null,
+            });
+            if (!resultsWrapper.classList.contains('hidden')) applyPaywallState();
+            triggerHaptic(14);
+        }
+
+        function beginCheckoutReturn(kind) {
+            checkoutReturn.kind = kind;
+            try {
+                const saved = JSON.parse(sessionStorage.getItem(CHECKOUT_BASELINE_KEY) || 'null');
+                // Only trust a snapshot taken shortly before this return.
+                checkoutReturn.baseline = saved && Date.now() - saved.at < 2 * 60 * 60 * 1000 ? saved : null;
+            } catch { checkoutReturn.baseline = null; }
+            window.addEventListener('scope:plan', evaluateCheckoutReturn);
+            startCheckoutWait();
+        }
+
+        // Builds the document again from the form, for a preview that was
+        // locked before the account could build the full version.
+        window.rebuildFullVersion = () => {
+            if (!notesInput.value.trim()) {
+                showToast('Add the job details first, then build.', 'error');
+                notesInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                notesInput.focus();
+                return;
+            }
+            form.requestSubmit();
+        };
 
         function triggerHaptic(ms = 10) {
             try {
@@ -2588,6 +2827,7 @@
                 btnTextEl.textContent = isChange ? 'Build change order' : 'Build scope';
             }
             if (typeof syncScopeAllowance === 'function') syncScopeAllowance();
+            syncPaywallCopy();
             if (typeof syncLinkedJobUi === 'function') syncLinkedJobUi();
             const totals = getContractTotals();
             const totalsEl = document.getElementById('contractTotals');
@@ -2769,18 +3009,18 @@
             restoreContractorProfile();
             ingestSharedChangeRequest();
 
-            // Stripe sends buyers back here with ?plan=monthly or ?pack=5. The
-            // purchase itself is applied by the Stripe webhook to the email used
-            // at checkout; these parameters only decide which message to show.
+            // Stripe sends buyers back here with ?plan=monthly, ?pack=5 or
+            // ?topup=20. See beginCheckoutReturn: the parameters only pick the
+            // message, and access comes from the server.
             const params = new URLSearchParams(window.location.search);
-            const returnedFromCheckout = params.get('pack') === '5' || params.get('plan') === 'monthly' || params.get('success') === 'true';
-            if (returnedFromCheckout) {
+            const checkoutKind = params.get('plan') === 'monthly' ? 'plan'
+                : params.get('pack') === '5' ? 'pack'
+                : params.has('topup') ? 'topup'
+                : params.get('success') === 'true' ? 'any'
+                : null;
+            if (checkoutKind) {
                 window.history.replaceState({}, document.title, window.location.pathname);
-                showToast('Payment received — sign in with the email you used at checkout', 'success');
-                setTimeout(async () => {
-                    const access = await refreshAccess();
-                    if (!access.signedIn) window.focusAccountSignIn('signin');
-                }, 1500);
+                beginCheckoutReturn(checkoutKind);
             }
 
             // Restore the last scope from this tab only for visitors who are not
@@ -4941,7 +5181,10 @@
         // Anonymous funnel counts (see /metrics.js).
         document.addEventListener('click', event => {
             const link = event.target.closest?.('a[href*="buy.stripe.com"]');
-            if (link) window.scopeShieldTrack?.('checkout_click');
+            if (link) {
+                event.preventDefault();
+                startCheckout(link.href.split('?')[0]);
+            }
             if (event.target.closest?.('#signUp')) window.scopeShieldTrack?.('signup_click');
         });
 
