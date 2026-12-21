@@ -821,6 +821,12 @@
         .q-pill.mine { background: #DCFCE7; color: #065F46; }
         .q-pill.missed { background: var(--accent-soft); color: var(--accent); }
         .q-locked .q-desc { color: var(--text-muted); }
+        .q-opt { font-size: 10.5px; font-weight: 700; padding: 1px 8px; margin: 4px 6px 0; border-radius: 99px; border: 1px dashed var(--border-color); background: none; color: var(--text-secondary); cursor: pointer; }
+        .q-row[data-opt="true"] .q-opt { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+        .q-row[data-opt="true"] .q-amt { color: var(--text-secondary); }
+        .q-row[data-opt="true"] .q-amt::before { content: '+'; }
+        .q-row[data-on="false"] .q-opt { display: none; }
+        .q-totals .opt-line { color: var(--text-secondary); font-size: 13px; }
         .q-totals { margin: 14px 0 0 auto; width: min(340px, 100%); font-size: 14px; }
         .q-totals > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; }
         .q-totals .grand { border-top: 2px solid var(--text-primary); margin-top: 4px; padding-top: 9px; font-weight: 800; font-size: 19px; }
@@ -896,7 +902,8 @@
                 display: none !important;
             }
             #generatedContent > div.q-section { break-inside: auto; page-break-inside: auto; }
-            .q-row[data-on="false"], .q-c, .q-del, .q-tags, .q-add, .q-hint { display: none !important; }
+            .q-row[data-on="false"], .q-c, .q-del, .q-tags, .q-add, .q-hint, .q-opt { display: none !important; }
+            .q-row[data-opt="true"] .q-opt { display: inline-block !important; border: 0 !important; background: none !important; padding: 0 !important; color: #2E3239 !important; }
             /* Print in dark ink whatever theme the screen uses. */
             html, html.dark {
                 --bg-canvas: #FFFFFF; --bg-surface: #FFFFFF; --bg-subtle: #F1EFEA; --border-color: #CFCBC4; --border-strong: #A8A49C;
@@ -1148,6 +1155,11 @@
                             <label for="profilePayNote" class="mb-1">How clients pay you</label>
                             <textarea id="profilePayNote" rows="2" maxlength="600" placeholder="e.g. E-transfer to pay@yourcompany.com, or cheque to Apex Electric" class="input-field py-2.5 text-sm resize-none"></textarea>
                             <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Printed on every invoice and in payment reminders.</p>
+                        </div>
+                        <div>
+                            <label for="profileEtransfer" class="mb-1">Interac e-Transfer email for deposits</label>
+                            <input type="email" id="profileEtransfer" placeholder="e.g. pay@yourcompany.com" maxlength="254" autocomplete="off" class="input-field py-2.5 text-sm">
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">When your payment terms start with an upfront %, the signing page shows the deposit and tells your client to e-Transfer it here. Clients pay you directly.</p>
                         </div>
                         <div>
                             <p class="field-label mb-1">Logo</p>
@@ -2279,7 +2291,7 @@
         }
 
         const CONTRACTOR_PROFILE_KEY = 'scopeShieldContractorProfile';
-        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileLogo'];
+        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileEtransfer', 'profileLogo'];
 
         function getContractorProfile() {
             try {
@@ -3441,13 +3453,14 @@
 
         function quoteRowHtml(item, { locked = false } = {}) {
             const on = item.on !== false;
+            const opt = Boolean(item.optional);
             const unit = QUOTE_UNITS.includes(item.unit) ? item.unit : 'each';
             const isPct = unit === '%';
             const tags = locked ? '' : `<div class="q-tags">${item.src === 'mine' ? '<span class="q-pill mine">your rate</span>' : (isPct || !(item.rate > 0) ? '' : '<span class="q-pill ai">check rate</span>')}${item.often_missed ? '<span class="q-pill missed">often missed</span>' : ''}</div>`;
             return `
-                <div class="q-row" data-on="${on}" data-missed="${Boolean(item.often_missed)}" data-src="${item.src === 'mine' ? 'mine' : 'ai'}">
+                <div class="q-row" data-on="${on}" data-opt="${opt}" data-missed="${Boolean(item.often_missed)}" data-src="${item.src === 'mine' ? 'mine' : 'ai'}">
                     <span class="q-c"><input type="checkbox" ${on ? 'checked' : ''} onchange="quoteEdited(this)" aria-label="Include this item"></span>
-                    <div class="q-d"><span class="q-desc" contenteditable="true" onblur="quoteEdited(this)" role="textbox" aria-label="Description">${escapeHtml(item.description)}</span>${tags}</div>
+                    <div class="q-d"><span class="q-desc" contenteditable="true" onblur="quoteEdited(this)" role="textbox" aria-label="Description">${escapeHtml(item.description)}</span>${tags}${locked || isPct ? '' : `<button type="button" class="q-opt" onclick="quoteToggleOptional(this)" aria-pressed="${opt}" title="An optional add-on is left out of the total. Your client can tick it when signing.">${opt ? 'Optional add-on' : 'Make optional'}</button>`}</div>
                     <div class="q-nums">
                         <input class="q-f q-num q-qty" value="${item.qty}" inputmode="decimal" onchange="quoteEdited(this)" aria-label="Quantity">
                         <input class="q-f q-unit" value="${escapeHtml(unit)}" list="quoteUnits" onchange="quoteEdited(this)" aria-label="Unit">
@@ -3507,6 +3520,7 @@
                         <div><span class="text-[var(--text-secondary)]">Subtotal</span><span id="quoteSubtotal" class="font-mono-num"></span></div>
                         <div><span class="text-[var(--text-secondary)]">${taxSelect}</span><span id="quoteTaxAmount" class="font-mono-num"></span></div>
                         <div class="grand"><span>Total</span><span id="quoteTotal" class="font-mono-num"></span></div>
+                        <div id="quoteOptLine" class="opt-line" hidden><span id="quoteOptLabel"></span><span id="quoteOptAmount" class="font-mono-num"></span></div>
                     </div>`;
             const hint = locked ? '' : `
                     <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.${hasProvince ? '' : ' Set your province in Tools, Business profile, to add tax automatically.'}</span></div>`;
@@ -3533,6 +3547,7 @@
         function readQuoteRow(row) {
             return {
                 on: row.dataset.on !== 'false',
+                optional: row.dataset.opt === 'true',
                 description: row.querySelector('.q-desc')?.innerText.trim() || '',
                 qty: quoteNum(row.querySelector('.q-qty')?.value),
                 unit: (row.querySelector('.q-unit')?.value || 'each').trim(),
@@ -3545,13 +3560,17 @@
             const rows = quoteRows();
             if (!rows.length) return null;
             const items = rows.map(row => ({ row, ...readQuoteRow(row) }));
-            const base = items.filter(i => i.on && i.unit !== '%').reduce((sum, i) => sum + i.qty * i.rate, 0);
+            // Optional add-ons stay out of the total (and out of a % line's base):
+            // the client adds them when signing.
+            for (const i of items) { i.optional = i.optional && i.unit !== '%'; i.inTotal = i.on && !i.optional; }
+            const base = items.filter(i => i.inTotal && i.unit !== '%').reduce((sum, i) => sum + i.qty * i.rate, 0);
             for (const i of items) i.amount = i.unit === '%' ? base * i.qty / 100 : i.qty * i.rate;
-            const subtotal = items.filter(i => i.on).reduce((sum, i) => sum + i.amount, 0);
+            const subtotal = items.filter(i => i.inTotal).reduce((sum, i) => sum + i.amount, 0);
+            const addons = items.filter(i => i.on && i.optional && i.amount > 0);
             const taxEl = document.getElementById('quoteTax');
             const taxRate = Number(taxEl?.value) || 0;
             const tax = Math.round(subtotal * taxRate * 100) / 100;
-            return { items, subtotal, taxRate, taxLabel: taxEl?.selectedOptions?.[0]?.text || 'No tax', tax, total: subtotal + tax };
+            return { items, addons, subtotal, taxRate, taxLabel: taxEl?.selectedOptions?.[0]?.text || 'No tax', tax, total: subtotal + tax };
         }
 
         function paymentScheduleFor(total) {
@@ -3647,13 +3666,19 @@
                 let sum = 0;
                 for (let el = sec.nextElementSibling; el && !el.classList.contains('q-sec'); el = el.nextElementSibling) {
                     const found = q.items.find(i => i.row === el);
-                    if (found?.on) sum += found.amount;
+                    if (found?.inTotal) sum += found.amount;
                 }
                 const out = sec.querySelector('.q-sec-total');
                 if (out) out.textContent = quoteMoney(sum);
             });
             const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-            set('quoteCount', String(q.items.filter(i => i.on).length));
+            set('quoteCount', String(q.items.filter(i => i.inTotal).length));
+            const optLine = document.getElementById('quoteOptLine');
+            if (optLine) {
+                optLine.hidden = !q.addons.length;
+                set('quoteOptAmount', quoteMoney(q.addons.reduce((sum, i) => sum + i.amount, 0)));
+                set('quoteOptLabel', `${q.addons.length} optional add-on${q.addons.length === 1 ? '' : 's'}, not in total`);
+            }
             set('quoteSubtotal', quoteMoney(q.subtotal));
             set('quoteTaxAmount', quoteMoney(q.tax));
             set('quoteTotal', quoteMoney(q.total));
@@ -3693,6 +3718,25 @@
                     tags?.querySelector('.q-pill.ai')?.remove();
                     if (tags && !tags.querySelector('.q-pill.mine')) tags.insertAdjacentHTML('afterbegin', '<span class="q-pill mine">your rate</span>');
                 }
+            }
+            recalcQuote();
+            syncSavedScope();
+        };
+
+        // An optional add-on is priced on the quote but left out of the total;
+        // the client ticks it on the signing page if they want it.
+        window.quoteToggleOptional = (btn) => {
+            if (!isUnlocked()) return;
+            const row = btn.closest('.q-row');
+            if (!row) return;
+            const opt = row.dataset.opt !== 'true';
+            row.dataset.opt = String(opt);
+            btn.setAttribute('aria-pressed', String(opt));
+            btn.textContent = opt ? 'Optional add-on' : 'Make optional';
+            triggerHaptic(8);
+            if (opt && !localStorage.getItem('scopeShieldOptTip')) {
+                try { localStorage.setItem('scopeShieldOptTip', '1'); } catch {}
+                showToast('Left out of the total. Your client can tick it when signing.', 'success');
             }
             recalcQuote();
             syncSavedScope();
@@ -3778,7 +3822,7 @@
             for (const el of document.querySelectorAll('#quoteItems .q-sec, #quoteItems .q-row:not([data-locked])')) {
                 if (el.classList.contains('q-sec')) { section = el.querySelector('span')?.textContent.trim(); continue; }
                 const i = q.items.find(x => x.row === el);
-                if (!i?.on) continue;
+                if (!i?.inTotal) continue;
                 if (section) { text += `\n${section}\n`; section = null; }
                 const qty = i.unit === '%' ? `${i.qty}%` : `${i.qty} ${i.unit} × ${quoteMoney(i.rate)}`;
                 text += `• ${i.description}: ${qty} = ${quoteMoney(i.amount)}\n`;
@@ -3786,6 +3830,11 @@
             text += `\nSubtotal: ${quoteMoney(q.subtotal)}\n`;
             if (q.taxRate > 0) text += `${q.taxLabel}: ${quoteMoney(q.tax)}\n`;
             text += `TOTAL (CAD): ${quoteMoney(q.total)}\n`;
+            if (q.addons.length) {
+                text += `\nOPTIONAL ADD-ONS (not included in the total above; add any when you approve)\n`;
+                for (const i of q.addons) text += `• ${i.description}: ${i.qty} ${i.unit} × ${quoteMoney(i.rate)} = ${quoteMoney(i.amount)} + tax\n`;
+                text += `Payment amounts follow the final total, including any add-ons chosen.\n`;
+            }
             text += `Valid for ${Number(getContractorProfile().profileValidDays) || 30} days.\n\n\n`;
             return text;
         }
@@ -4097,7 +4146,9 @@
             document.getElementById('approvalState').textContent = approved ? 'Signed by client' : 'Waiting for signature';
             document.getElementById('approvalDetail').textContent = approved
                 ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
-                : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
+                : activeApproval.views?.last
+                    ? `${openedText(activeApproval)}. Your client is looking at it: a quick call or text now often gets it signed.`
+                    : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
         }
 
         function approvalMessage() {
@@ -4135,6 +4186,16 @@
             } catch {}
         }
 
+        // The share paid up front, from the payment terms ("50% Upfront / ...").
+        // Shown to the client as the deposit due on signing, with the
+        // contractor's e-Transfer email when they've set one.
+        function depositPercent() {
+            const split = document.getElementById('payment_split')?.value || '';
+            const m = /^\s*(\d+(?:\.\d+)?)%\s*upfront/i.exec(split);
+            const pct = m ? Number(m[1]) : 0;
+            return pct > 0 && pct <= 100 ? pct : 0;
+        }
+
         window.sendForApproval = async () => {
             if (!isUnlocked()) return;
             askToNotifyOnSign();
@@ -4168,6 +4229,8 @@
                         clientEmail,
                         clientPhone,
                         amounts,
+                        addons: q ? q.addons.map(i => ({ description: i.description, amount: quoteMoney(i.amount) })) : undefined,
+                        deposit: depositPercent() ? { percent: depositPercent() } : undefined,
                         photos: readPhotos().map(p => p.id),
                         price: document.getElementById('price')?.value || '',
                         timeline: document.getElementById('timeline')?.value || '',
@@ -4234,8 +4297,14 @@
                     showToast(`${match.approval?.name || 'Your client'} signed it`, 'success');
                     notifySigned(match.approval?.name);
                     if (typeof fetchJobs === 'function') fetchJobs(true);
-                } else if (manual) {
-                    showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
+                } else {
+                    if (match?.views?.last && !activeApproval.views?.last) showToast('Your client just opened it', 'success');
+                    if (match?.questions?.length > (activeApproval.questions || 0)) showToast('Your client asked a question. Check your email or Jobs.', 'success');
+                    if (match) {
+                        activeApproval = { ...activeApproval, views: match.views || null, questions: match.questions?.length || 0 };
+                        sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
+                    }
+                    if (manual) showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
                 }
                 renderApprovalPanel();
             } catch {}
@@ -4281,8 +4350,10 @@
                         : a.expired ? ['Expired', 'color: var(--text-secondary); background: var(--bg-subtle);']
                         : a.status === 'withdrawn' ? ['Withdrawn', 'color: var(--text-secondary); background: var(--bg-subtle);']
                         : [daysSince(a.createdAt) >= 2 ? `Unsigned ${daysSince(a.createdAt)}d` : 'Waiting', 'color: var(--accent); background: var(--accent-soft);'];
+                    const seen = waiting ? ` · ${escapeHtml(openedText(a))}` : '';
+                    const asked = a.questions?.length ? `<span class="text-xs font-semibold block truncate" style="color: var(--accent)">Asked: “${escapeHtml(a.questions[a.questions.length - 1].message)}”</span>` : '';
                     return `<li class="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-color)]">
-                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}</span></a>
+                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}${seen}</span>${asked}</a>
                         ${signed ? `<a href="/certificate#${escapeHtml(a.id)}" target="_blank" rel="noopener" class="text-[11px] font-bold underline dropbox-text">Certificate</a>` : nudge}
                         <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${badge[1]}">${badge[0]}</span>
                     </li>`;
@@ -4627,6 +4698,27 @@
             renderFollowUps();
         }
 
+        // "Opened 2h ago" / "Not opened yet" for a quote waiting on the client.
+        function openedText(a) {
+            if (!a.views?.last) return 'Not opened yet';
+            const mins = Math.max(0, Math.round((Date.now() - new Date(a.views.last).getTime()) / 60000));
+            const ago = mins < 60 ? `${Math.max(1, mins)}m ago` : mins < 2880 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
+            return `Opened ${ago}${a.views.count > 1 ? ` (${a.views.count} times)` : ''}`;
+        }
+
+        function questionReply(a) {
+            const q = a.questions[a.questions.length - 1];
+            const contact = String(q.contact || '');
+            const email = /@/.test(contact) ? contact : (a.clientEmail || '');
+            const phone = /\d{3}/.test(contact) && !/@/.test(contact) ? contact : (a.clientPhone || '');
+            const first = firstName(q.name || a.clientName);
+            return {
+                email, phone,
+                subject: `Re: your question about the ${a.mode === 'Change Order' ? 'change order' : 'quote'}${a.quoteNumber ? ' ' + a.quoteNumber : ''}`,
+                body: `Hi${first ? ' ' + first : ''}, thanks for your question: "${q.message}"\n\n`,
+            };
+        }
+
         function approvalReminder(a) {
             const what = a.mode === 'Change Order' ? 'change order' : 'quote';
             const ref = a.quoteNumber ? ` ${a.quoteNumber}` : '';
@@ -4656,10 +4748,18 @@
             followUpItems = {};
             const rows = [];
             for (const a of followUpCache.approvals || []) {
-                if (a.status !== 'pending' || a.expired || daysSince(a.createdAt) < 2) continue;
-                followUpItems['a' + a.id] = approvalReminder(a);
+                if (a.status !== 'pending' || a.expired) continue;
                 const kind = a.mode === 'Change Order' ? 'Change order' : (a.quoteNumber ? `Quote ${a.quoteNumber}` : 'Quote');
-                rows.push({ key: 'a' + a.id, title: `${kind} · ${a.clientName || 'Client'}`, detail: `Not signed after ${daysSince(a.createdAt)} days${a.price ? ` · ${a.price}` : ''}` });
+                // A client's question in the last week comes first: answer it.
+                const q = a.questions?.[a.questions.length - 1];
+                if (q && daysSince(q.at) <= 7) {
+                    followUpItems['q' + a.id] = questionReply(a);
+                    rows.push({ key: 'q' + a.id, title: `Question · ${q.name || a.clientName || 'Client'}`, detail: `“${q.message}” on ${kind}` });
+                    continue;
+                }
+                if (daysSince(a.createdAt) < 2) continue;
+                followUpItems['a' + a.id] = approvalReminder(a);
+                rows.push({ key: 'a' + a.id, title: `${kind} · ${a.clientName || 'Client'}`, detail: `Not signed after ${daysSince(a.createdAt)} days · ${openedText(a)}${a.price ? ` · ${a.price}` : ''}` });
             }
             for (const inv of followUpCache.invoices || []) {
                 if (inv.status !== 'overdue') continue;

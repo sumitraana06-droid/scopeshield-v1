@@ -34,6 +34,8 @@ export function cleanProfile(input) {
     if (!input || typeof input !== 'object') return null;
     const out = {};
     for (const [key, max] of Object.entries(FIELDS)) out[key] = text(input[key], max);
+    const etransfer = text(input.profileEtransfer, 254).toLowerCase();
+    out.profileEtransfer = EMAIL.test(etransfer) ? etransfer : '';
     out.profileProvince = PROVINCES.has(input.profileProvince) ? input.profileProvince : '';
     out.profileValidDays = VALID_DAYS.has(String(input.profileValidDays)) ? String(input.profileValidDays) : '';
     out.profileLogo = MEDIA_ID.test(String(input.profileLogo || '')) ? input.profileLogo : '';
@@ -109,5 +111,6 @@ export async function documentDetails(email) {
         logoId: profile?.profileLogo || '',
         validDays: Number(profile?.profileValidDays) || DEFAULT_VALID_DAYS,
         payNote: profile?.profilePayNote || '',
+        etransfer: profile?.profileEtransfer || '',
     };
 }

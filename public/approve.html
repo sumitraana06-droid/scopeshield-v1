@@ -77,6 +77,23 @@
         .photos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); display: block; }
         .notice { margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--subtle); border: 1px solid var(--border); font-size: 14px; font-weight: 600; }
         @media (max-width: 480px) { .photos { grid-template-columns: 1fr 1fr; } }
+        .addons { margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+        .addons h2 { margin: 0; font-size: 14px; font-weight: 800; }
+        .addons p { margin: 2px 0 8px; font-size: 13px; color: var(--text2); }
+        .addon { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 15px; cursor: pointer; }
+        .addon input { width: 22px; height: 22px; accent-color: var(--accent); flex-shrink: 0; margin: 0; }
+        .addon span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .addon .money { font-weight: 700; white-space: nowrap; }
+        .addon.chosen { cursor: default; }
+        .deposit { margin-top: 14px; border-radius: 14px; padding: 14px; background: var(--subtle); border: 1px solid var(--border); font-size: 14px; line-height: 1.55; text-align: left; }
+        .deposit strong.big { display: block; font-size: 20px; margin: 2px 0 4px; }
+        .deposit .to { font-weight: 700; overflow-wrap: anywhere; }
+        .copy-btn { margin-left: 6px; font: 700 12px 'Plus Jakarta Sans', sans-serif; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+        .link-btn { margin-top: 12px; width: 100%; background: none; border: 0; color: var(--text); font: 700 15px 'Plus Jakarta Sans', sans-serif; text-decoration: underline; cursor: pointer; padding: 8px; }
+        textarea, input[type=email] { width: 100%; font: 500 16px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; outline: none; }
+        textarea { min-height: 110px; resize: vertical; }
+        textarea:focus, input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+        .sent { color: var(--ok); font-weight: 700; font-size: 15px; margin: 12px 0 0; }
         [hidden] { display: none !important; }
         @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .card { padding: 20px; } h1 { font-size: 24px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -121,6 +138,12 @@
             <div><span id="xTaxLabel">Tax</span><span id="xTax" class="money"></span></div>
             <div class="grand"><span>Total</span><span id="xTotal" class="money"></span></div>
         </div>
+        <div id="docAddons" class="addons" hidden>
+            <h2 id="addonsTitle">Optional add-ons</h2>
+            <p id="addonsHint">Not in the quote total. Tick any you'd like and the price above updates before you sign.</p>
+            <div id="addonsList"></div>
+        </div>
+        <div id="docDeposit" class="deposit" hidden></div>
         <div id="docText" class="doc"></div>
         <div id="docPhotos" class="photos" hidden></div>
         <div id="docFrom" class="from" hidden></div>
@@ -132,11 +155,26 @@
             <input id="signerName" type="text" autocomplete="name" placeholder="Full name" required maxlength="120">
             <label class="field" for="signerEmail" style="margin-top: 14px">Email me a copy (optional)</label>
             <input id="signerEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="254" style="width: 100%; font: 500 17px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; outline: none;">
-            <label class="consent"><input id="consent" type="checkbox"> <span>I have read this document, I agree to it, and I agree to sign it electronically.</span></label>
+            <label class="consent"><input id="consent" type="checkbox"> <span id="consentText">I have read this document, I agree to it, and I agree to sign it electronically.</span></label>
             <button id="approveBtn" class="btn" type="submit">Approve &amp; sign</button>
             <p id="formError" class="error" role="alert"></p>
-            <p class="small">Your name, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record (<a href="/privacy" target="_blank" rel="noopener" style="color: inherit">privacy</a>). Have a question instead? Contact your contractor before approving.</p>
+            <p class="small">Your name, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record (<a href="/privacy" target="_blank" rel="noopener" style="color: inherit">privacy</a>).</p>
         </form>
+    </section>
+
+    <section id="askCard" class="card no-print" hidden>
+        <button id="askOpen" class="link-btn" type="button" style="margin-top: 0">Have a question first? Ask your contractor</button>
+        <form id="askForm" novalidate hidden>
+            <label class="field" for="askMessage">Your question</label>
+            <textarea id="askMessage" maxlength="1000" placeholder="e.g. Could you start the week of the 12th?"></textarea>
+            <label class="field" for="askName" style="margin-top: 14px">Your name</label>
+            <input id="askName" type="text" autocomplete="name" maxlength="120" placeholder="Full name">
+            <label class="field" for="askContact" style="margin-top: 14px">Phone or email for the answer</label>
+            <input id="askContact" type="text" autocomplete="email" maxlength="254" placeholder="416 555 0100 or you@example.com">
+            <button id="askBtn" class="btn secondary" type="submit">Send question</button>
+            <p id="askError" class="error" role="alert"></p>
+        </form>
+        <p id="askSent" class="sent" hidden>Sent. Your contractor has your question and will get back to you.</p>
     </section>
 
     <section id="doneCard" class="card done" hidden>
@@ -149,6 +187,7 @@
             <div><span>Reference</span><span id="rRef" class="money"></span></div>
             <div><span>Document fingerprint</span><span id="rHash" class="money"></span></div>
         </div>
+        <div id="doneDeposit" class="deposit" hidden></div>
         <button class="btn secondary no-print" type="button" onclick="window.print()">Save or print a copy</button>
     </section>
 
@@ -162,6 +201,7 @@
     const id = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
     const $ = s => document.getElementById(s);
     let current = null;
+    const picked = new Set();
 
     function show(el, on = true) { el.hidden = !on; }
     function fmtTime(iso) {
@@ -174,6 +214,78 @@
     }
     const longDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
 
+    // The total shown while the client ticks add-ons. The server works out
+    // the signed total itself from the ticked add-ons.
+    function liveAmounts(a, chosenIds) {
+        const m = a.amounts;
+        if (!m) return null;
+        const extra = (a.addons || []).filter(x => chosenIds.has(x.id)).reduce((s, x) => s + x.amountCents, 0);
+        const subtotalCents = m.subtotalCents + extra;
+        const taxCents = Math.round(subtotalCents * (m.taxRate || 0));
+        return { ...m, subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
+    }
+
+    function showAmounts(m, withAddons) {
+        show($('docTax'), Boolean(m && (m.taxCents || withAddons)));
+        if (!m) return;
+        $('xSub').textContent = money(m.subtotalCents, m.symbol);
+        $('xTaxLabel').textContent = m.taxLabel || 'Tax';
+        $('xTax').textContent = money(m.taxCents, m.symbol);
+        $('xTax').parentElement.hidden = !m.taxCents;
+        $('xTotal').textContent = money(m.totalCents, m.symbol);
+        $('docPrice').textContent = money(m.totalCents, m.symbol);
+    }
+
+    function depositHtml(a, totalCents, signed) {
+        if (!a.deposit) return '';
+        const cents = Math.round(totalCents * a.deposit.percent / 100);
+        const amount = money(cents, a.amounts?.symbol);
+        const ref = a.quoteNumber || a.id.slice(0, 8).toUpperCase();
+        const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const lead = signed ? 'Next step: send your deposit' : 'Deposit due when you sign';
+        const how = a.etransfer
+            ? `Pay by Interac e-Transfer to <span class="to">${esc(a.etransfer)}</span><button type="button" class="copy-btn no-print" data-copy="${esc(a.etransfer)}">Copy</button><br>Put <b>${esc(ref)}</b> in the message so it's matched to this quote.`
+            : 'Your contractor will tell you how to pay it.';
+        return `<span class="eyebrow">${lead}</span><strong class="big money">${amount}</strong>${a.deposit.percent}% of the total. ${how}<br><span style="color: var(--text2); font-size: 12px">You pay your contractor directly. ScopeShield never handles the money.</span>`;
+    }
+
+    function renderLive() {
+        const a = current;
+        if (!a) return;
+        const box = $('docDeposit');
+        if (a.status !== 'pending' || a.expired) { show(box, false); return; }
+        const m = liveAmounts(a, picked);
+        if ((a.addons || []).length) showAmounts(m, true);
+        box.innerHTML = m ? depositHtml(a, m.totalCents, false) : '';
+        show(box, Boolean(a.deposit && m));
+    }
+
+    function renderAddons(a) {
+        const list = $('addonsList');
+        list.textContent = '';
+        const signed = a.status === 'approved';
+        const items = signed ? (a.approval?.addons || []) : (a.addons || []);
+        const offered = (a.addons || []).length;
+        show($('docAddons'), signed ? items.length > 0 : offered > 0 && a.status === 'pending');
+        $('addonsTitle').textContent = signed ? 'Add-ons chosen' : 'Optional add-ons';
+        $('addonsHint').textContent = signed ? 'Included in the signed total.' : "Not in the quote total. Tick any you'd like and the price above updates before you sign.";
+        for (const item of items) {
+            const row = document.createElement('label');
+            row.className = 'addon' + (signed ? ' chosen' : '');
+            if (!signed && !a.expired) {
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.checked = picked.has(item.id);
+                box.addEventListener('change', () => { box.checked ? picked.add(item.id) : picked.delete(item.id); renderLive(); });
+                row.appendChild(box);
+            }
+            const text = document.createElement('span'); text.textContent = item.description;
+            const amt = document.createElement('span'); amt.className = 'money'; amt.textContent = '+' + money(item.amountCents, a.amounts?.symbol);
+            row.append(text, amt);
+            list.appendChild(row);
+        }
+    }
+
     function render(a) {
         current = a;
         const isQuote = a.mode !== 'Change Order' && /^Quote/i.test(a.title || '');
@@ -184,14 +296,6 @@
         show($('docLogo'), Boolean(a.logoUrl));
         $('docValid').textContent = a.validUntil ? `Valid until ${longDay(a.validUntil)}` : '';
         show($('docValid'), Boolean(a.validUntil) && a.status === 'pending');
-        const m = a.amounts;
-        show($('docTax'), Boolean(m && m.taxCents));
-        if (m && m.taxCents) {
-            $('xSub').textContent = money(m.subtotalCents, m.symbol);
-            $('xTaxLabel').textContent = m.taxLabel || 'Tax';
-            $('xTax').textContent = money(m.taxCents, m.symbol);
-            $('xTotal').textContent = money(m.totalCents, m.symbol);
-        }
         const photos = $('docPhotos');
         photos.textContent = '';
         for (const url of a.photos || []) {
@@ -205,6 +309,10 @@
         show(photos, Boolean((a.photos || []).length));
         $('docTitle').textContent = a.clientName ? `${a.title} · ${a.clientName}` : a.title;
         $('docPrice').textContent = a.price || '—';
+        showAmounts(a.amounts, false);
+        if (!a.amounts) $('docPrice').textContent = a.price || '—';
+        renderAddons(a);
+        renderLive();
         $('docTimeline').textContent = a.timeline || '—';
         $('docSplit').textContent = a.paymentSplit || '—';
         const c = a.contract;
@@ -230,6 +338,9 @@
             show($('docExpired'));
         } else if (a.status === 'approved' && a.approval) {
             show($('signCard'), false);
+            const dep = $('doneDeposit');
+            dep.innerHTML = a.amounts ? depositHtml(a, a.amounts.totalCents, true) : '';
+            show(dep, Boolean(a.deposit && a.amounts));
             $('rName').textContent = a.approval.name;
             $('rTime').textContent = fmtTime(a.approval.approvedAt);
             $('rRef').textContent = a.id.slice(0, 8).toUpperCase();
@@ -238,7 +349,57 @@
         } else {
             show($('signCard'));
         }
+        show($('askCard'), a.status === 'pending');
+        if ((a.addons || []).length) $('consentText').textContent = 'I have read this document, I agree to it with the optional add-ons I ticked, and I agree to sign it electronically.';
     }
+
+    // Tells the contractor the link was opened. Their own visits carry their
+    // sign-in and are skipped by the server.
+    function markViewed() {
+        const headers = {};
+        try {
+            const token = JSON.parse(localStorage.getItem('gotrue.user') || 'null')?.token?.access_token;
+            if (token) headers.Authorization = `Bearer ${token}`;
+        } catch {}
+        fetch(`/api/approvals/${encodeURIComponent(id)}/viewed`, { method: 'POST', headers, keepalive: true }).catch(() => {});
+    }
+
+    document.addEventListener('click', e => {
+        const btn = e.target.closest?.('[data-copy]');
+        if (!btn) return;
+        navigator.clipboard?.writeText(btn.dataset.copy).then(() => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); }).catch(() => {});
+    });
+
+    $('askOpen').addEventListener('click', () => {
+        show($('askOpen'), false);
+        show($('askForm'));
+        if (!$('askName').value) $('askName').value = $('signerName').value || current?.clientName || '';
+        $('askMessage').focus();
+    });
+
+    $('askForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const message = $('askMessage').value.trim();
+        $('askError').textContent = '';
+        if (message.length < 3) { $('askError').textContent = 'Type your question first.'; $('askMessage').focus(); return; }
+        $('askBtn').disabled = true;
+        $('askBtn').textContent = 'Sending…';
+        try {
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/question`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message, name: $('askName').value.trim(), contact: $('askContact').value.trim() }),
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.error || 'Could not send your question. Please try again.');
+            show($('askForm'), false);
+            show($('askSent'));
+        } catch (err) {
+            $('askError').textContent = err.message;
+        } finally {
+            $('askBtn').disabled = false;
+            $('askBtn').textContent = 'Send question';
+        }
+    });
 
     async function load() {
         try {
@@ -246,6 +407,7 @@
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error();
             render(data.approval);
+            if (data.approval.status === 'pending' && !data.approval.expired) markViewed();
         } catch {
             show($('loading'), false);
             show($('notFound'));
@@ -263,10 +425,11 @@
         try {
             const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/approve`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash, clientEmail: $('signerEmail').value.trim() }),
+                body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash, clientEmail: $('signerEmail').value.trim(), addons: [...picked] }),
             });
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error(data.error || 'Could not save your approval. Please try again.');
+            show($('askCard'), false);
             if (navigator.vibrate) navigator.vibrate(18);
             if ($('signerEmail').value.trim()) $('doneNote').textContent = 'Your contractor can see this approval now, and a copy is on its way to your email.';
             render(data.approval);
