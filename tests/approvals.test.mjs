@@ -28,7 +28,7 @@ const proxy = http.createServer((req, res) => {
 setEnvironmentContext({ siteID: 'site', token: 'tok', edgeURL: 'http://localhost:18999', uncachedEdgeURL: 'http://localhost:18999' });
 
 const env = { MAKE_WEBHOOK_URL: 'https://make.test/hook', STRIPE_WEBHOOK_SECRET: 'whsec_test',
-  STRIPE_PREMIUM_PAYMENT_LINK_IDS: 'plink_sub,plink_pack',
+  STRIPE_PREMIUM_PAYMENT_LINK_IDS: 'plink_sub,plink_pack', MAILER_WEBHOOK_URL: 'https://hook.make.test/mail', MAILER_KEY: 'k3y',
   NETLIFY_BLOBS_CONTEXT: Buffer.from(JSON.stringify({ siteID: 'site', token: 'tok', edgeURL: 'http://localhost:18999', uncachedEdgeURL: 'http://localhost:18999' })).toString('base64') };
 globalThis.Netlify = { env: { get: k => env[k] } };
 
@@ -40,10 +40,11 @@ const users = {
   'tok-legacy': { id: 'u5', email: 'legacy@example.com', confirmed_at: '2026', app_metadata: { roles: ['premium-user'] } },
 };
 const adminUsers = { '0b5e7c1a-1111-4a2b-9c3d-123456789abc': { id: '0b5e7c1a-1111-4a2b-9c3d-123456789abc', email: 'legacy@example.com', confirmed_at: '2026', app_metadata: { roles: ['premium-user'] } } };
-let makeCalls = 0, makeFail = false;
+let makeCalls = 0, makeFail = false; const mails = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+  if (url.host === 'hook.make.test') { mails.push(JSON.parse(init.body)); return new Response('Accepted'); }
   if (url.pathname === '/.netlify/identity/user') {
     const auth = new Headers(init.headers).get('authorization') || '';
     const u = users[auth.replace('Bearer ', '')];
@@ -146,6 +147,7 @@ r = await A('POST', '/api/approvals', { token: 'tok-pack', body: { ...quoteDoc, 
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, mode: 'Change Order', replaces: q1 } }); assert.equal(r.status, 400);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, price: '$15,000', document: quoteDoc.document.replace('✕ Permits', '✕ Permits\n→ Haul away old panel'), replaces: q1 } }); assert.equal(r.status, 201);
 assert.deepEqual(r.body.approval.changes.added, ['→ Haul away old panel']); assert.deepEqual(r.body.approval.changes.removed, []);
+assert.equal(r.body.clientEmailed, false); // no client email on this quote
 const q2 = r.body.id; assert.equal(r.body.approval.quoteNumber, qNum); assert.equal(r.body.approval.revision, 2);
 assert.deepEqual(r.body.approval.changes.facts, [{ label: 'Price', from: '$14,000', to: '$15,000' }]);
 r = await A('GET', '/api/approvals/' + q2, { id: q2 }); assert.equal(r.body.approval.changes.facts[0].to, '$15,000');
@@ -153,6 +155,15 @@ r = await A('GET', '/api/approvals/' + q1, { id: q1 }); assert.equal(r.body.appr
 r = await A('POST', `/api/approvals/${q1}/approve`, { id: q1, body: { name: 'Jane Roe', consent: true } }); assert.equal(r.status, 410);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, replaces: q1 } }); assert.equal(r.status, 409);
 console.log('ok: resending an edited quote keeps its number, retires the old link and points it to the new one');
+
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, clientEmail: 'Client@Example.com', contractor: 'Apex Electric\n555-0199' } });
+const e1 = r.body.id; const before = mails.length;
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, clientEmail: 'Client@Example.com', contractor: 'Apex Electric\n555-0199', price: '$16,000', replaces: e1 } });
+assert.equal(r.status, 201); assert.equal(r.body.clientEmailed, true);
+const sentMail = mails.slice(before).find(m => m.to === 'client@example.com');
+assert.ok(sentMail); assert.match(sentMail.subject, /^Updated quote Q-\d{4} from Apex Electric$/);
+assert.ok(sentMail.html.includes('$14,000 → $16,000')); assert.ok(sentMail.html.includes('/approve/' + r.body.id));
+console.log('ok: the client is emailed when a quote is resent, with what changed and the new link');
 
 r = await A('POST', `/api/approvals/${q2}/approve`, { id: q2, body: { name: 'Jane Roe', consent: true } }); assert.equal(r.status, 200);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, replaces: q2 } }); assert.equal(r.status, 409);

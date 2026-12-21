@@ -44,6 +44,39 @@ async function sendClientCopy(record, viewUrl) {
     });
 }
 
+// When the contractor edits and resends a quote, the client gets an email
+// saying it changed, what changed, and a button to the new version.
+export async function sendUpdatedQuoteEmail(record, viewUrl) {
+    const email = record.clientEmail;
+    if (!email) return { sent: false, reason: 'no-email' };
+    const business = String(record.contractor || '').split('\n').map(line => line.trim()).find(Boolean) || 'Your contractor';
+    const kind = record.mode === 'Change Order' ? 'change order' : (/^Quote/i.test(record.title || '') ? 'quote' : 'scope of work');
+    const ref = record.quoteNumber ? ` ${record.quoteNumber}` : '';
+    const first = String(record.clientName || '').trim().split(/[\s—-]/)[0];
+    const c = record.changes || {};
+    const sentOn = c.previousSentAt ? new Date(c.previousSentAt).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'America/New_York' }) : '';
+    const rows = (c.facts || []).map(f => [f.label, `${f.from || '—'} → ${f.to || '—'}`]);
+    const lines = (c.added?.length || 0) + (c.removed?.length || 0);
+    if (lines) rows.push(['Line items', `${lines} added, removed or changed`]);
+    if (!rows.length && record.price) rows.push(['Price', record.price]);
+    return sendEmail({
+        to: email,
+        subject: `Updated ${kind}${ref} from ${business}`,
+        html: brandedEmail({
+            preheader: `${business} updated the ${kind} they sent you.`,
+            eyebrow: 'Updated ' + kind,
+            title: `Your ${kind} was updated`,
+            paragraphs: [
+                `Hi${first ? ' ' + first : ''}, ${business} updated the ${kind}${ref} they sent you${sentOn ? ` on ${sentOn}` : ''}. The earlier version can no longer be signed.`,
+                rows.length ? 'Here is what changed. Every change is also listed at the top of the page.' : 'Open it to see the latest version.',
+            ],
+            rows,
+            button: { label: `Review the updated ${kind}`, url: viewUrl },
+            footnote: `Questions about the work? Contact ${business} directly. You received this because ${business} sent you a ${kind} through ScopeShield.`,
+        }),
+    });
+}
+
 // Client approval links.
 //
 // A paying contractor turns a finished scope into a link. The client opens it
@@ -293,7 +326,9 @@ async function createApproval(request) {
     await track('approval_sent');
 
     const url = new URL(`/approve/${id}`, request.url).href;
-    return json({ id, url, approval: publicView(record) }, 201);
+    // A resent quote: email the client that it changed (when we have their email).
+    const clientEmailed = replacing && record.clientEmail ? (await sendUpdatedQuoteEmail(record, url)).sent : false;
+    return json({ id, url, approval: publicView(record), ...(replacing ? { clientEmailed, clientEmail: clientEmailed ? record.clientEmail : '' } : {}) }, 201);
 }
 
 async function listMine(request) {

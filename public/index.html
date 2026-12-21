@@ -4232,7 +4232,9 @@
             document.getElementById('approvalDetail').textContent = approved
                 ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
                 : activeApproval.updated
-                    ? 'Updated version ready. Text it to your client so they know it changed. The message lists the changes, and they also show at the top of the page. Their old link opens this version too.'
+                    ? (activeApproval.emailedTo
+                        ? `We emailed ${activeApproval.emailedTo} that it changed, with the list of changes. You can text them too. The changes also show at the top of the page, and their old link opens this version.`
+                        : 'Updated version ready. Text it to your client so they know it changed. The message lists the changes, and they also show at the top of the page. Their old link opens this version too. Add their email next time and we will email them updates automatically.')
                     : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
         }
 
@@ -4331,13 +4333,13 @@
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
                 const wasEditing = Boolean(editingSent);
                 setEditingSent(null);
-                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null, ...(wasEditing ? { updated: true, changes: data.approval?.changes || null } : {}) };
+                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null, ...(wasEditing ? { updated: true, changes: data.approval?.changes || null, emailedTo: data.clientEmailed ? data.clientEmail : '' } : {}) };
                 if (clientName) rememberClient({ name: clientName, email: clientEmail, phone: clientPhone });
                 sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                 triggerHaptic(16);
                 renderApprovalPanel();
                 startApprovalPolling();
-                showToast(wasEditing ? 'Updated. Tap Text it to tell your client what changed.' : 'Signing link ready — text it to your client', 'success');
+                showToast(wasEditing ? (data.clientEmailed ? 'Updated. We emailed your client what changed.' : 'Updated. Tap Text it to tell your client what changed.') : 'Signing link ready — text it to your client', 'success');
                 if (wasEditing) followUpCache.approvals = null;
             } catch (err) {
                 showToast(err.message || 'Could not create the signing link.', 'error');
