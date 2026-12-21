@@ -140,7 +140,7 @@
         </div>
         <div id="docAddons" class="addons" hidden>
             <h2 id="addonsTitle">Optional add-ons</h2>
-            <p id="addonsHint">Not in the quote total. Tick any you'd like and the price above updates before you sign.</p>
+            <p id="addonsHint">Not included in the price above. Tick any you'd like and the totals update before you sign.</p>
             <div id="addonsList"></div>
         </div>
         <div id="docDeposit" class="deposit" hidden></div>
@@ -256,6 +256,12 @@
         if (a.status !== 'pending' || a.expired) { show(box, false); return; }
         const m = liveAmounts(a, picked);
         if ((a.addons || []).length) showAmounts(m, true);
+        const c = a.contract;
+        const originalCents = c && c.original ? Math.round(parseFloat(String(c.original).replace(/[^0-9.]/g, '')) * 100) : NaN;
+        if ((a.addons || []).length && m && Number.isFinite(originalCents)) {
+            $('tChange').textContent = '+' + money(m.totalCents, m.symbol);
+            $('tTotal').textContent = money(originalCents + m.totalCents, m.symbol);
+        }
         box.innerHTML = m ? depositHtml(a, m.totalCents, false) : '';
         show(box, Boolean(a.deposit && m));
     }
@@ -268,7 +274,7 @@
         const offered = (a.addons || []).length;
         show($('docAddons'), signed ? items.length > 0 : offered > 0 && a.status === 'pending');
         $('addonsTitle').textContent = signed ? 'Add-ons chosen' : 'Optional add-ons';
-        $('addonsHint').textContent = signed ? 'Included in the signed total.' : "Not in the quote total. Tick any you'd like and the price above updates before you sign.";
+        $('addonsHint').textContent = signed ? 'Included in the signed total.' : "Not included in the price above. Tick any you'd like and the totals update before you sign.";
         for (const item of items) {
             const row = document.createElement('label');
             row.className = 'addon' + (signed ? ' chosen' : '');

@@ -79,7 +79,7 @@ console.log('ok: priced add-ons and a deposit with the e-Transfer email are save
 // Change orders don't carry add-ons; no amounts means no deposit.
 r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, mode: 'Change Order', amounts: undefined, deposit: { percent: 50 } } });
 assert.equal(r.status, 201); assert.deepEqual(r.body.approval.addons, []); assert.equal(r.body.approval.deposit, null); assert.equal(r.body.approval.etransfer, '');
-console.log('ok: add-ons only on quotes; a deposit needs a priced document');
+console.log('ok: add-ons and a deposit need a priced document');
 
 // Opened: the contractor's own visit doesn't count; the first client visit emails once.
 r = await A('POST', `/api/approvals/${id}/viewed`, { id, token: 'tok-pro' });
@@ -130,5 +130,27 @@ r = await A('POST', `/api/approvals/${id}/viewed`, { id, ip: '4.4.4.4' });
 assert.equal(mails.length, before);
 r = await A('POST', `/api/approvals/${id}/viewed`, { id: 'AAAAAAAAAAAAAAAAAAAAAA' }); assert.equal(r.status, 404);
 console.log('ok: signed quotes stop counting opens; unknown links are rejected');
+
+// Change orders on a signed job: client and contract total come from the job,
+// add-ons work the same as on quotes, and the contract total follows them.
+r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { title: 'Change order', mode: 'Change Order', jobId: id, price: '$1,000',
+  amounts: { subtotal: '$1,000.00', taxRate: 0.13, taxLabel: 'HST 13%' }, contract: { original: '$1', change: '+$1', total: '$2' },
+  addons: [{ description: 'Extra outlet', amount: '$200' }], deposit: { percent: 100 }, document: 'CHANGE ORDER\n→ Move island 2 ft\n\nOPTIONAL ADD-ONS\n• Extra outlet: $200.00 + tax' } });
+assert.equal(r.status, 201, JSON.stringify(r.body));
+const co = r.body.approval;
+assert.equal(co.clientName, 'Jane Roe'); assert.equal(co.changeOrderNumber, 1);
+assert.deepEqual(co.contract, { original: '$11,978', change: '+$1,130', total: '$13,108' });
+assert.equal(co.addons.length, 1); assert.equal(co.deposit.cents, 113000); assert.equal(co.etransfer, 'pay@apexreno.ca');
+r = await A('POST', `/api/approvals/${co.id}/viewed`, { id: co.id, ip: '3.3.3.3' });
+assert.match(mails.at(-1).subject, /Jane Roe opened your change order/);
+r = await A('POST', `/api/approvals/${co.id}/approve`, { id: co.id, ip: '3.3.3.4', body: { name: 'Jane Roe', consent: true, documentHash: co.documentHash, addons: ['a1'] } });
+assert.equal(r.status, 200);
+assert.equal(r.body.approval.price, '$1,356');
+assert.deepEqual(r.body.approval.contract, { original: '$11,978', change: '+$1,356', total: '$13,334' });
+const { buildJob } = await import(new URL('netlify/lib/jobs.js', ROOT).href);
+const jobRec = await getStore({ name: 'approvals', consistency: 'strong' }).get(id, { type: 'json' });
+const built = await buildJob(jobRec);
+assert.equal(built.contractTotalCents, 1197800 + 135600);
+console.log('ok: change orders take the client and contract total from the job, and their add-ons flow into the signed and contract totals');
 
 await server.stop(); proxy.close();

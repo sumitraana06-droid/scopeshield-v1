@@ -6,7 +6,7 @@ import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
 import { sendOpenedAlert, sendQuestionAlert, sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
-import { jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, updateJSON } from '../lib/jobs.js';
+import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
 import { ownedMediaIds } from '../lib/media.js';
 
@@ -204,7 +204,24 @@ async function createApproval(request) {
     const details = await documentDetails(user.email);
     const amounts = amountsFrom(body.amounts, body.price);
     // Add-ons and a deposit need the quote's amounts to price against.
-    const addons = mode === 'New Scope' && amounts ? cleanAddons(body.addons) : [];
+    const addons = amounts ? cleanAddons(body.addons) : [];
+    // A change order on a signed job takes the client and the contract total
+    // from the job itself, not from what the phone remembered.
+    let jobContract = null;
+    if (job) {
+        const built = await buildJob(job);
+        if (amounts) {
+            const original = built.contractTotalCents;
+            jobContract = {
+                original: money(original, built.symbol),
+                change: '+' + money(amounts.totalCents, built.symbol),
+                total: money(original + amounts.totalCents, built.symbol),
+            };
+        }
+        body.clientName = clean(body.clientName, 120) || job.clientName || '';
+        body.clientEmail = clean(body.clientEmail, 254) || job.clientEmail || job.approval?.clientEmail || '';
+        body.clientPhone = clean(body.clientPhone, 40) || job.clientPhone || '';
+    }
     const deposit = amounts ? cleanDeposit(body.deposit) : null;
     const photos = await ownedMediaIds(user.email, body.photos);
     const createdAt = new Date();
@@ -244,11 +261,11 @@ async function createApproval(request) {
         clientPhone: clean(body.clientPhone, 40),
         timeline: clean(body.timeline, 120),
         paymentSplit: clean(body.paymentSplit, 120),
-        contract: body.contract && typeof body.contract === 'object' ? {
+        contract: jobContract || (body.contract && typeof body.contract === 'object' ? {
             original: clean(body.contract.original, 60),
             change: clean(body.contract.change, 60),
             total: clean(body.contract.total, 60),
-        } : null,
+        } : null),
         contractor: clean(body.contractor, 400),
         document,
         documentHash: fingerprint(document),
@@ -359,6 +376,14 @@ async function approve(id, request, context) {
             record.quotedAmounts = record.amounts;
             record.amounts = amountsWithAddons(record.amounts, chosen);
             record.price = money(record.amounts.totalCents, record.amounts.symbol);
+            const originalCents = record.contract ? toCents(record.contract.original) : null;
+            if (originalCents !== null) {
+                record.contract = {
+                    ...record.contract,
+                    change: '+' + money(record.amounts.totalCents, record.amounts.symbol),
+                    total: money(originalCents + record.amounts.totalCents, record.amounts.symbol),
+                };
+            }
         }
         record.status = 'approved';
         record.approval = {
