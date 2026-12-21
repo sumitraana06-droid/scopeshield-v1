@@ -378,6 +378,7 @@
         .mt-6 { margin-top: 1.5rem; }
 
         @media (min-width: 640px) {
+            .sm\:p-6 { padding: 1.5rem; }
             .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         }
@@ -641,6 +642,42 @@
             }
         }
 
+        /* Once a scope is built, the form folds away so the quote gets the room.
+           Desktop: the form slides out left and the quote takes the full width.
+           Phone: the form is hidden and the quote starts at the top. */
+        .form-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+        .form-toggle:hover { border-color: var(--accent); }
+        #formEdgeTab { display: none; }
+        .workspace.form-collapsed #leftPanel { display: none; }
+        @media (min-width: 1024px) {
+            .workspace { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) !important; transition: grid-template-columns 0.45s cubic-bezier(0.16, 1, 0.3, 1), column-gap 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+            .workspace > #leftPanel, .workspace > #rightPanel { grid-column: auto !important; }
+            #leftPanel { transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0s; }
+            .workspace.form-collapsed { grid-template-columns: 0fr minmax(0, 1fr) !important; column-gap: 0 !important; }
+            .workspace.form-collapsed #leftPanel { display: block; opacity: 0; transform: translateX(-40px); visibility: hidden; overflow: hidden; min-width: 0; padding: 0; transition: opacity 0.2s ease, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.45s; }
+            .workspace.form-collapsed ~ #formEdgeTab { display: flex; }
+            #formEdgeTab { position: fixed; left: 0; top: 50%; transform: translateY(-50%); z-index: 30; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; border: 1px solid var(--border-color); border-left: 0; border-radius: 0 14px 14px 0; background: var(--bg-surface); color: var(--text-primary); font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; box-shadow: 0 12px 30px -18px rgba(0,0,0,0.5); }
+            #formEdgeTab span { writing-mode: vertical-rl; transform: rotate(180deg); }
+            #formEdgeTab:hover { color: var(--accent); }
+        }
+        @media (prefers-reduced-motion: reduce) { .workspace, #leftPanel { transition: none !important; } }
+
+        /* Send bar: one slim strip so it covers as little of the quote as possible */
+        .action-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .action-row > #sendApprovalBtn { flex: 1 1 100%; }
+        .action-row > .act { flex: 1 1 0; min-width: 0; padding: 9px 6px; font-size: 13px; }
+        .act .long { display: none; }
+        #actionButtons { container-type: inline-size; }
+        @container (min-width: 560px) {
+            .action-row > #sendApprovalBtn { flex: 1 1 200px; }
+            .action-row > .act { flex: 0 1 auto; padding: 0 14px; }
+        }
+        @container (min-width: 820px) {
+            .act .long { display: inline; } .act .short { display: none; }
+        }
+        .q-hint-close { margin-left: auto; background: none; border: 0; color: var(--text-secondary); font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; }
+        .q-hint-close:hover { color: var(--text-primary); }
+
         /* ===== Premium finish ===== */
         .ico { width: 1em; height: 1em; flex-shrink: 0; display: inline-block; vertical-align: -0.125em; }
         .brand-heading { font-weight: 800; letter-spacing: -0.045em; }
@@ -816,6 +853,10 @@
         .q-row .q-amt { text-align: right; font-weight: 700; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; }
         .q-row .q-del { border: 0; background: none; color: var(--text-muted); font-size: 18px; cursor: pointer; line-height: 1; }
         .q-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 0; }
+        /* Tags and the "Make optional" chip share one line under the description */
+        .q-row > .q-d { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+        .q-row > .q-d > .q-desc { flex: 1 1 100%; }
+        .q-row > .q-d > .q-opt { margin: 2px 6px 0 0; }
         .q-pill { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
         .q-pill.ai { background: #FEF3C7; color: #92400E; }
         .q-pill.mine { background: #DCFCE7; color: #065F46; }
@@ -831,7 +872,7 @@
         .co-addon .co-desc { padding: 5px 6px; border-radius: 7px; border: 1px solid var(--border-color); outline: none; color: var(--text-primary); word-break: break-word; }
         .co-addon input { width: 100%; padding: 5px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); font-family: 'JetBrains Mono', ui-monospace, monospace; text-align: right; }
         .co-addon button { border: 0; background: none; color: var(--text-muted); font-size: 18px; cursor: pointer; }
-        .pay-info { text-transform: none; letter-spacing: normal; font-weight: 500; display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-color); font-size: 13px; color: var(--text-primary); cursor: pointer; }
+        .pay-info { text-transform: none; letter-spacing: normal; font-weight: 500; display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-color); font-size: 13px; color: var(--text-primary); cursor: pointer; }
         .pay-info input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--accent); flex-shrink: 0; }
         .pay-info b { font-weight: 700; }
         .pay-info small { text-transform: none; letter-spacing: normal; display: block; color: var(--text-secondary); font-size: 11.5px; margin-top: 2px; }
@@ -843,9 +884,9 @@
         .q-hint { display: flex; gap: 8px; align-items: flex-start; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--text-primary); margin-bottom: 8px; }
         @media (max-width: 640px) {
             .q-head { display: none; }
-            .q-row { grid-template-columns: 24px minmax(0,1fr) 92px; grid-template-areas: "c d a" ". n n"; row-gap: 2px; }
+            .q-row { grid-template-columns: 24px minmax(0,1fr) 88px; grid-template-areas: "c d d" ". n a"; row-gap: 2px; }
             .q-row > .q-c { grid-area: c; } .q-row > .q-d { grid-area: d; } .q-row > .q-amt { grid-area: a; }
-            .q-row > .q-nums { grid-area: n; display: grid; grid-template-columns: 60px 76px 92px; gap: 6px; }
+            .q-row > .q-nums { grid-area: n; display: grid; grid-template-columns: 40px minmax(0,1fr) 72px; gap: 4px; }
             .q-row > .q-del { display: none; }
         }
         .q-nums { display: contents; }
@@ -1318,7 +1359,7 @@
         </header>
 
         <!-- Two Column Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start-grid">
+        <div id="workspace" class="workspace grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start-grid">
             
             <!-- Left Column: Input Form -->
             <div id="leftPanel" class="lg:col-span-5 desktop-pane pr-0 lg:pr-2 animate-fade-up delay-1">
@@ -1593,7 +1634,13 @@
                 </div>
 
                 <!-- Results Area -->
-                <div id="resultsWrapper" class="hidden relative h-full flex-col p-6 md:p-10">
+                <div id="resultsWrapper" class="hidden relative h-full flex-col p-4 sm:p-6 md:p-10">
+
+                    <div class="flex justify-start mb-4 no-print">
+                        <button type="button" id="formToggle" class="form-toggle" onclick="toggleForm()" aria-controls="leftPanel" aria-expanded="true">
+                            <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="formToggleIcon" d="M15 6l-6 6 6 6"/></svg><span id="formToggleLabel">Hide form</span>
+                        </button>
+                    </div>
 
                     <!-- Bold Post-Unlock Account Creation Banner (Visible When Unlocked Without Signed-In Account) -->
                     <div id="postUnlockAccountNotice" hidden class="account-save-banner mb-6 no-print">
@@ -1636,7 +1683,7 @@
                         <span id="printFooterRef"></span>
                     </div>
 
-                    <div id="generatedContent" class="space-y-8 pb-36 flex-1" inert>
+                    <div id="generatedContent" class="space-y-8 pb-6 flex-1" inert>
                         <!-- Content dynamically injected here -->
                     </div>
 
@@ -1685,32 +1732,37 @@
                         </div>
                     </div>
 
-                    <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
-                        <label id="payInfoRow" class="pay-info" hidden>
-                            <input type="checkbox" id="includePayInfo" checked onchange="payInfoChanged(this)">
-                            <span><b id="payInfoTitle">Include deposit &amp; payment info</b><small id="payInfoNote"></small></span>
-                        </label>
-                        <button type="button" id="sendApprovalBtn" onclick="sendForApproval()" class="sheen w-full dropbox-blue rounded-[16px] font-bold py-4 px-4 mb-3 flex items-center justify-center gap-2.5 text-base cursor-pointer">
+                    <label id="payInfoRow" class="pay-info no-print" hidden>
+                        <input type="checkbox" id="includePayInfo" checked onchange="payInfoChanged(this)">
+                        <span><b id="payInfoTitle">Include deposit &amp; payment info</b><small id="payInfoNote"></small></span>
+                    </label>
+
+                    <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 px-4 pb-4 pt-6 md:px-5 action-fade-bar no-print">
+                        <div class="action-row">
+                        <button type="button" id="sendApprovalBtn" onclick="sendForApproval()" class="sheen dropbox-blue rounded-[14px] font-bold py-3 px-4 flex items-center justify-center gap-2.5 text-base cursor-pointer">
                             <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><span id="sendApprovalLabel">Send for signature</span>
                         </button>
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <button type="button" onclick="draftSMS()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" onclick="draftSMS()" class="act surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>SMS</span>
                             </button>
-                            <button type="button" onclick="draftEmail()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                            <button type="button" onclick="draftEmail()" class="act surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
                                 <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6 8.5-6"/></svg><span>Email</span>
                             </button>
-                            <button type="button" onclick="printScope()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
-                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>Print / PDF</span>
+                            <button type="button" onclick="printScope()" class="act surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span class="long">Print / PDF</span><span class="short">PDF</span>
                             </button>
-                            <button type="button" id="copyBtn" onclick="copyResults()" class="surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
-                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy Text</span>
+                            <button type="button" id="copyBtn" onclick="copyResults()" class="act surface-card text-[var(--text-primary)] font-semibold py-3 px-3 flex items-center justify-center gap-2 hover-lift cursor-pointer text-sm">
+                                <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span class="long">Copy Text</span><span class="short">Copy</span>
                             </button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
+
+        <button type="button" id="formEdgeTab" class="no-print" onclick="toggleForm(false)" aria-controls="leftPanel" title="Show the form again">
+            <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>Edit details</span>
+        </button>
 
         <footer class="mt-16 border-t pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
             <p>ScopeShield &copy; 2026 &middot; Need help or billing support? <a href="mailto:support@getscopeshield.app" class="font-bold text-[var(--text-primary)] underline">support@getscopeshield.app</a></p>
@@ -2130,7 +2182,10 @@
                 window.closeQuickDrawer();
                 resultsWrapper.scrollIntoView({ block: 'start' });
                 showToast(asCopy ? 'Copy ready. Type the new client, check the prices, then send it.' : 'Saved scope opened', 'success');
-                if (asCopy) setTimeout(() => document.getElementById('client_name')?.focus(), 400);
+                if (asCopy) {
+                    setFormCollapsed(false);
+                    setTimeout(() => document.getElementById('client_name')?.focus(), 400);
+                }
             } catch {
                 showToast('Could not open that scope', 'error');
             }
@@ -2726,6 +2781,7 @@
                     countEl.style.color = cleaned.length >= 4900 ? 'var(--danger)' : 'var(--text-primary)';
                 }
                 saveFormDraft();
+                window.showForm?.();
                 notesEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
             return true;
@@ -2985,6 +3041,7 @@
         }
 
         window.focusAccountSignIn = (mode = 'signin') => {
+            window.showForm?.();
             const accountForm = document.getElementById('accountForm');
             const emailInput = document.getElementById('accountEmail');
             if (accountForm) accountForm.hidden = false;
@@ -2997,7 +3054,39 @@
             }
         };
 
+        // Fold the form away once a scope is on screen so more line items fit.
+        // toggleForm() flips it, toggleForm(true) hides, toggleForm(false) shows.
+        const workspaceEl = document.getElementById('workspace');
+        function setFormCollapsed(collapsed) {
+            if (!workspaceEl) return;
+            const wasCollapsed = workspaceEl.classList.contains('form-collapsed');
+            if (wasCollapsed === collapsed) return;
+            workspaceEl.classList.toggle('form-collapsed', collapsed);
+            const toggle = document.getElementById('formToggle');
+            if (toggle) toggle.setAttribute('aria-expanded', String(!collapsed));
+            const label = document.getElementById('formToggleLabel');
+            if (label) label.textContent = collapsed ? 'Edit details' : 'Hide form';
+            const icon = document.getElementById('formToggleIcon');
+            if (icon) icon.setAttribute('d', collapsed ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6');
+        }
+        window.toggleForm = (collapse) => {
+            const next = typeof collapse === 'boolean' ? collapse : !workspaceEl?.classList.contains('form-collapsed');
+            setFormCollapsed(next);
+            triggerHaptic(6);
+            if (!next && window.matchMedia('(max-width: 1023px)').matches) {
+                document.getElementById('leftPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        };
+        window.showForm = () => setFormCollapsed(false);
+
+        window.hideQuoteHint = (btn) => {
+            try { localStorage.setItem('scopeShieldHideQuoteHint', '1'); } catch {}
+            btn?.closest('.q-hint')?.remove();
+            triggerHaptic(6);
+        };
+
         function setResultsVisible(visible) {
+            setFormCollapsed(visible);
             emptyState.classList.toggle('hidden', visible);
             resultsWrapper.classList.toggle('hidden', !visible);
             resultsWrapper.classList.toggle('flex', visible);
@@ -3536,8 +3625,10 @@
                         <div class="grand"><span>Total</span><span id="quoteTotal" class="font-mono-num"></span></div>
                         <div id="quoteOptLine" class="opt-line" hidden><span id="quoteOptLabel"></span><span id="quoteOptAmount" class="font-mono-num"></span></div>
                     </div>`;
-            const hint = locked ? '' : `
-                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.${hasProvince ? '' : ' Set your province in Tools, Business profile, to add tax automatically.'}</span></div>`;
+            let hintHidden = false;
+            try { hintHidden = localStorage.getItem('scopeShieldHideQuoteHint') === '1'; } catch {}
+            const hint = locked || hintHidden ? '' : `
+                    <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.${hasProvince ? '' : ' Set your province in Tools, Business profile, to add tax automatically.'}</span><button type="button" class="q-hint-close" onclick="hideQuoteHint(this)" aria-label="Hide this tip" title="Got it, hide this tip">&times;</button></div>`;
             return `
                 <div class="scope-section-reveal q-section" style="animation-delay: 0.04s;">
                     <div class="flex items-center justify-between mb-3">
@@ -4629,6 +4720,7 @@
             closeInvoice();
             triggerHaptic(10);
             showToast(`Change order for ${jobName(job)}. Say what changed.`, 'success');
+            window.showForm?.();
             notes?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             setTimeout(() => notes?.focus(), 350);
         };
