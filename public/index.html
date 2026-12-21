@@ -843,7 +843,7 @@
                 background: #FFFFFF !important;
                 background-image: none !important;
                 color: #16181D !important;
-                padding: 0.35in !important;
+                padding: 0.35in 0.35in 0 !important;
                 font-size: 11pt !important;
             }
             header, #leftPanel, #paywallOverlay, #checkoutStatus, #generatedContent[inert], #actionButtons, #toast-container, #quickDrawerBackdrop, footer, .no-print {
@@ -1601,9 +1601,10 @@
                     <div id="printHeader" class="print-only-header">
                         <div class="flex items-center justify-between">
                             <div>
-                                <p class="text-xs font-bold uppercase tracking-widest" style="color: #5A5F6B;"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="vertical-align: -3px; margin-right: 6px"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="#0061FE" stroke-width="2.8" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="#0061FE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>ScopeShield Verified Document</p>
+                                <p class="text-xs font-bold uppercase tracking-widest" style="color: #5A5F6B;"><svg width="16" height="16" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="vertical-align: -3px; margin-right: 6px"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="#0061FE" stroke-width="2.8" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="#0061FE" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="printDocBadge">ScopeShield</span></p>
                                 <img id="printLogo" alt="" hidden style="max-height: 48px; max-width: 180px; margin: 4px 0 6px;">
                                 <h2 id="printDocTitle" class="text-2xl font-black tracking-tight">Scope of Work</h2>
+                                <p id="printDocFrom" class="text-xs" style="color: #2E3239; margin-top: 4px;" hidden></p>
                             </div>
                             <div class="text-right text-xs font-mono-num">
                                 <p id="printDocDate"></p>
@@ -1611,7 +1612,7 @@
                             </div>
                         </div>
                         <div class="mt-3 pt-2.5 border-t flex flex-wrap gap-6 text-xs font-semibold">
-                            <span><span id="printDocRateLabel">Rate</span>: <strong id="printDocRate" class="font-mono-num"></strong></span>
+                            <span><span id="printDocRateLabel">Price</span>: <strong id="printDocRate" class="font-mono-num"></strong></span>
                             <span>Timeline: <strong id="printDocTimeline"></strong></span>
                             <span>Payment Terms: <strong id="printDocSplit"></strong></span>
                             <span id="printDocTotalWrap" hidden>New contract total: <strong id="printDocTotal" class="font-mono-num"></strong> <span style="color: #5A5F6B;">(was <span id="printDocOriginal" class="font-mono-num"></span>)</span></span>
@@ -4313,7 +4314,23 @@
             const logoUrl = mediaUrl(getContractorProfile().profileLogo);
             if (logo) { logo.hidden = !logoUrl; if (logoUrl) logo.src = logoUrl; }
             const rateLabel = document.getElementById('printDocRateLabel');
-            if (rateLabel) rateLabel.textContent = isQuoteShown() ? 'Total' : 'Rate';
+            if (rateLabel) rateLabel.textContent = isQuoteShown() ? 'Total' : 'Price';
+            // The rest of the sign-off (phone, email, tax number) prints once,
+            // under the business name in the title.
+            const fromEl = document.getElementById('printDocFrom');
+            if (fromEl) {
+                const rest = sigLines ? sigLines.split('\n').slice(1).map(line => line.trim()).filter(Boolean).join(' · ') : '';
+                fromEl.textContent = rest;
+                fromEl.hidden = !rest;
+            }
+            // Only a document the client has signed says so.
+            const badge = document.getElementById('printDocBadge');
+            if (badge) {
+                const signed = activeApproval?.status === 'approved' && activeApproval.signedBy;
+                badge.textContent = signed
+                    ? `ScopeShield · Signed by ${activeApproval.signedBy}${activeApproval.signedAt ? ' on ' + new Date(activeApproval.signedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''}`
+                    : 'ScopeShield';
+            }
             if (timelineEl) timelineEl.textContent = timelineVal || '—';
             if (splitEl) splitEl.textContent = splitVal || '—';
             const totals = getContractTotals();
