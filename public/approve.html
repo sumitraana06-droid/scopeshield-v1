@@ -219,7 +219,7 @@
 
     function money(cents, symbol) {
         const n = (Number(cents) || 0) / 100;
-        return (symbol || '$') + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return (n < 0 ? '-' : '') + (symbol || '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     const longDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
 
@@ -234,8 +234,10 @@
         return { ...m, subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
     }
 
+    let taxStated = false;
     function showAmounts(m, withAddons) {
-        show($('docTax'), Boolean(m && (m.taxCents || withAddons)));
+        // Ticked add-ons change the totals the document states, so show them.
+        show($('docTax'), Boolean(m && ((withAddons && picked.size) || (m.taxCents && !taxStated))));
         if (!m) return;
         $('xSub').textContent = money(m.subtotalCents, m.symbol);
         $('xTaxLabel').textContent = m.taxLabel || 'Tax';
@@ -268,8 +270,9 @@
         const c = a.contract;
         const originalCents = c && c.original ? Math.round(parseFloat(String(c.original).replace(/[^0-9.]/g, '')) * 100) : NaN;
         if ((a.addons || []).length && m && Number.isFinite(originalCents)) {
-            $('tChange').textContent = '+' + money(m.totalCents, m.symbol);
+            $('tChange').textContent = (m.totalCents < 0 ? '' : '+') + money(m.totalCents, m.symbol);
             $('tTotal').textContent = money(originalCents + m.totalCents, m.symbol);
+            if (picked.size) show($('docTotals'), true);
         }
         box.innerHTML = m ? depositHtml(a, m.totalCents, false) : '';
         show(box, Boolean(a.deposit && m));
@@ -347,6 +350,13 @@
         show($('docLogo'), Boolean(a.logoUrl));
         $('docValid').textContent = a.validUntil ? `Valid until ${longDay(a.validUntil)}` : '';
         show($('docValid'), Boolean(a.validUntil) && a.status === 'pending');
+        // The document's own text is what the client signs, and it normally
+        // states the tax and the totals. The tax box only shows when the text
+        // does not (or when ticked add-ons change the totals).
+        const stated = new Set(((a.document || '').match(/\d[\d,]*(?:\.\d{1,2})?/g) || []).map(n => Math.round(parseFloat(n.replace(/,/g, '')) * 100)));
+        const states = (...cents) => cents.every(c => stated.has(Math.abs(Math.round(c))));
+        const centsOf = text => Math.round(parseFloat(String(text || '').replace(/[^0-9.]/g, '')) * 100);
+        taxStated = Boolean(a.amounts) && states(a.amounts.taxCents, a.amounts.totalCents);
         const photos = $('docPhotos');
         photos.textContent = '';
         for (const url of a.photos || []) {
@@ -367,10 +377,15 @@
         $('docTimeline').textContent = a.timeline || '—';
         $('docSplit').textContent = a.paymentSplit || '—';
         const c = a.contract;
-        show($('docTotals'), Boolean(c && c.original && c.total));
+        show($('docTotals'), Boolean(c && c.original && c.total) && !states(centsOf(c.original), centsOf(c.total)));
         if (c) { $('tOriginal').textContent = c.original; $('tChange').textContent = c.change; $('tTotal').textContent = c.total; }
         $('docText').textContent = a.document;
-        const from = [a.contractor, a.taxNumber && !(a.contractor || '').includes(a.taxNumber) ? `GST/HST # ${a.taxNumber}` : ''].filter(Boolean).join('\n');
+        // The contractor's sign-off (business, phone, tax number) is normally
+        // the last lines of the document itself. The "From" block only adds
+        // the lines the document does not already show, so nothing prints twice.
+        const signOff = [a.contractor, a.taxNumber && !(a.contractor || '').includes(a.taxNumber) ? `GST/HST # ${a.taxNumber}` : '']
+            .filter(Boolean).join('\n').split('\n').map(line => line.trim()).filter(Boolean);
+        const from = signOff.filter(line => !(a.document || '').includes(line)).join('\n');
         $('docFrom').textContent = from ? `From:\n${from}` : '';
         show($('docFrom'), Boolean(from));
         show($('loading'), false);
@@ -387,11 +402,13 @@
             show($('signCard'), false);
             $('docExpired').textContent = `This quote expired on ${longDay(a.validUntil)}, so it can no longer be signed. Ask your contractor for an updated quote.`;
             show($('docExpired'));
+            $('docKind').textContent = $('docKind').textContent.replace(/ for your approval$/i, ' · expired');
         } else if (a.status === 'approved' && a.approval) {
             show($('signCard'), false);
             const dep = $('doneDeposit');
             dep.innerHTML = a.amounts ? depositHtml(a, a.amounts.totalCents, true) : '';
             show(dep, Boolean(a.deposit && a.amounts));
+            $('docKind').textContent = $('docKind').textContent.replace(/ for your approval$/i, ' · approved');
             $('rName').textContent = a.approval.name;
             $('rTime').textContent = fmtTime(a.approval.approvedAt);
             $('rRef').textContent = a.id.slice(0, 8).toUpperCase();

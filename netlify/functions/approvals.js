@@ -3,10 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitlements.js';
 import { json } from '../lib/security.js';
 import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
-import { sendOpenedAlert, sendQuestionAlert, sendSignedAlert } from '../lib/alerts.js';
+import { documentKind, sendOpenedAlert, sendQuestionAlert, sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
-import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, updateJSON } from '../lib/jobs.js';
+import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
 import { ownedMediaIds } from '../lib/media.js';
 
@@ -16,7 +16,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 async function sendClientCopy(record, viewUrl) {
     const email = record.approval?.clientEmail;
     if (!email) return { sent: false, reason: 'no-email' };
-    const kind = record.mode === 'Change Order' ? 'change order' : 'scope of work';
+    const kind = documentKind(record);
     const when = new Date(record.approval.approvedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' });
     const rows = [
         ['Quote', record.quoteNumber],
@@ -123,10 +123,11 @@ const fingerprint = text => createHash('sha256').update(text, 'utf8').digest('he
 const ownerKey = email => encodeURIComponent(normalizeEmail(email));
 
 // Price before tax, the tax, and the total, worked out here from the
-// pre-tax amount and the rate the contractor picked.
-export function amountsFrom(input, priceText) {
+// pre-tax amount and the rate the contractor picked. A change order may be a
+// credit (signed: true), which makes every amount negative.
+export function amountsFrom(input, priceText, { signed = false } = {}) {
     if (!input || typeof input !== 'object') return null;
-    const subtotalCents = toCents(input.subtotal);
+    const subtotalCents = signed ? toSignedCents(input.subtotal) : toCents(input.subtotal);
     if (subtotalCents === null) return null;
     const rate = Number(input.taxRate);
     const taxRate = Number.isFinite(rate) && rate > 0 && rate <= 0.25 ? Math.round(rate * 100000) / 100000 : 0;
@@ -316,7 +317,7 @@ async function createApproval(request) {
 
     const id = randomBytes(16).toString('base64url');
     const details = await documentDetails(user.email);
-    const amounts = amountsFrom(body.amounts, body.price);
+    const amounts = amountsFrom(body.amounts, body.price, { signed: mode === 'Change Order' });
     // Add-ons and a deposit need the quote's amounts to price against.
     const addons = amounts ? cleanAddons(body.addons) : [];
     // A change order on a signed job takes the client and the contract total
@@ -328,7 +329,7 @@ async function createApproval(request) {
             const original = built.contractTotalCents;
             jobContract = {
                 original: money(original, built.symbol),
-                change: '+' + money(amounts.totalCents, built.symbol),
+                change: (amounts.totalCents < 0 ? '' : '+') + money(amounts.totalCents, built.symbol),
                 total: money(original + amounts.totalCents, built.symbol),
             };
         }
@@ -336,7 +337,7 @@ async function createApproval(request) {
         body.clientEmail = clean(body.clientEmail, 254) || job.clientEmail || job.approval?.clientEmail || '';
         body.clientPhone = clean(body.clientPhone, 40) || job.clientPhone || '';
     }
-    const deposit = amounts ? cleanDeposit(body.deposit) : null;
+    const deposit = amounts && amounts.totalCents > 0 ? cleanDeposit(body.deposit) : null;
     const photos = await ownedMediaIds(user.email, body.photos);
     const createdAt = new Date();
     // Quotes are numbered per contractor (Q-0001, ...) and reserve the id in
@@ -540,7 +541,7 @@ async function approve(id, request, context) {
             if (originalCents !== null) {
                 record.contract = {
                     ...record.contract,
-                    change: '+' + money(record.amounts.totalCents, record.amounts.symbol),
+                    change: (record.amounts.totalCents < 0 ? '' : '+') + money(record.amounts.totalCents, record.amounts.symbol),
                     total: money(originalCents + record.amounts.totalCents, record.amounts.symbol),
                 };
             }

@@ -24,17 +24,27 @@ export function toCents(value) {
     return Math.round(n * 100);
 }
 
+// A change order can be a credit that lowers the contract (the client drops
+// some work). It is written with a leading minus sign, or in accounting
+// brackets: "-$500" and "($500)" are both -50000 cents.
+const CREDIT_SIGN = /^\s*[-\u2212\u2013(]/;
+export function toSignedCents(value) {
+    const cents = toCents(value);
+    if (cents === null) return null;
+    return CREDIT_SIGN.test(String(value ?? '')) ? -cents : cents;
+}
+
 // The currency sign the contractor typed ("$", "CA$", "€"), "$" by default.
 export function symbolOf(value) {
-    const match = String(value ?? '').trim().match(/^[^0-9\s.,-]+/);
+    const match = String(value ?? '').trim().replace(/^[-\u2212\u2013(]\s*/, '').match(/^[^0-9\s.,-]+/);
     return match ? match[0].slice(0, 4) : '$';
 }
 
 export function money(cents, symbol = '$') {
+    // Always with cents, so "$1,356.00" lines up with "$13,756.62" beside it.
     const n = (Number(cents) || 0) / 100;
-    const hasCents = Math.round(Math.abs(cents)) % 100 !== 0;
     const sign = cents < 0 ? '-' : '';
-    return sign + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+    return sign + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export const isJob = record => Boolean(record && record.mode === 'New Scope' && record.status === 'approved' && record.approval);
@@ -91,7 +101,7 @@ export async function readOwnedJob(jobId, email) {
 export function amountsOf(record) {
     const a = record?.amounts;
     if (a && Number.isFinite(a.totalCents)) return { totalCents: a.totalCents, subtotalCents: a.subtotalCents, taxCents: a.taxCents || 0, taxLabel: a.taxLabel || '' };
-    const total = toCents(record?.price);
+    const total = record?.mode === 'Change Order' ? toSignedCents(record?.price) : toCents(record?.price);
     return { totalCents: total, subtotalCents: total, taxCents: 0, taxLabel: '' };
 }
 

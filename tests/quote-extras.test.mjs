@@ -114,7 +114,7 @@ r = await A('POST', `/api/approvals/${id}/approve`, { id, ip: '6.6.6.6', body: {
 assert.equal(r.status, 200);
 v = r.body.approval;
 assert.equal(v.amounts.subtotalCents, 1060000); assert.equal(v.amounts.taxCents, 137800); assert.equal(v.amounts.totalCents, 1197800);
-assert.equal(v.price, '$11,978');
+assert.equal(v.price, '$11,978.00');
 assert.deepEqual(v.approval.addons.map(a => a.id), ['a1']);
 assert.deepEqual(v.deposit, { percent: 30, cents: 359340 });
 const signedMail = mails.find(m => /signed your/.test(m.subject));
@@ -139,14 +139,14 @@ r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { title: 'Change
 assert.equal(r.status, 201, JSON.stringify(r.body));
 const co = r.body.approval;
 assert.equal(co.clientName, 'Jane Roe'); assert.equal(co.changeOrderNumber, 1);
-assert.deepEqual(co.contract, { original: '$11,978', change: '+$1,130', total: '$13,108' });
+assert.deepEqual(co.contract, { original: '$11,978.00', change: '+$1,130.00', total: '$13,108.00' });
 assert.equal(co.addons.length, 1); assert.equal(co.deposit.cents, 113000); assert.equal(co.etransfer, 'pay@apexreno.ca');
 r = await A('POST', `/api/approvals/${co.id}/viewed`, { id: co.id, ip: '3.3.3.3' });
 assert.match(mails.at(-1).subject, /Jane Roe opened your change order/);
 r = await A('POST', `/api/approvals/${co.id}/approve`, { id: co.id, ip: '3.3.3.4', body: { name: 'Jane Roe', consent: true, documentHash: co.documentHash, addons: ['a1'] } });
 assert.equal(r.status, 200);
-assert.equal(r.body.approval.price, '$1,356');
-assert.deepEqual(r.body.approval.contract, { original: '$11,978', change: '+$1,356', total: '$13,334' });
+assert.equal(r.body.approval.price, '$1,356.00');
+assert.deepEqual(r.body.approval.contract, { original: '$11,978.00', change: '+$1,356.00', total: '$13,334.00' });
 const { buildJob } = await import(new URL('netlify/lib/jobs.js', ROOT).href);
 const jobRec = await getStore({ name: 'approvals', consistency: 'strong' }).get(id, { type: 'json' });
 const built = await buildJob(jobRec);
