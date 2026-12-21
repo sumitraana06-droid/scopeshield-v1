@@ -170,7 +170,7 @@
 
     function money(cents, symbol) {
         const n = (Number(cents) || 0) / 100;
-        return (symbol || '$') + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return (n < 0 ? '-' : '') + (symbol || '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     const longDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
 
@@ -211,7 +211,12 @@
         show($('docTotals'), Boolean(c && c.original && c.total));
         if (c) { $('tOriginal').textContent = c.original; $('tChange').textContent = c.change; $('tTotal').textContent = c.total; }
         $('docText').textContent = a.document;
-        const from = [a.contractor, a.taxNumber && !(a.contractor || '').includes(a.taxNumber) ? `GST/HST # ${a.taxNumber}` : ''].filter(Boolean).join('\n');
+        // The contractor's sign-off (business, phone, tax number) is normally
+        // the last lines of the document itself. The "From" block only adds
+        // the lines the document does not already show, so nothing prints twice.
+        const signOff = [a.contractor, a.taxNumber && !(a.contractor || '').includes(a.taxNumber) ? `GST/HST # ${a.taxNumber}` : '']
+            .filter(Boolean).join('\n').split('\n').map(line => line.trim()).filter(Boolean);
+        const from = signOff.filter(line => !(a.document || '').includes(line)).join('\n');
         $('docFrom').textContent = from ? `From:\n${from}` : '';
         show($('docFrom'), Boolean(from));
         show($('loading'), false);
