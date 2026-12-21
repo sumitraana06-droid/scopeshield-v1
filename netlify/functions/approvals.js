@@ -56,6 +56,28 @@ async function sendClientCopy(record, viewUrl) {
 // document. It is not legal advice; contractors should confirm local rules.
 
 const MAX_TEXT = 20000;
+// The contractor's editable copy of what they sent (the on-screen document and
+// the form fields), so they can open it again, change it and resend it. Owner
+// only: it is never part of the client's view.
+const MAX_EDITOR_HTML = 300000;
+const EDITOR_FIELDS = ['mode', 'client_name', 'client_email', 'client_phone', 'language', 'tone', 'price', 'timeline', 'payment_split', 'original_contract', 'co_tax'];
+
+function editorSnapshot(input) {
+    if (!input || typeof input !== 'object' || typeof input.html !== 'string') return null;
+    const html = input.html.trim();
+    if (!html || html.length > MAX_EDITOR_HTML) return null;
+    const fields = {};
+    for (const key of EDITOR_FIELDS) {
+        const value = clean(input.fields?.[key], 400);
+        if (value) fields[key] = value;
+    }
+    const link = input.linkedJob && typeof input.linkedJob === 'object' ? {
+        id: clean(input.linkedJob.id, 60),
+        name: clean(input.linkedJob.name, 200),
+        contractTotal: clean(input.linkedJob.contractTotal, 60),
+    } : null;
+    return { html, fields, ...(link?.id ? { linkedJob: link } : {}) };
+}
 const ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
 const approvals = () => getStore({ name: 'approvals', consistency: 'strong' });
@@ -112,6 +134,9 @@ function publicView(record) {
         contractor: record.contractor,
         documentHash: record.documentHash,
         createdAt: record.createdAt,
+        revision: record.revision || 1,
+        // An old link to a quote that was edited and resent opens the new one.
+        replacedBy: record.status === 'withdrawn' && record.replacedBy ? record.replacedBy : null,
         approval: record.approval
             ? { name: record.approval.name, approvedAt: record.approval.approvedAt }
             : null,
@@ -136,10 +161,28 @@ async function createApproval(request) {
     if (document.length < 20) return json({ error: 'Generate a scope before sending it for approval.' }, 400);
 
     const mode = body.mode === 'Change Order' ? 'Change Order' : 'New Scope';
+
+    // Editing a quote that was already sent: the new version takes the old
+    // one's place (same quote number, same job), and the old link opens it.
+    let replacing = null;
+    if (body.replaces !== undefined && body.replaces !== null && body.replaces !== '') {
+        if (typeof body.replaces !== 'string' || !ID_PATTERN.test(body.replaces)) return json({ error: 'That quote was not found.' }, 400);
+        const existing = await approvals().getWithMetadata(body.replaces, { type: 'json' });
+        const old = existing?.data;
+        if (!old || old.owner !== user.email) return json({ error: 'That quote was not found.' }, 400);
+        if (old.status === 'approved') return json({ error: 'Your client already signed this one, so it can no longer be changed. Add a change order to the job instead.' }, 409);
+        if (old.status === 'withdrawn') return json({ error: 'This quote was already replaced by a newer version. Open the newest one from Jobs.' }, 409);
+        if (old.mode !== mode) return json({ error: `This was sent as a ${old.mode === 'Change Order' ? 'change order' : 'quote'}. Switch back to that to resend it.` }, 400);
+        replacing = { record: old, etag: existing.etag };
+    }
+
     // A change order started from a signed job is linked to it.
     let job = null;
     let changeOrderNumber = null;
-    if (mode === 'Change Order' && body.jobId) {
+    if (replacing?.record.jobId) {
+        job = await readOwnedJob(replacing.record.jobId, user.email);
+        changeOrderNumber = replacing.record.changeOrderNumber || null;
+    } else if (mode === 'Change Order' && body.jobId) {
         job = await readOwnedJob(body.jobId, user.email);
         if (!job) return json({ error: 'That job was not found. Pick it again, or choose "Not in ScopeShield".' }, 400);
         const links = await jobLinks().get(job.id, { type: 'json' });
@@ -156,7 +199,7 @@ async function createApproval(request) {
     const index = await updateJSON(ownerIndex(), ownerKey(user.email), entry => {
         const next = entry || { ids: [] };
         next.ids = [id, ...(next.ids || [])].slice(0, 100);
-        if (mode === 'New Scope') {
+        if (mode === 'New Scope' && !replacing) {
             next.nextQuote = (next.nextQuote || 1);
             next.quoteNumber = next.nextQuote;
             next.nextQuote += 1;
@@ -176,7 +219,8 @@ async function createApproval(request) {
         clientName: clean(body.clientName, 120),
         price: amounts ? money(amounts.totalCents, amounts.symbol) : clean(body.price, 60),
         ...(amounts ? { amounts } : {}),
-        ...(mode === 'New Scope' ? { quoteNumber: `Q-${String(index.quoteNumber).padStart(4, '0')}`, validUntil } : {}),
+        ...(mode === 'New Scope' ? { quoteNumber: replacing?.record.quoteNumber || `Q-${String(index.quoteNumber).padStart(4, '0')}`, validUntil } : {}),
+        ...(replacing ? { revision: (replacing.record.revision || 1) + 1, replaces: replacing.record.id } : {}),
         ...(details.taxNumber ? { taxNumber: details.taxNumber } : {}),
         ...(details.logoId ? { logoId: details.logoId } : {}),
         ...(photos.length ? { photos } : {}),
@@ -195,7 +239,16 @@ async function createApproval(request) {
         createdAt: createdAt.toISOString(),
         approval: null,
     };
+    const editor = editorSnapshot(body.editor);
+    if (editor) record.editor = editor;
 
+    if (replacing) {
+        // Retire the old version first, only if it is still unsigned. If the
+        // client signs it in the same moment, their signature wins.
+        const old = { ...replacing.record, status: 'withdrawn', withdrawnAt: createdAt.toISOString(), replacedBy: id };
+        const result = await approvals().setJSON(old.id, old, { onlyIfMatch: replacing.etag });
+        if (!result.modified) return json({ error: 'This quote changed while you were editing it (your client may have just signed it). Open Jobs to check.' }, 409);
+    }
     await approvals().setJSON(id, record, { onlyIfNew: true });
     if (job) await linkChangeOrder(job.id, id);
     await track('approval_sent');
@@ -226,6 +279,8 @@ async function listMine(request) {
             clientEmail: record.clientEmail || record.approval?.clientEmail || '',
             clientPhone: record.clientPhone || '',
             createdAt: record.createdAt,
+            revision: record.revision || 1,
+            replacedBy: record.replacedBy || null,
             approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt } : null,
             url: new URL(`/approve/${record.id}`, request.url).href,
         })),
@@ -250,6 +305,37 @@ async function certificate(id, request) {
                 documentHash: record.approval.documentHash,
                 clientEmail: record.approval.clientEmail || null,
             } : null,
+        },
+    });
+}
+
+// What the contractor needs to open a sent quote again and edit it. Owner only.
+async function editCopy(id, request) {
+    const user = await getVerifiedUser(request);
+    if (!user) return json({ error: 'Sign in to edit your quotes.' }, 401);
+    const record = await approvals().get(id, { type: 'json' });
+    if (!record || record.owner !== user.email) return json({ error: 'That quote was not found.' }, 404);
+    return json({
+        quote: {
+            id: record.id,
+            status: record.status,
+            expired: isExpired(record),
+            replacedBy: record.replacedBy || null,
+            mode: record.mode,
+            title: record.title,
+            quoteNumber: record.quoteNumber || null,
+            revision: record.revision || 1,
+            jobId: record.jobId || null,
+            clientName: record.clientName || '',
+            clientEmail: record.clientEmail || '',
+            clientPhone: record.clientPhone || '',
+            price: record.price || '',
+            timeline: record.timeline || '',
+            paymentSplit: record.paymentSplit || '',
+            photos: record.photos || [],
+            createdAt: record.createdAt,
+            url: new URL(`/approve/${record.id}`, request.url).href,
+            editor: record.editor || null,
         },
     });
 }
@@ -311,6 +397,7 @@ export default async (request, context) => {
     const pathname = new URL(request.url).pathname;
     const isApprove = pathname.endsWith('/approve');
     const isCertificate = pathname.endsWith('/certificate');
+    const isEdit = pathname.endsWith('/edit');
     try {
         if (!id) {
             if (request.method === 'POST') return await createApproval(request);
@@ -321,6 +408,10 @@ export default async (request, context) => {
         if (isCertificate) {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
             return await certificate(id, request);
+        }
+        if (isEdit) {
+            if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
+            return await editCopy(id, request);
         }
         if (isApprove) {
             if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
@@ -334,4 +425,4 @@ export default async (request, context) => {
     }
 };
 
-export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate'] };
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit'] };

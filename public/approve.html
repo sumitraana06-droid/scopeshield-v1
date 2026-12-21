@@ -180,6 +180,9 @@
         $('docKind').textContent = a.mode === 'Change Order'
             ? `Change order${a.changeOrderNumber ? ' ' + a.changeOrderNumber : ''} for your approval`
             : `${isQuote ? 'Quote' : 'Scope of work'}${a.quoteNumber ? ' ' + a.quoteNumber : ''} for your approval`;
+        // A version the contractor edited and resent: say so, so the client
+        // knows this one replaces the earlier link.
+        if (a.revision > 1 && a.status === 'pending') $('docKind').textContent = 'Updated ' + $('docKind').textContent.charAt(0).toLowerCase() + $('docKind').textContent.slice(1);
         if (a.logoUrl) { $('docLogo').src = a.logoUrl; $('docLogo').alt = 'Contractor logo'; }
         show($('docLogo'), Boolean(a.logoUrl));
         $('docValid').textContent = a.validUntil ? `Valid until ${longDay(a.validUntil)}` : '';
@@ -245,6 +248,11 @@
             const r = await fetch(`/api/approvals/${encodeURIComponent(id)}`, { cache: 'no-store' });
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error();
+            // The contractor edited and resent this one: open the newest version.
+            if (data.approval.status === 'withdrawn' && /^[A-Za-z0-9_-]{22}$/.test(data.approval.replacedBy || '')) {
+                location.replace(`/approve/${data.approval.replacedBy}`);
+                return;
+            }
             render(data.approval);
         } catch {
             show($('loading'), false);
