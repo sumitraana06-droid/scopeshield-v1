@@ -122,7 +122,7 @@ r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-paid' });
 let job = r.body.jobs[0];
 assert.equal(r.body.jobs.length, 1, 'change orders are not jobs');
 assert.equal(job.changeOrders.length, 2); assert.equal(job.changeOrders[0].status, 'approved'); assert.equal(job.changeOrders[1].status, 'pending');
-assert.equal(job.contractTotalCents, 1285000); assert.equal(job.contractTotal, '$12,850'); assert.equal(job.pendingCents, 120050);
+assert.equal(job.contractTotalCents, 1285000); assert.equal(job.contractTotal, '$12,850.00'); assert.equal(job.pendingCents, 120050);
 console.log('ok: change orders link to the job and only signed ones add to the contract total');
 
 // Someone else's job, an unsigned quote, or a junk id can't be linked.
@@ -143,7 +143,7 @@ r = await call2(inv, 'POST', '/api/invoices', { token: 'tok-paid', body: { jobId
 assert.equal(r.status, 201);
 const invoice = r.body.invoice;
 assert.equal(invoice.number, 'INV-0001'); assert.equal(invoice.lines.length, 2);
-assert.equal(invoice.subtotalCents, 1285000); assert.equal(invoice.paidCents, 600000); assert.equal(invoice.balance, '$6,850');
+assert.equal(invoice.subtotalCents, 1285000); assert.equal(invoice.paidCents, 600000); assert.equal(invoice.balance, '$6,850.00');
 assert.equal(invoice.unsignedChangeOrders, 1); assert.equal(invoice.dueDays, 30);
 assert.ok(!JSON.stringify(r.body).includes('paid@example.com'));
 assert.match(r.body.url, /\/invoice\/[A-Za-z0-9_-]{22}$/);
@@ -161,16 +161,16 @@ console.log('ok: invoices number themselves, total signed work, subtract what wa
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, price: '-$565', amounts: { subtotal: '-$500', taxRate: 0.13, taxLabel: 'HST 13%' } } });
 assert.equal(r.status, 201); const credit1 = r.body.id;
 r = await A('GET', '/api/approvals/' + credit1, { id: credit1 });
-assert.equal(r.body.approval.price, '-$565'); assert.equal(r.body.approval.amounts.totalCents, -56500); assert.equal(r.body.approval.amounts.taxCents, -6500);
+assert.equal(r.body.approval.price, '-$565.00'); assert.equal(r.body.approval.amounts.totalCents, -56500); assert.equal(r.body.approval.amounts.taxCents, -6500);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, price: '-$200' } }); const credit2 = r.body.id;
 await sign(credit1); await sign(credit2);
 r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-paid' });
 job = r.body.jobs[0];
-assert.equal(job.contractTotalCents, 1285000 - 56500 - 20000); assert.equal(job.contractTotal, '$12,085');
+assert.equal(job.contractTotalCents, 1285000 - 56500 - 20000); assert.equal(job.contractTotal, '$12,085.00');
 assert.deepEqual(job.changeOrders.filter(c => c.amountCents < 0).map(c => c.amountCents), [-56500, -20000]);
 r = await call2(inv, 'POST', '/api/invoices', { token: 'tok-paid', body: { jobId: quoteId } });
 assert.equal(r.status, 201); assert.equal(r.body.invoice.subtotalCents, 1208500); assert.equal(r.body.invoice.taxCents, -6500);
-assert.deepEqual(r.body.invoice.lines.filter(l => l.amountCents < 0).map(l => l.amount), ['-$565', '-$200']);
+assert.deepEqual(r.body.invoice.lines.filter(l => l.amountCents < 0).map(l => l.amount), ['-$565.00', '-$200.00']);
 // A quote's price is never read as negative.
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', price: '-$700', amounts: { subtotal: '-$700' }, document: text } });
 r = await A('GET', '/api/approvals/' + r.body.id, { id: r.body.id }); assert.equal(r.body.approval.amounts.totalCents, 70000);

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitlements.js';
 import { json } from '../lib/security.js';
 import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
-import { sendSignedAlert } from '../lib/alerts.js';
+import { documentKind, sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
 import { jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
@@ -16,7 +16,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 async function sendClientCopy(record, viewUrl) {
     const email = record.approval?.clientEmail;
     if (!email) return { sent: false, reason: 'no-email' };
-    const kind = record.mode === 'Change Order' ? 'change order' : 'scope of work';
+    const kind = documentKind(record);
     const when = new Date(record.approval.approvedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' });
     const rows = [
         ['Quote', record.quoteNumber],

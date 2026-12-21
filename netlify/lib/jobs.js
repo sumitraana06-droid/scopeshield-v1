@@ -41,10 +41,10 @@ export function symbolOf(value) {
 }
 
 export function money(cents, symbol = '$') {
+    // Always with cents, so "$1,356.00" lines up with "$13,756.62" beside it.
     const n = (Number(cents) || 0) / 100;
-    const hasCents = Math.round(Math.abs(cents)) % 100 !== 0;
     const sign = cents < 0 ? '-' : '';
-    return sign + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+    return sign + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export const isJob = record => Boolean(record && record.mode === 'New Scope' && record.status === 'approved' && record.approval);

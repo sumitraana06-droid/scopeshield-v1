@@ -814,6 +814,7 @@
         .q-row input.q-f { width: 100%; min-width: 0; padding: 5px 6px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--text-primary); font: inherit; }
         .q-row .q-desc:hover, .q-row .q-desc:focus, .q-row input.q-f:hover, .q-row input.q-f:focus { border-color: var(--border-color); background: var(--bg-surface); }
         .q-row input.q-num { text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        .q-rate-print { display: none; }
         .q-row .q-amt { text-align: right; font-weight: 700; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; }
         .q-row .q-del { border: 0; background: none; color: var(--text-muted); font-size: 18px; cursor: pointer; line-height: 1; }
         .q-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 0; }
@@ -909,6 +910,8 @@
             .q-row { break-inside: avoid; border-bottom-color: #E2DED7 !important; }
             .q-row .q-desc, .q-row input.q-f, .q-row .q-amt { color: #111317 !important; -webkit-text-fill-color: #111317; opacity: 1 !important; }
             .q-row input.q-f { border: 0 !important; padding: 0 4px !important; }
+            .q-row input.q-rate { display: none !important; }
+            .q-rate-print { display: block; text-align: right; font-size: 12.5px; color: #111317; }
             .q-totals, .q-totals * { color: #111317 !important; -webkit-text-fill-color: #111317; }
             .q-totals select { border: 0 !important; appearance: none; -webkit-appearance: none; padding: 0 !important; }
         }
@@ -2791,8 +2794,8 @@
 
         function formatMoney(n, like = '$') {
             const symbol = (stripCreditSign(like).match(/^[^0-9\s.,-]+/) || ['$'])[0];
-            const hasCents = Math.round(Math.abs(n) * 100) % 100 !== 0;
-            return (n < 0 ? '-' : '') + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+            // Always with cents, so every amount in a document reads the same way.
+            return (n < 0 ? '-' : '') + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
 
         // A change order's price is before tax; the tax picked under it is
@@ -3919,6 +3922,14 @@
             for (const i of q.items) {
                 const amt = i.row.querySelector('.q-amt');
                 if (amt) amt.textContent = quoteMoney(i.amount);
+                // The printed quote shows the rate as money ("$2,400.00"), not
+                // the bare number typed in the box.
+                const rate = i.row.querySelector('.q-rate');
+                if (rate) {
+                    let shown = i.row.querySelector('.q-rate-print');
+                    if (!shown) { shown = document.createElement('span'); shown.className = 'q-rate-print font-mono-num'; rate.after(shown); }
+                    shown.textContent = i.unit === '%' ? '—' : quoteMoney(i.rate);
+                }
             }
             if (!isUnlocked()) return;
             document.querySelectorAll('#quoteItems .q-sec').forEach(sec => {
@@ -4053,6 +4064,13 @@
         function priceForAi() {
             const raw = document.getElementById('price').value;
             const credit = document.getElementById('mode').value === 'Change Order' && isCreditPrice(raw) && parseMoney(raw) !== null;
+            // With tax on the change, the note quotes what the client pays,
+            // the same figure as the document and the text message.
+            const co = changeOrderAmounts();
+            if (co?.rate) {
+                const total = `${formatMoney(co.total, co.like)} including ${co.label}`;
+                return (credit ? `${total} (a credit, lowers the price)` : total).slice(0, 60);
+            }
             return credit ? `${raw.trim()} (a credit that lowers the contract price)`.slice(0, 60) : raw;
         }
 
@@ -4604,8 +4622,7 @@
         var firstName = name => (String(name || '').trim().split(/[\s—-]/)[0] || '');
         var fmtCents = (cents, symbol = '$') => {
             const n = (Number(cents) || 0) / 100;
-            const hasCents = Math.round(Math.abs(Number(cents) || 0)) % 100 !== 0;
-            return (n < 0 ? '-' : '') + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: hasCents ? 2 : 0, maximumFractionDigits: 2 });
+            return (n < 0 ? '-' : '') + symbol + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         };
         // "+$850" for an extra, "-$500" for a credit.
         var signedCents = (cents, symbol = '$') => (Number(cents) < 0 ? '' : '+') + fmtCents(cents, symbol);

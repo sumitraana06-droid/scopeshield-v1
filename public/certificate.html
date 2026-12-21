@@ -132,7 +132,7 @@
             if (response.status === 401) return fail('Sign in to ScopeShield in this browser first, then open the certificate again from Tools → Signatures.');
             if (!response.ok || !data.certificate) return fail(data.error || 'Certificate not found.');
             const c = data.certificate; const a = c.approval;
-            const kind = c.mode === 'Change Order' ? 'Change order' : 'Scope of work';
+            const kind = c.mode === 'Change Order' ? 'Change order' : (/^quote/i.test(c.title || '') ? 'Quote' : 'Scope of work');
             $('certTitle').textContent = `${kind}${c.clientName ? ' · ' + c.clientName : ''}`;
             $('certIntro').textContent = a ? 'This certificate records how and when this document was signed electronically through ScopeShield.' : 'This document has not been signed yet.';
             $('cStatus').textContent = c.status === 'approved' ? 'Signed' : c.status === 'withdrawn' ? 'Withdrawn' : 'Waiting for signature';
