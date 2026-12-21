@@ -45,6 +45,11 @@
         .totals { margin-top: 12px; border-radius: 14px; padding: 12px 14px; background: var(--soft); font-size: 14px; display: grid; gap: 4px; }
         .totals div { display: flex; justify-content: space-between; gap: 12px; }
         .totals .grand { font-weight: 800; font-size: 16px; padding-top: 6px; border-top: 1px solid var(--border); margin-top: 4px; }
+        .changes { margin-top: 14px; border: 1px solid var(--accent); background: var(--soft); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+        .changes-title { margin: 0 0 6px; font-weight: 800; }
+        .changes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+        .changes .was { text-decoration: line-through; color: var(--text2); }
+        .changes .tag { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text2); margin-right: 6px; }
         .doc { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); white-space: pre-wrap; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
         .from { margin-top: 16px; font-size: 13px; color: var(--text2); white-space: pre-wrap; }
         label.field { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); margin-bottom: 8px; }
@@ -106,6 +111,10 @@
         <p class="eyebrow" id="docKind">Change order</p>
         <h1 id="docTitle"></h1>
         <p id="docValid" class="small" style="margin-top: 6px" hidden></p>
+        <div id="docChanges" class="changes" hidden>
+            <p class="changes-title" id="changesTitle">What changed</p>
+            <ul id="changesList"></ul>
+        </div>
         <div class="facts">
             <div class="fact"><span>Price</span><strong id="docPrice" class="money"></strong></div>
             <div class="fact"><span>Timeline</span><strong id="docTimeline"></strong></div>
@@ -174,12 +183,48 @@
     }
     const longDay = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
 
+    // The contractor edited and resent this: list what is different from the
+    // version the client was sent before.
+    function renderChanges(a) {
+        const box = $('docChanges');
+        const c = a.changes;
+        show(box, Boolean(c));
+        if (!c) return;
+        const when = c.previousSentAt ? new Date(c.previousSentAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+        $('changesTitle').textContent = `Updated by your contractor. What changed since the version sent${when ? ' on ' + when : ''}:`;
+        const list = $('changesList');
+        list.textContent = '';
+        const item = (tag, text, strike) => {
+            const li = document.createElement('li');
+            if (tag) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = tag; li.append(t); }
+            const body = document.createElement('span');
+            if (strike) body.className = 'was';
+            body.textContent = text;
+            li.append(body);
+            list.append(li);
+        };
+        for (const f of c.facts || []) {
+            const li = document.createElement('li');
+            const label = document.createElement('strong'); label.textContent = `${f.label}: `;
+            const was = document.createElement('span'); was.className = 'was'; was.textContent = f.from || '—';
+            li.append(label, was, document.createTextNode(` → ${f.to || '—'}`));
+            list.append(li);
+        }
+        for (const line of c.added || []) item('New', line.replace(/^[•→✕$]\s*/, ''));
+        for (const line of c.removed || []) item('Removed', line.replace(/^[•→✕$]\s*/, ''), true);
+        if (c.none) item('', 'Nothing in the document changed. Your contractor sent a fresh copy.');
+    }
+
     function render(a) {
         current = a;
         const isQuote = a.mode !== 'Change Order' && /^Quote/i.test(a.title || '');
         $('docKind').textContent = a.mode === 'Change Order'
             ? `Change order${a.changeOrderNumber ? ' ' + a.changeOrderNumber : ''} for your approval`
             : `${isQuote ? 'Quote' : 'Scope of work'}${a.quoteNumber ? ' ' + a.quoteNumber : ''} for your approval`;
+        renderChanges(a);
+        // A version the contractor edited and resent: say so, so the client
+        // knows this one replaces the earlier link.
+        if (a.revision > 1 && a.status === 'pending') $('docKind').textContent = 'Updated ' + $('docKind').textContent.charAt(0).toLowerCase() + $('docKind').textContent.slice(1);
         if (a.logoUrl) { $('docLogo').src = a.logoUrl; $('docLogo').alt = 'Contractor logo'; }
         show($('docLogo'), Boolean(a.logoUrl));
         $('docValid').textContent = a.validUntil ? `Valid until ${longDay(a.validUntil)}` : '';
@@ -245,6 +290,11 @@
             const r = await fetch(`/api/approvals/${encodeURIComponent(id)}`, { cache: 'no-store' });
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error();
+            // The contractor edited and resent this one: open the newest version.
+            if (data.approval.status === 'withdrawn' && /^[A-Za-z0-9_-]{22}$/.test(data.approval.replacedBy || '')) {
+                location.replace(`/approve/${data.approval.replacedBy}`);
+                return;
+            }
             render(data.approval);
         } catch {
             show($('loading'), false);
