@@ -3,9 +3,14 @@ import { brandedEmail, sendEmail } from './mailer.js';
 // Emails the contractor the moment a client signs, through the ScopeShield
 // mailer (Make → Zoho, from support@getscopeshield.app). See mailer.js.
 
+// What to call a document in an email: the same word the signing page uses.
+export const documentKind = record => record.mode === 'Change Order'
+    ? 'change order'
+    : (/^quote/i.test(record.title || '') ? 'quote' : 'scope of work');
+
 export function buildSignedEmail(record, viewUrl) {
     const signer = record.approval?.name || 'Your client';
-    const kind = record.mode === 'Change Order' ? 'change order' : 'scope of work';
+    const kind = documentKind(record);
     const when = new Date(record.approval?.approvedAt || Date.now()).toLocaleString('en-US', {
         dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York',
     });
