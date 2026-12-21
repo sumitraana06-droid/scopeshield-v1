@@ -4228,10 +4228,12 @@
             const approved = activeApproval.status === 'approved';
             panel.classList.toggle('is-approved', approved);
             document.getElementById('approvalUrl').textContent = activeApproval.url;
-            document.getElementById('approvalState').textContent = approved ? 'Signed by client' : 'Waiting for signature';
+            document.getElementById('approvalState').textContent = approved ? 'Signed by client' : activeApproval.updated ? 'Updated, now tell your client' : 'Waiting for signature';
             document.getElementById('approvalDetail').textContent = approved
                 ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
-                : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
+                : activeApproval.updated
+                    ? 'Updated version ready. Text it to your client so they know it changed. The message lists the changes, and they also show at the top of the page. Their old link opens this version too.'
+                    : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
         }
 
         function approvalMessage() {
@@ -4242,7 +4244,19 @@
             const timeline = (document.getElementById('timeline')?.value || '').trim();
             const what = isChange ? 'change order' : (isQuoteShown() ? 'quote' : 'scope of work');
             const facts = [price, timeline].filter(Boolean).join(', ');
+            if (activeApproval?.updated) return updatedQuoteMessage(client, isChange ? 'change order' : 'quote');
             return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You can read and sign it here: ${activeApproval?.url || ''}`;
+        }
+
+        // After editing a sent quote: tell the client it changed and what changed.
+        function updatedQuoteMessage(client, what) {
+            const c = activeApproval?.changes || {};
+            const ref = activeApproval?.quoteNumber ? ` ${activeApproval.quoteNumber}` : '';
+            const parts = (c.facts || []).map(f => `${f.label.toLowerCase()} is now ${f.to || 'removed'}${f.from ? ` (was ${f.from})` : ''}`);
+            const lines = (c.added?.length || 0) + (c.removed?.length || 0);
+            if (lines) parts.push(`${lines === 1 ? 'one line was' : 'a few lines were'} added or changed`);
+            const summary = parts.length ? ` What changed: ${parts.join('; ')}.` : '';
+            return `Hi${client ? ' ' + client : ''}, I've updated the ${what}${ref} I sent you.${summary} The changes are listed at the top when you open it. Please review and sign the new version here: ${activeApproval?.url || ''}`;
         }
 
         // Ask once, at the moment it's obviously useful, for permission to show
@@ -4317,13 +4331,13 @@
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
                 const wasEditing = Boolean(editingSent);
                 setEditingSent(null);
-                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null };
+                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null, ...(wasEditing ? { updated: true, changes: data.approval?.changes || null } : {}) };
                 if (clientName) rememberClient({ name: clientName, email: clientEmail, phone: clientPhone });
                 sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                 triggerHaptic(16);
                 renderApprovalPanel();
                 startApprovalPolling();
-                showToast(wasEditing ? 'Updated quote ready. The old link now opens this version too.' : 'Signing link ready — text it to your client', 'success');
+                showToast(wasEditing ? 'Updated. Tap Text it to tell your client what changed.' : 'Signing link ready — text it to your client', 'success');
                 if (wasEditing) followUpCache.approvals = null;
             } catch (err) {
                 showToast(err.message || 'Could not create the signing link.', 'error');
@@ -4336,7 +4350,8 @@
         window.textApprovalLink = () => {
             if (!activeApproval) return;
             triggerHaptic(10);
-            window.location.href = `sms:?&body=${encodeURIComponent(approvalMessage())}`;
+            const phone = String(document.getElementById('client_phone')?.value || '').replace(/[^0-9+]/g, '');
+            window.location.href = `sms:${phone}?&body=${encodeURIComponent(approvalMessage())}`;
         };
 
         window.shareApprovalLink = async () => {

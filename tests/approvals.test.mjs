@@ -144,8 +144,11 @@ console.log('ok: contractor (only) can open the editable copy of a sent quote; c
 
 r = await A('POST', '/api/approvals', { token: 'tok-pack', body: { ...quoteDoc, replaces: q1 } }); assert.ok(r.status >= 400);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, mode: 'Change Order', replaces: q1 } }); assert.equal(r.status, 400);
-r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, price: '$15,000', replaces: q1 } }); assert.equal(r.status, 201);
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, price: '$15,000', document: quoteDoc.document.replace('✕ Permits', '✕ Permits\n→ Haul away old panel'), replaces: q1 } }); assert.equal(r.status, 201);
+assert.deepEqual(r.body.approval.changes.added, ['→ Haul away old panel']); assert.deepEqual(r.body.approval.changes.removed, []);
 const q2 = r.body.id; assert.equal(r.body.approval.quoteNumber, qNum); assert.equal(r.body.approval.revision, 2);
+assert.deepEqual(r.body.approval.changes.facts, [{ label: 'Price', from: '$14,000', to: '$15,000' }]);
+r = await A('GET', '/api/approvals/' + q2, { id: q2 }); assert.equal(r.body.approval.changes.facts[0].to, '$15,000');
 r = await A('GET', '/api/approvals/' + q1, { id: q1 }); assert.equal(r.body.approval.status, 'withdrawn'); assert.equal(r.body.approval.replacedBy, q2);
 r = await A('POST', `/api/approvals/${q1}/approve`, { id: q1, body: { name: 'Jane Roe', consent: true } }); assert.equal(r.status, 410);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, replaces: q1 } }); assert.equal(r.status, 409);

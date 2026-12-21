@@ -106,6 +106,26 @@ export function amountsFrom(input, priceText) {
     };
 }
 
+// What changed between a sent quote and the version that replaces it, so the
+// client can see it at a glance: the headline facts, then any lines of the
+// document that were added or taken out.
+const docLines = text => String(text || '').split('\n').map(line => line.trim()).filter(line => line.length > 1 && !/^[—-]+$/.test(line));
+
+export function changesBetween(old, next) {
+    const facts = [
+        ['Price', old.price, next.price],
+        ['Timeline', old.timeline, next.timeline],
+        ['Payment', old.paymentSplit, next.paymentSplit],
+        ['New contract total', old.contract?.total, next.contract?.total],
+    ].filter(([, a, b]) => (a || '') !== (b || '')).map(([label, from, to]) => ({ label, from: from || '', to: to || '' }));
+    const before = docLines(old.document);
+    const after = docLines(next.document);
+    const added = after.filter(line => !before.includes(line)).slice(0, 15).map(line => line.slice(0, 240));
+    const removed = before.filter(line => !after.includes(line)).slice(0, 15).map(line => line.slice(0, 240));
+    if (!facts.length && !added.length && !removed.length) return { none: true, previousSentAt: old.createdAt };
+    return { facts, added, removed, previousSentAt: old.createdAt };
+}
+
 const today = () => new Date().toISOString().slice(0, 10);
 export const isExpired = record => Boolean(record.validUntil && record.status === 'pending' && today() > record.validUntil);
 const mediaUrl = id => `/api/media/${id}`;
@@ -137,6 +157,7 @@ function publicView(record) {
         revision: record.revision || 1,
         // An old link to a quote that was edited and resent opens the new one.
         replacedBy: record.status === 'withdrawn' && record.replacedBy ? record.replacedBy : null,
+        changes: record.changes || null,
         approval: record.approval
             ? { name: record.approval.name, approvedAt: record.approval.approvedAt }
             : null,
@@ -241,6 +262,7 @@ async function createApproval(request) {
     };
     const editor = editorSnapshot(body.editor);
     if (editor) record.editor = editor;
+    if (replacing) record.changes = changesBetween(replacing.record, record);
 
     if (replacing) {
         // Retire the old version first, only if it is still unsigned. If the
