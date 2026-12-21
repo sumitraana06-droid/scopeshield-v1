@@ -799,6 +799,11 @@
         .follow-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border-color); font-size: 0.8125rem; }
         .follow-row .acts { display: flex; gap: 6px; flex-shrink: 0; }
         .follow-row .acts .tool-btn { min-height: 32px; padding: 0 10px; font-size: 0.75rem; }
+        .follow-row.wrap { flex-wrap: wrap; }
+        .follow-row.wrap .acts { margin-left: auto; }
+        .follow-head { margin-top: 14px; }
+        .follow-head:first-child { margin-top: 0; }
+        .editing-banner { border: 1px solid var(--accent); background: var(--accent-soft); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.875rem; line-height: 1.5; }
         .inv-status { font-weight: 700; }
         .inv-status.paid { color: var(--success); }
         .inv-status.overdue { color: var(--danger); }
@@ -1640,6 +1645,12 @@
                         <button type="button" id="formToggle" class="form-toggle" onclick="toggleForm()" aria-controls="leftPanel" aria-expanded="true">
                             <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="formToggleIcon" d="M15 6l-6 6 6 6"/></svg><span id="formToggleLabel">Hide form</span>
                         </button>
+                    </div>
+
+                    <!-- Editing a quote that was already sent -->
+                    <div id="editingBanner" class="editing-banner no-print" hidden aria-live="polite">
+                        <p class="font-bold" id="editingTitle">Editing a sent quote</p>
+                        <p class="text-[var(--text-secondary)] mt-1">Tap any text or number below to change it, then tap <strong>Send updated quote</strong>. The link your client already has will open the new version. <button type="button" onclick="stopEditingSent()" class="underline font-semibold cursor-pointer">Stop editing</button></p>
                     </div>
 
                     <!-- Bold Post-Unlock Account Creation Banner (Visible When Unlocked Without Signed-In Account) -->
@@ -2877,6 +2888,7 @@
             syncAiConsentUi();
             activeApproval = readActiveApproval();
             renderApprovalPanel();
+            renderEditingBanner();
             if (activeApproval && activeApproval.status !== 'approved') startApprovalPolling();
 
             FORM_FIELD_IDS.forEach(id => {
@@ -4246,8 +4258,130 @@
             activeApproval = null;
             sessionStorage.removeItem(APPROVAL_KEY);
             clearInterval(approvalPollTimer);
+            setEditingSent(null);
             renderApprovalPanel();
         }
+
+        // ---- Editing a quote that was already sent ----
+        // The contractor opens a sent quote from Jobs, changes it here, and
+        // resends it. The server swaps the new version in for the old one.
+        const EDITING_KEY = 'scopeShieldEditingSent';
+        let editingSent = null;
+        try { editingSent = JSON.parse(sessionStorage.getItem(EDITING_KEY) || 'null'); } catch { editingSent = null; }
+
+        function sendButtonLabel() { return editingSent ? 'Send updated quote' : 'Send for signature'; }
+
+        function setEditingSent(value) {
+            editingSent = value && value.id ? value : null;
+            if (editingSent) sessionStorage.setItem(EDITING_KEY, JSON.stringify(editingSent));
+            else sessionStorage.removeItem(EDITING_KEY);
+            renderEditingBanner();
+        }
+
+        function renderEditingBanner() {
+            const banner = document.getElementById('editingBanner');
+            const label = document.getElementById('sendApprovalLabel');
+            if (label && !document.getElementById('sendApprovalBtn')?.disabled) label.textContent = sendButtonLabel();
+            if (!banner) return;
+            banner.hidden = !editingSent;
+            if (!editingSent) return;
+            const what = editingSent.mode === 'Change Order' ? 'change order' : (editingSent.quoteNumber ? `quote ${editingSent.quoteNumber}` : 'quote');
+            const sent = editingSent.createdAt ? ` sent ${new Date(editingSent.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : '';
+            document.getElementById('editingTitle').textContent = `Editing ${what}${editingSent.clientName ? ` for ${editingSent.clientName}` : ''}${sent}`;
+        }
+
+        window.stopEditingSent = () => { setEditingSent(null); showToast('Stopped editing. Sending now makes a new quote.', 'success'); };
+
+        // Form inputs inside the document keep their current values when the
+        // page is saved and opened again.
+        function editorSnapshotForSend() {
+            generatedContent.querySelectorAll('input, select, textarea').forEach(el => {
+                if (el.tagName === 'SELECT') Array.from(el.options).forEach(o => o.toggleAttribute('selected', o.selected));
+                else if (el.type === 'checkbox' || el.type === 'radio') el.toggleAttribute('checked', el.checked);
+                else if (el.tagName === 'TEXTAREA') el.textContent = el.value;
+                else el.setAttribute('value', el.value);
+            });
+            const fields = {};
+            ['mode', 'client_name', 'client_email', 'client_phone', 'language', 'tone', 'price', 'timeline', 'payment_split', 'original_contract', 'co_tax'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.value) fields[id] = el.value;
+            });
+            const linkedJob = document.getElementById('mode')?.value === 'Change Order' ? readLinkedJob() : null;
+            return { html: generatedContent.innerHTML, fields, ...(linkedJob ? { linkedJob } : {}) };
+        }
+
+        function applyFields(fields) {
+            for (const [id, value] of Object.entries(fields || {})) {
+                const el = document.getElementById(id);
+                if (el && typeof value === 'string') el.value = value;
+            }
+        }
+
+        // Quotes sent before edits were saved: open the version ScopeShield
+        // generated for that client, from saved scopes.
+        async function generatedVersionOf(quote) {
+            const headers = await authHeaders();
+            const response = await fetch('/api/history', { headers, cache: 'no-store' });
+            if (!response.ok) return null;
+            const { items = [] } = await response.json();
+            const sentAt = new Date(quote.createdAt).getTime();
+            const name = String(quote.clientName || '').trim().toLowerCase();
+            const match = items
+                .filter(item => (item.mode || 'New Scope') === quote.mode && String(item.clientName || '').trim().toLowerCase() === name && new Date(item.createdAt).getTime() <= sentAt + 60000)
+                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+            if (!match) return null;
+            const one = await fetch(`/api/history/${encodeURIComponent(match.id)}`, { headers, cache: 'no-store' });
+            if (!one.ok) return null;
+            return (await one.json()).item || null;
+        }
+
+        window.editSentQuote = async (id) => {
+            if (!currentAccess.signedIn) { showToast('Sign in to edit your quotes', 'error'); return; }
+            triggerHaptic(8);
+            try {
+                const response = await fetch(`/api/approvals/${encodeURIComponent(id)}/edit`, { headers: await authHeaders(), cache: 'no-store' });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.quote) throw new Error(data.error || 'Could not open that quote.');
+                const quote = data.quote;
+                if (quote.status === 'approved') throw new Error('Your client already signed this one. Add a change order to the job instead.');
+                if (quote.status === 'withdrawn') throw new Error('This quote was replaced by a newer version. Open the newest one.');
+                let fromHistory = false;
+                if (!quote.editor) {
+                    const item = await generatedVersionOf(quote);
+                    if (!item) throw new Error('We could not find the original of this quote to edit. Tap View to see what you sent.');
+                    fromHistory = true;
+                    quote.historyItem = item;
+                }
+                activeGeneration?.abort();
+                // The form: what was sent, then the client's contact details.
+                applyFields(quote.editor?.fields || {
+                    mode: quote.mode, price: quote.historyItem.price, timeline: quote.timeline,
+                    payment_split: quote.historyItem.paymentSplit, language: quote.historyItem.language, tone: quote.historyItem.tone,
+                });
+                applyFields({ mode: quote.mode, client_name: quote.clientName, client_email: quote.clientEmail, client_phone: quote.clientPhone });
+                if (quote.editor?.linkedJob) localStorage.setItem(LINKED_JOB_KEY, JSON.stringify(quote.editor.linkedJob));
+                else localStorage.removeItem(LINKED_JOB_KEY);
+                localStorage.setItem(PHOTOS_KEY, JSON.stringify((quote.photos || []).map(photoId => ({ id: photoId }))));
+                renderPhotos();
+                saveFormDraft();
+                syncLinkedJobUi();
+                resultLocked = false;
+                clearApproval();
+                if (fromHistory) renderResults({ ...quote.historyItem, locked: false });
+                else generatedContent.innerHTML = quote.editor.html;
+                if (isQuoteShown()) recalcQuote();
+                syncSavedScope();
+                setResultsVisible(true);
+                setEditingSent({ id: quote.id, mode: quote.mode, quoteNumber: quote.quoteNumber, clientName: quote.clientName, createdAt: quote.createdAt });
+                window.closeJobs();
+                resultsWrapper.scrollIntoView({ block: 'start' });
+                showToast(fromHistory
+                    ? 'Opened the version ScopeShield built. This quote was sent before edits were saved, so check your prices and changes before resending.'
+                    : 'Quote opened. Edit it, then tap Send updated quote.', 'success');
+            } catch (err) {
+                showToast(err.message || 'Could not open that quote.', 'error');
+            }
+        };
 
         function renderApprovalPanel() {
             const panel = document.getElementById('approvalPanel');
@@ -4269,9 +4403,13 @@
             const approved = activeApproval.status === 'approved';
             panel.classList.toggle('is-approved', approved);
             document.getElementById('approvalUrl').textContent = activeApproval.url;
-            document.getElementById('approvalState').textContent = approved ? 'Signed by client' : 'Waiting for signature';
+            document.getElementById('approvalState').textContent = approved ? 'Signed by client' : activeApproval.updated ? 'Updated, now tell your client' : 'Waiting for signature';
             document.getElementById('approvalDetail').textContent = approved
                 ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
+                : activeApproval.updated
+                    ? (activeApproval.emailedTo
+                        ? `We emailed ${activeApproval.emailedTo} that it changed, with the list of changes. You can text them too. The changes also show at the top of the page, and their old link opens this version.`
+                        : 'Updated version ready. Text it to your client so they know it changed. The message lists the changes, and they also show at the top of the page. Their old link opens this version too. Add their email next time and we will email them updates automatically.')
                 : activeApproval.views?.last
                     ? `${openedText(activeApproval)}. Your client is looking at it: a quick call or text now often gets it signed.`
                     : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
@@ -4285,7 +4423,19 @@
             const timeline = (document.getElementById('timeline')?.value || '').trim();
             const what = isChange ? 'change order' : (isQuoteShown() ? 'quote' : 'scope of work');
             const facts = [price, timeline].filter(Boolean).join(', ');
+            if (activeApproval?.updated) return updatedQuoteMessage(client, isChange ? 'change order' : 'quote');
             return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You can read and sign it here: ${activeApproval?.url || ''}`;
+        }
+
+        // After editing a sent quote: tell the client it changed and what changed.
+        function updatedQuoteMessage(client, what) {
+            const c = activeApproval?.changes || {};
+            const ref = activeApproval?.quoteNumber ? ` ${activeApproval.quoteNumber}` : '';
+            const parts = (c.facts || []).map(f => `${f.label.toLowerCase()} is now ${f.to || 'removed'}${f.from ? ` (was ${f.from})` : ''}`);
+            const lines = (c.added?.length || 0) + (c.removed?.length || 0);
+            if (lines) parts.push(`${lines === 1 ? 'one line was' : 'a few lines were'} added or changed`);
+            const summary = parts.length ? ` What changed: ${parts.join('; ')}.` : '';
+            return `Hi${client ? ' ' + client : ''}, I've updated the ${what}${ref} I sent you.${summary} The changes are listed at the top when you open it. Please review and sign the new version here: ${activeApproval?.url || ''}`;
         }
 
         // Ask once, at the moment it's obviously useful, for permission to show
@@ -4392,7 +4542,7 @@
             const btn = document.getElementById('sendApprovalBtn');
             const label = document.getElementById('sendApprovalLabel');
             btn.disabled = true;
-            label.textContent = 'Creating secure link…';
+            label.textContent = editingSent ? 'Sending updated quote…' : 'Creating secure link…';
             try {
                 const mode = document.getElementById('mode')?.value;
                 const clientName = (document.getElementById('client_name')?.value || '').trim();
@@ -4423,29 +4573,35 @@
                         contract: getContractTotals(),
                         contractor: formatContractorSignatureLines(),
                         document: buildFinalDocument({ forApproval: true }),
+                        editor: editorSnapshotForSend(),
+                        replaces: editingSent?.id || undefined,
                     }),
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
-                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null };
+                const wasEditing = Boolean(editingSent);
+                setEditingSent(null);
+                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null, ...(wasEditing ? { updated: true, changes: data.approval?.changes || null, emailedTo: data.clientEmailed ? data.clientEmail : '' } : {}) };
                 if (clientName) rememberClient({ name: clientName, email: clientEmail, phone: clientPhone });
                 sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                 triggerHaptic(16);
                 renderApprovalPanel();
                 startApprovalPolling();
-                showToast('Signing link ready — text it to your client', 'success');
+                showToast(wasEditing ? (data.clientEmailed ? 'Updated. We emailed your client what changed.' : 'Updated. Tap Text it to tell your client what changed.') : 'Signing link ready — text it to your client', 'success');
+                if (wasEditing) followUpCache.approvals = null;
             } catch (err) {
                 showToast(err.message || 'Could not create the signing link.', 'error');
             } finally {
                 btn.disabled = false;
-                label.textContent = 'Send for signature';
+                label.textContent = sendButtonLabel();
             }
         };
 
         window.textApprovalLink = () => {
             if (!activeApproval) return;
             triggerHaptic(10);
-            window.location.href = `sms:?&body=${encodeURIComponent(approvalMessage())}`;
+            const phone = String(document.getElementById('client_phone')?.value || '').replace(/[^0-9+]/g, '');
+            window.location.href = `sms:${phone}?&body=${encodeURIComponent(approvalMessage())}`;
         };
 
         window.shareApprovalLink = async () => {
@@ -4533,7 +4689,7 @@
                     const nudge = waiting && daysSince(a.createdAt) >= 2 ? `<button type="button" class="text-[11px] font-bold underline dropbox-text cursor-pointer" onclick="remindApproval('${escapeHtml(a.id)}')">Nudge</button>` : '';
                     const badge = signed ? ['Signed', 'color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent);']
                         : a.expired ? ['Expired', 'color: var(--text-secondary); background: var(--bg-subtle);']
-                        : a.status === 'withdrawn' ? ['Withdrawn', 'color: var(--text-secondary); background: var(--bg-subtle);']
+                        : a.status === 'withdrawn' ? [a.replacedBy ? 'Replaced' : 'Withdrawn', 'color: var(--text-secondary); background: var(--bg-subtle);']
                         : [daysSince(a.createdAt) >= 2 ? `Unsigned ${daysSince(a.createdAt)}d` : 'Waiting', 'color: var(--accent); background: var(--accent-soft);'];
                     const seen = waiting ? ` · ${escapeHtml(openedText(a))}` : '';
                     const asked = a.questions?.length ? `<span class="text-xs font-semibold block truncate" style="color: var(--accent)">Asked: “${escapeHtml(a.questions[a.questions.length - 1].message)}”</span>` : '';
@@ -4942,34 +5098,46 @@
             const badge = document.getElementById('jobsBadge');
             followUpItems = {};
             const rows = [];
+            // Every quote still waiting for a signature (or expired unsigned):
+            // open it to see what the client got, or edit it and resend.
+            const sent = [];
             for (const a of followUpCache.approvals || []) {
-                if (a.status !== 'pending' || a.expired) continue;
-                const kind = a.mode === 'Change Order' ? 'Change order' : (a.quoteNumber ? `Quote ${a.quoteNumber}` : 'Quote');
-                // A client's question in the last week comes first: answer it.
+                if (a.status !== 'pending') continue;
+                const kind = a.mode === 'Change Order' ? `Change order${a.changeOrderNumber ? ' ' + a.changeOrderNumber : ''}` : (a.quoteNumber ? `Quote ${a.quoteNumber}` : 'Quote');
+                // A client's question in the last week goes under "Needs a nudge": answer it.
                 const q = a.questions?.[a.questions.length - 1];
-                if (q && daysSince(q.at) <= 7) {
+                if (q && !a.expired && daysSince(q.at) <= 7) {
                     followUpItems['q' + a.id] = questionReply(a);
                     rows.push({ key: 'q' + a.id, title: `Question · ${q.name || a.clientName || 'Client'}`, detail: `“${q.message}” on ${kind}` });
-                    continue;
                 }
-                if (daysSince(a.createdAt) < 2) continue;
-                followUpItems['a' + a.id] = approvalReminder(a);
-                rows.push({ key: 'a' + a.id, title: `${kind} · ${a.clientName || 'Client'}`, detail: `Not signed after ${daysSince(a.createdAt)} days · ${openedText(a)}${a.price ? ` · ${a.price}` : ''}` });
+                const days = daysSince(a.createdAt);
+                const nudge = !a.expired && days >= 2;
+                if (nudge) followUpItems['a' + a.id] = approvalReminder(a);
+                const state = a.expired ? `Expired ${shortDate(a.validUntil + 'T12:00:00')}` : `${nudge ? `Not signed after ${days} days` : `Sent ${days ? shortDate(a.createdAt) : 'today'}`} · ${openedText(a)}`;
+                sent.push({ key: 'a' + a.id, id: a.id, url: a.url, nudge, title: `${kind}${a.revision > 1 ? ' (updated)' : ''} · ${a.clientName || 'Client'}`, detail: `${state}${a.price ? ` · ${a.price}` : ''}` });
             }
+            const nudgeCount = sent.filter(row => row.nudge).length;
             for (const inv of followUpCache.invoices || []) {
                 if (inv.status !== 'overdue') continue;
                 followUpItems['i' + inv.id] = invoiceReminder(inv);
                 rows.push({ key: 'i' + inv.id, invoice: inv, title: `${inv.number} · ${inv.clientName || 'Client'}`, detail: `${inv.balance} overdue since ${new Date(inv.dueDate + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })}` });
             }
-            if (badge) { badge.hidden = !rows.length; badge.textContent = String(rows.length); }
+            const badgeCount = nudgeCount + rows.length;
+            if (badge) { badge.hidden = !badgeCount; badge.textContent = String(badgeCount); }
             if (!box) return;
-            box.hidden = !rows.length;
-            box.innerHTML = rows.length ? `<p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Needs a nudge</p>` + rows.slice(0, 8).map(row => {
+            box.hidden = !rows.length && !sent.length;
+            const sentHtml = sent.length ? `<p class="follow-head text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Sent, waiting for signature</p>` + sent.slice(0, 10).map(row => {
+                const item = followUpItems[row.key];
+                const nudges = row.nudge ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'sms')">Text</button>${item?.email ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'email')">Email</button>` : ''}` : '';
+                return `<div class="follow-row wrap"><span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(row.title)}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(row.detail)}</span></span>
+                    <span class="acts"><a class="tool-btn" href="${escapeHtml(row.url)}" target="_blank" rel="noopener">View</a><button type="button" class="tool-btn tool-primary" onclick="editSentQuote('${escapeHtml(row.id)}')">Edit</button>${nudges}</span></div>`;
+            }).join('') : '';
+            box.innerHTML = sentHtml + (rows.length ? `<p class="follow-head text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Needs a nudge</p>` + rows.slice(0, 8).map(row => {
                 const item = followUpItems[row.key];
                 const pay = row.invoice ? `<button type="button" class="tool-btn" onclick="openPayment('${escapeHtml(row.invoice.id)}', '${escapeHtml(row.invoice.number)}', '${escapeHtml(row.invoice.balance)}')">Paid</button>` : '';
                 return `<div class="follow-row"><span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(row.title)}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(row.detail)}</span></span>
                     <span class="acts"><button type="button" class="tool-btn tool-primary" onclick="sendFollowUp('${row.key}', 'sms')">Text</button>${item.email ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'email')">Email</button>` : ''}${pay}</span></div>`;
-            }).join('') : '';
+            }).join('') : '');
         }
 
         window.sendFollowUp = (key, via) => {
