@@ -162,6 +162,8 @@
     const day = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
     const dayOf = iso => { try { return new Date(iso).toLocaleDateString([], { dateStyle: 'medium' }); } catch { return ''; } };
 
+    const money = (cents, symbol) => (cents < 0 ? '-' : '') + (symbol || '$') + (Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
     function render(inv) {
         document.title = `Invoice ${inv.number} | ScopeShield`;
         $('invNumber').textContent = inv.number;
@@ -197,6 +199,7 @@
         pays.hidden = !(inv.payments || []).length;
         const body = $('invLines');
         body.textContent = '';
+        document.querySelector('table.lines th.amt').textContent = inv.taxCents ? 'Amount before tax' : 'Amount';
         for (const line of inv.lines || []) {
             const tr = document.createElement('tr');
             const desc = document.createElement('td');
@@ -207,7 +210,11 @@
             desc.appendChild(ref);
             const amt = document.createElement('td');
             amt.className = 'amt money';
-            amt.textContent = line.amount;
+            // With tax on the invoice, each line shows its amount before tax, so
+            // the lines add up to "Subtotal before tax" under them.
+            amt.textContent = inv.taxCents && Number.isFinite(line.amountCents)
+                ? money(line.amountCents - (line.taxCents || 0), inv.symbol)
+                : line.amount;
             tr.append(desc, amt);
             body.appendChild(tr);
         }

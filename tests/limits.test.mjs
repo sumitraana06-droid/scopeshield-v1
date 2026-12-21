@@ -121,6 +121,9 @@ const mail = alerts.buildSignedEmail(rec, 'https://getscopeshield.app/approve/Ab
 assert.equal(mail.subject, 'Jane Roe signed your change order · $850');
 assert.ok(mail.html.includes('Jane R. &lt;script&gt;') && !mail.html.includes('<script>') && mail.html.includes('$12,850') && mail.html.includes('ABCDEFGH'));
 assert.equal((await alerts.sendSignedAlert(rec, 'u')).reason, 'not-configured');
+// A quote is called a quote, as on the signing page; anything else stays a scope of work.
+assert.equal(alerts.buildSignedEmail({ ...rec, mode: 'New Scope', title: 'Quote' }, 'u').subject, 'Jane Roe signed your quote · $850');
+assert.equal(alerts.buildSignedEmail({ ...rec, mode: 'New Scope', title: 'Scope of work' }, 'u').subject, 'Jane Roe signed your scope of work · $850');
 console.log('ok: alert email built (HTML escaped); skipped cleanly when mailer not configured');
 
 // 6. signing still succeeds when the mail server is down

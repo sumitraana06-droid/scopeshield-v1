@@ -135,7 +135,7 @@ r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote
 assert.equal(r.status, 201);
 const quoteId = r.body.id;
 let a = r.body.approval;
-assert.equal(a.quoteNumber, 'Q-0001'); assert.equal(a.price, '$11,300'); assert.equal(a.amounts.taxCents, 130000); assert.equal(a.amounts.totalCents, 1130000);
+assert.equal(a.quoteNumber, 'Q-0001'); assert.equal(a.price, '$11,300.00'); assert.equal(a.amounts.taxCents, 130000); assert.equal(a.amounts.totalCents, 1130000);
 assert.equal(a.taxNumber, '123456789 RT0001'); assert.equal(a.logoUrl, '/api/media/' + logoId); assert.deepEqual(a.photos, ['/api/media/' + photoId]);
 const days = Math.round((new Date(a.validUntil) - new Date(a.createdAt.slice(0, 10))) / 86400000); assert.equal(days, 14);
 assert.ok(!JSON.stringify(a).includes('jane@client.test'), 'client contact is not on the public page');
@@ -156,7 +156,7 @@ console.log('ok: an expired quote cannot be signed');
 // Change order with tax; the invoice adds up totals and tax.
 await sign(quoteId);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Change order', mode: 'Change Order', jobId: quoteId, price: '$1,000', amounts: { subtotal: '$1,000', taxRate: 0.13, taxLabel: 'HST 13%' }, document: text } });
-assert.equal(r.body.approval.price, '$1,130'); assert.equal(r.body.approval.quoteNumber, null);
+assert.equal(r.body.approval.price, '$1,130.00'); assert.equal(r.body.approval.quoteNumber, null);
 await sign(r.body.id);
 r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-paid' });
 const job = r.body.jobs[0];
