@@ -4230,7 +4230,10 @@
             text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
             text += extractList(document.getElementById('list-milestones')?.dataset.auto === 'true' ? "PAYMENT SCHEDULE" : "PAYMENT MILESTONES", "list-milestones", "$");
 
-            const msgElement = document.getElementById('editable-message');
+            // The cover note goes with the text or email. It is left out of the
+            // document a client signs on the signing page: "reply APPROVED" or
+            // "the attached quote" make no sense beside an Approve button.
+            const msgElement = forApproval ? null : document.getElementById('editable-message');
             if (msgElement) {
                 const msg = msgElement.innerText.replace(/^"|"$/g, '').trim();
                 if (msg) {
@@ -4240,7 +4243,7 @@
 
             const signatureBlock = formatContractorSignatureLines();
             if (signatureBlock && text.trim()) {
-                text += `\n\n—\n${signatureBlock}`;
+                text = `${text.trimEnd()}\n\n—\n${signatureBlock}`;
             }
 
             const includeReceipt = !forApproval && document.getElementById('includeApprovalReceipt')?.checked !== false;

@@ -184,8 +184,15 @@
         show($('docLogo'), Boolean(a.logoUrl));
         $('docValid').textContent = a.validUntil ? `Valid until ${longDay(a.validUntil)}` : '';
         show($('docValid'), Boolean(a.validUntil) && a.status === 'pending');
+        // The document's own text is what the client signs, and it normally
+        // states the tax and the totals. The summary boxes only show when the
+        // text does not, so the same money is not printed two or three times.
+        const stated = new Set(((a.document || '').match(/\d[\d,]*(?:\.\d{1,2})?/g) || [])
+            .map(n => Math.round(parseFloat(n.replace(/,/g, '')) * 100)));
+        const states = (...cents) => cents.every(c => stated.has(Math.abs(Math.round(c))));
+        const centsOf = text => Math.round(parseFloat(String(text || '').replace(/[^0-9.]/g, '')) * 100);
         const m = a.amounts;
-        show($('docTax'), Boolean(m && m.taxCents));
+        show($('docTax'), Boolean(m && m.taxCents) && !states(m.taxCents, m.totalCents));
         if (m && m.taxCents) {
             $('xSub').textContent = money(m.subtotalCents, m.symbol);
             $('xTaxLabel').textContent = m.taxLabel || 'Tax';
@@ -208,7 +215,7 @@
         $('docTimeline').textContent = a.timeline || '—';
         $('docSplit').textContent = a.paymentSplit || '—';
         const c = a.contract;
-        show($('docTotals'), Boolean(c && c.original && c.total));
+        show($('docTotals'), Boolean(c && c.original && c.total) && !states(centsOf(c.original), centsOf(c.total)));
         if (c) { $('tOriginal').textContent = c.original; $('tChange').textContent = c.change; $('tTotal').textContent = c.total; }
         $('docText').textContent = a.document;
         // The contractor's sign-off (business, phone, tax number) is normally
@@ -233,8 +240,10 @@
             show($('signCard'), false);
             $('docExpired').textContent = `This quote expired on ${longDay(a.validUntil)}, so it can no longer be signed. Ask your contractor for an updated quote.`;
             show($('docExpired'));
+            $('docKind').textContent = $('docKind').textContent.replace(/ for your approval$/i, ' · expired');
         } else if (a.status === 'approved' && a.approval) {
             show($('signCard'), false);
+            $('docKind').textContent = $('docKind').textContent.replace(/ for your approval$/i, ' · approved');
             $('rName').textContent = a.approval.name;
             $('rTime').textContent = fmtTime(a.approval.approvedAt);
             $('rRef').textContent = a.id.slice(0, 8).toUpperCase();
