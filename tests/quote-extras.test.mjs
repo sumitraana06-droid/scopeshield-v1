@@ -61,7 +61,7 @@ await writeProfileData('pro@example.com', { profile });
 console.log('ok: e-Transfer email is checked and saved with the business profile');
 
 const quote = {
-  title: 'Quote', mode: 'New Scope', clientName: 'Jane Roe', clientPhone: '416 555 0100', price: '$11,300.00',
+  title: 'Quote', mode: 'New Scope', clientName: 'Jane Roe', clientPhone: '416 555 0100', price: '$11,300.00', contractor: 'Apex Reno\n905 555 0199',
   amounts: { subtotal: '$10,000.00', taxRate: 0.13, taxLabel: 'HST 13%' },
   addons: [{ description: 'Pot lights in hallway', amount: '$600.00' }, { description: 'Paint ceiling', amount: '$400' }, { description: 'Free thing', amount: '$0' }],
   deposit: { percent: 30 },
@@ -102,9 +102,39 @@ const qMail = mails.at(-1);
 assert.match(qMail.subject, /Question from Jane/); assert.ok(qMail.html.includes('Can you start &lt;b&gt;Monday&lt;/b&gt;?')); assert.ok(qMail.html.includes('jane@example.com'));
 r = await A('GET', '/api/approvals', { token: 'tok-pro' });
 assert.equal(r.body.approvals.find(a => a.id === id).questions[0].message, 'Can you start <b>Monday</b>?');
-for (let i = 0; i < 6; i++) r = await A('POST', `/api/approvals/${id}/question`, { id, ip: '8.8.8.8', body: { message: 'again ' + i } });
+assert.ok(qMail.html.includes(`/approve/${id}#reply`));
+console.log('ok: questions are saved and emailed safely to the contractor with a link to reply on the quote');
+
+// The question box is a chat: the contractor replies in the same box.
+r = await A('GET', `/api/approvals/${id}/messages`, { id });
+assert.equal(r.body.open, true); assert.equal(r.body.owner, false);
+assert.deepEqual(r.body.messages.map(m => [m.from, m.name, m.message]), [['client', 'Jane', 'Can you start <b>Monday</b>?']]);
+assert.ok(!JSON.stringify(r.body).includes('jane@example.com'), 'the client page never gets contact details back');
+r = await A('GET', `/api/approvals/${id}/messages`, { id, token: 'tok-other' });
+assert.equal(r.body.owner, false);
+r = await A('GET', `/api/approvals/${id}/messages`, { id, token: 'tok-pro' });
+assert.equal(r.body.owner, true);
+let mailCount = mails.length;
+r = await A('POST', `/api/approvals/${id}/messages`, { id, token: 'tok-pro', body: { message: 'Yes, Monday works. See you at 8.' } });
+assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.clientEmailed, true);
+assert.deepEqual(r.body.messages.map(m => m.from), ['client', 'contractor']);
+assert.equal(r.body.messages[1].name, 'Apex Reno');
+const replyMail = mails.at(-1);
+assert.equal(mails.length, mailCount + 1); assert.equal(replyMail.to, 'jane@example.com');
+assert.match(replyMail.subject, /Apex Reno answered your question/); assert.ok(replyMail.html.includes('Monday works'));
+// Someone else signed in is just a visitor: their message is a client message.
+r = await A('POST', `/api/approvals/${id}/messages`, { id, token: 'tok-other', ip: '7.7.7.8', body: { name: 'Jane', message: 'Great, thanks!' } });
+assert.equal(r.status, 200); assert.equal(r.body.messages.at(-1).from, 'client'); assert.equal(r.body.clientEmailed, undefined);
+assert.equal(mails.at(-1).to, 'pro@example.com');
+r = await A('POST', `/api/approvals/${id}/messages`, { id, body: { from: 'contractor', message: 'I am the contractor, honest' } });
+assert.equal(r.body.messages.at(-1).from, 'client');
+r = await A('GET', '/api/approvals', { token: 'tok-pro' });
+assert.equal(r.body.approvals.find(a => a.id === id).questions.at(-1).from, 'client');
+console.log('ok: the contractor replies in the same box, the client is emailed the reply, and only the signed-in owner can speak as the contractor');
+
+for (let i = 0; i < 21; i++) r = await A('POST', `/api/approvals/${id}/messages`, { id, ip: '8.8.8.8', body: { message: 'again ' + i } });
 assert.equal(r.status, 429);
-console.log('ok: questions are saved, emailed safely to the contractor, and rate limited');
+console.log('ok: client messages are rate limited');
 
 // Signing with add-ons
 const hash = v.documentHash;
@@ -130,6 +160,34 @@ r = await A('POST', `/api/approvals/${id}/viewed`, { id, ip: '4.4.4.4' });
 assert.equal(mails.length, before);
 r = await A('POST', `/api/approvals/${id}/viewed`, { id: 'AAAAAAAAAAAAAAAAAAAAAA' }); assert.equal(r.status, 404);
 console.log('ok: signed quotes stop counting opens; unknown links are rejected');
+
+// Once signed, the question box is closed but the conversation stays readable.
+r = await A('GET', `/api/approvals/${id}/messages`, { id });
+assert.equal(r.body.open, false); assert.ok(r.body.messages.length >= 3);
+r = await A('POST', `/api/approvals/${id}/messages`, { id, ip: '3.3.3.3', body: { message: 'One more thing' } }); assert.equal(r.status, 409);
+r = await A('POST', `/api/approvals/${id}/messages`, { id, token: 'tok-pro', body: { message: 'Reply after signing' } }); assert.equal(r.status, 409);
+// An edited and resent quote keeps its conversation.
+r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, addons: [], deposit: null } });
+const q2 = r.body.id;
+await A('POST', `/api/approvals/${q2}/messages`, { id: q2, ip: '2.2.2.2', body: { name: 'Jane', message: 'Can you drop the paint?' } });
+await A('POST', `/api/approvals/${q2}/messages`, { id: q2, token: 'tok-pro', body: { message: 'Sure, sending an update.' } });
+r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, addons: [], deposit: null, replaces: q2, document: quote.document + '\n(no paint)' } });
+assert.equal(r.status, 201, JSON.stringify(r.body));
+const q3 = r.body.id;
+r = await A('GET', `/api/approvals/${q3}/messages`, { id: q3 });
+assert.deepEqual(r.body.messages.map(m => m.from), ['client', 'contractor', 'update']); assert.equal(r.body.open, true);
+const upd = r.body.messages[2];
+assert.match(upd.message, /^Updated quote sent \(version 2\)/); assert.match(upd.message, /Added: \(no paint\)/); assert.equal(upd.name, 'Apex Reno');
+// The update line doesn't count as the client waiting for an answer, and a reply email still finds the client.
+r = await A('POST', `/api/approvals/${q3}/messages`, { id: q3, token: 'tok-pro', body: { message: 'Updated, have a look.' } });
+assert.equal(r.status, 200); assert.equal(r.body.clientEmailed, false);
+// A second resend adds a second update line.
+r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, addons: [], deposit: null, replaces: q3, price: '$9,000.00', amounts: { subtotal: '$8,000.00', taxRate: 0.13, taxLabel: 'HST 13%' }, document: quote.document + '\n(no paint)' } });
+r = await A('GET', `/api/approvals/${r.body.id}/messages`, { id: r.body.id });
+assert.deepEqual(r.body.messages.map(m => m.from), ['client', 'contractor', 'update', 'contractor', 'update']);
+assert.match(r.body.messages.at(-1).message, /version 3[\s\S]*Price: \$11,300\.00 → \$9,040\.00/);
+r = await A('GET', `/api/approvals/${q2}/messages`, { id: q2 }); assert.equal(r.body.open, false);
+console.log('ok: the question box closes once signed or replaced, and a resent quote keeps the conversation with a line saying what changed');
 
 // Change orders on a signed job: client and contract total come from the job,
 // add-ons work the same as on quotes, and the contract total follows them.

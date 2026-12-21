@@ -68,7 +68,7 @@ export function buildOpenedEmail(record, viewUrl) {
     return { subject, html };
 }
 
-// A question the client typed on the signing page.
+// A message the client typed in the chat box on the signing page.
 export function buildQuestionEmail(record, entry, viewUrl) {
     const who = entry.name || clientOf(record);
     const subject = `Question from ${who} about your ${docName(record)}`;
@@ -79,10 +79,28 @@ export function buildQuestionEmail(record, entry, viewUrl) {
         paragraphs: [entry.message],
         rows: [
             ['About', `${docName(record)}${record.price ? ` · ${record.price}` : ''}`],
-            ['Reply to', entry.contact || record.clientEmail || record.clientPhone],
+            ['Their contact', entry.contact || record.clientEmail || record.clientPhone],
         ].filter(([, value]) => value),
-        button: { label: 'Open the quote', url: viewUrl },
-        footnote: 'Answer your client directly by text, phone or email. Replying to this email goes to ScopeShield support, not to your client.',
+        button: { label: 'Reply on the quote', url: `${viewUrl}#reply` },
+        footnote: 'Your reply shows up right under their question on the quote, and we email it to them if they left an email. Open the button on a phone or computer where you are signed in to ScopeShield. Replying to this email goes to ScopeShield support, not to your client.',
+    });
+    return { subject, html };
+}
+
+// The contractor answered in the chat box: tell the client.
+export const businessName = record => String(record.contractor || '').split('\n').map(line => line.trim()).find(Boolean) || 'Your contractor';
+
+export function buildReplyEmail(record, entry, viewUrl, firstName = '') {
+    const business = businessName(record);
+    const kind = documentKind(record);
+    const subject = `${business} answered your question`;
+    const html = brandedEmail({
+        preheader: entry.message.slice(0, 90),
+        eyebrow: 'Reply',
+        title: `${business} answered your question`,
+        paragraphs: [`Hi${firstName ? ' ' + firstName : ''}, here is their answer about the ${kind}${record.quoteNumber ? ' ' + record.quoteNumber : ''}:`, entry.message],
+        button: { label: `Open the ${kind}`, url: viewUrl },
+        footnote: `To answer back, use the question box on the ${kind}. Replying to this email goes to ScopeShield support, not to ${business}.`,
     });
     return { subject, html };
 }
@@ -99,4 +117,11 @@ export async function sendQuestionAlert(record, entry, viewUrl, options) {
     if (!record?.owner) return { sent: false, reason: 'no-owner' };
     const { subject, html } = buildQuestionEmail(record, entry, viewUrl);
     return sendEmail({ to: record.owner, subject, html }, options);
+}
+
+/** Never throws. */
+export async function sendReplyAlert(record, entry, to, viewUrl, firstName, options) {
+    if (!to) return { sent: false, reason: 'no-email' };
+    const { subject, html } = buildReplyEmail(record, entry, viewUrl, firstName);
+    return sendEmail({ to, subject, html }, options);
 }
