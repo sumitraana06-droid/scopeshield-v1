@@ -109,19 +109,36 @@ export function amountsFrom(input, priceText) {
 // What changed between a sent quote and the version that replaces it, so the
 // client can see it at a glance: the headline facts, then any lines of the
 // document that were added or taken out.
-const docLines = text => String(text || '').split('\n').map(line => line.trim()).filter(line => line.length > 1 && !/^[—-]+$/.test(line));
+// The client message is left out of what's compared: it is a note to the
+// client, not part of the agreement, and newer versions no longer include it.
+function docLines(text) {
+    const lines = [];
+    let inMessage = false;
+    for (const raw of String(text || '').split('\n')) {
+        const line = raw.trim();
+        if (line === 'CLIENT MESSAGE') { inMessage = true; continue; }
+        if (/^[—-]+$/.test(line)) { inMessage = false; continue; }
+        if (!inMessage && line.length > 1) lines.push(line);
+    }
+    return lines;
+}
+// "$1,130" and "$1,130.00" are the same amount.
+const sameLine = line => line.replace(/(\$\s?[\d,]+)(?![\d,]*\.\d)/g, '$1.00');
+const sameAmount = (a, b) => (a || '') === (b || '') || (toCents(a) !== null && toCents(a) === toCents(b) && symbolOf(a) === symbolOf(b));
 
 export function changesBetween(old, next) {
     const facts = [
-        ['Price', old.price, next.price],
-        ['Timeline', old.timeline, next.timeline],
-        ['Payment', old.paymentSplit, next.paymentSplit],
-        ['New contract total', old.contract?.total, next.contract?.total],
-    ].filter(([, a, b]) => (a || '') !== (b || '')).map(([label, from, to]) => ({ label, from: from || '', to: to || '' }));
+        ['Price', old.price, next.price, true],
+        ['Timeline', old.timeline, next.timeline, false],
+        ['Payment', old.paymentSplit, next.paymentSplit, false],
+        ['New contract total', old.contract?.total, next.contract?.total, true],
+    ].filter(([, a, b, money]) => (money ? !sameAmount(a, b) : (a || '') !== (b || ''))).map(([label, from, to]) => ({ label, from: from || '', to: to || '' }));
     const before = docLines(old.document);
     const after = docLines(next.document);
-    const added = after.filter(line => !before.includes(line)).slice(0, 15).map(line => line.slice(0, 240));
-    const removed = before.filter(line => !after.includes(line)).slice(0, 15).map(line => line.slice(0, 240));
+    const beforeKeys = new Set(before.map(sameLine));
+    const afterKeys = new Set(after.map(sameLine));
+    const added = after.filter(line => !beforeKeys.has(sameLine(line))).slice(0, 15).map(line => line.slice(0, 240));
+    const removed = before.filter(line => !afterKeys.has(sameLine(line))).slice(0, 15).map(line => line.slice(0, 240));
     if (!facts.length && !added.length && !removed.length) return { none: true, previousSentAt: old.createdAt };
     return { facts, added, removed, previousSentAt: old.createdAt };
 }
