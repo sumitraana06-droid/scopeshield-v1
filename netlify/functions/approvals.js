@@ -3,10 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitlements.js';
 import { json } from '../lib/security.js';
 import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
-import { documentKind, sendSignedAlert } from '../lib/alerts.js';
+import { documentKind, sendOpenedAlert, sendQuestionAlert, sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
-import { jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
+import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
 import { ownedMediaIds } from '../lib/media.js';
 
@@ -23,7 +23,9 @@ async function sendClientCopy(record, viewUrl) {
         ['Price', record.price],
         ['Includes tax', record.amounts?.taxCents ? `${money(record.amounts.taxCents, record.amounts.symbol)} (${record.amounts.taxLabel})` : ''],
         ['Timeline', record.timeline],
+        ['Add-ons chosen', addonSummary(record.approval.addons)],
         ['Payment', record.paymentSplit],
+        ['Deposit', depositLine(record)],
         ['New contract total', record.contract?.total],
         ['Signed by', record.approval.name],
         ['Signed', `${when} (Eastern)`],
@@ -140,6 +142,55 @@ export function amountsFrom(input, priceText, { signed = false } = {}) {
     };
 }
 
+// Optional add-ons: lines the contractor priced but left out of the total.
+// The client ticks the ones they want when signing; the server, not the page,
+// works out the final total from the ticked ids.
+const MAX_ADDONS = 12;
+const ADDON_ID = /^a\d{1,2}$/;
+
+export function cleanAddons(input) {
+    if (!Array.isArray(input)) return [];
+    const out = [];
+    for (const item of input) {
+        if (out.length >= MAX_ADDONS) break;
+        const description = clean(item?.description, 160);
+        const amountCents = toCents(item?.amount);
+        if (!description || !amountCents || amountCents <= 0 || amountCents > 100000000) continue;
+        out.push({ id: `a${out.length + 1}`, description, amountCents });
+    }
+    return out;
+}
+
+// The quote's amounts once the ticked add-ons are added, taxed at the
+// quote's own rate.
+export function amountsWithAddons(amounts, chosen) {
+    const extra = chosen.reduce((sum, a) => sum + a.amountCents, 0);
+    const subtotalCents = amounts.subtotalCents + extra;
+    const taxCents = Math.round(subtotalCents * (amounts.taxRate || 0));
+    return { ...amounts, subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
+}
+
+const addonSummary = list => (list || []).map(a => `${a.description} (${money(a.amountCents, '$')})`).join('; ');
+
+// The deposit asked for on signing: a share of the total, paid straight to
+// the contractor by Interac e-Transfer. No money passes through ScopeShield.
+export function cleanDeposit(input) {
+    const percent = Math.round(Number(input?.percent) * 100) / 100;
+    return Number.isFinite(percent) && percent > 0 && percent <= 100 ? { percent } : null;
+}
+
+export function depositCents(record) {
+    if (!record?.deposit?.percent || !record.amounts) return null;
+    return Math.round(record.amounts.totalCents * record.deposit.percent / 100);
+}
+
+function depositLine(record) {
+    const cents = depositCents(record);
+    if (cents === null) return '';
+    const how = record.etransfer ? ` by Interac e-Transfer to ${record.etransfer}` : '';
+    return `${money(cents, record.amounts.symbol)} (${record.deposit.percent}%)${how}`;
+}
+
 // What changed between a sent quote and the version that replaces it, so the
 // client can see it at a glance: the headline facts, then any lines of the
 // document that were added or taken out.
@@ -187,6 +238,9 @@ function publicView(record) {
         validUntil: record.validUntil || null,
         expired: isExpired(record),
         amounts: record.amounts || null,
+        addons: (record.addons || []).map(({ id, description, amountCents }) => ({ id, description, amountCents })),
+        deposit: record.deposit ? { percent: record.deposit.percent, cents: depositCents(record) } : null,
+        etransfer: record.etransfer || '',
         taxNumber: record.taxNumber || '',
         logoUrl: record.logoId ? mediaUrl(record.logoId) : null,
         photos: (record.photos || []).map(mediaUrl),
@@ -210,7 +264,7 @@ function publicView(record) {
         replacedBy: record.status === 'withdrawn' && record.replacedBy ? record.replacedBy : null,
         changes: record.changes || null,
         approval: record.approval
-            ? { name: record.approval.name, approvedAt: record.approval.approvedAt }
+            ? { name: record.approval.name, approvedAt: record.approval.approvedAt, addons: record.approval.addons || [] }
             : null,
     };
 }
@@ -264,6 +318,26 @@ async function createApproval(request) {
     const id = randomBytes(16).toString('base64url');
     const details = await documentDetails(user.email);
     const amounts = amountsFrom(body.amounts, body.price, { signed: mode === 'Change Order' });
+    // Add-ons and a deposit need the quote's amounts to price against.
+    const addons = amounts ? cleanAddons(body.addons) : [];
+    // A change order on a signed job takes the client and the contract total
+    // from the job itself, not from what the phone remembered.
+    let jobContract = null;
+    if (job) {
+        const built = await buildJob(job);
+        if (amounts) {
+            const original = built.contractTotalCents;
+            jobContract = {
+                original: money(original, built.symbol),
+                change: (amounts.totalCents < 0 ? '' : '+') + money(amounts.totalCents, built.symbol),
+                total: money(original + amounts.totalCents, built.symbol),
+            };
+        }
+        body.clientName = clean(body.clientName, 120) || job.clientName || '';
+        body.clientEmail = clean(body.clientEmail, 254) || job.clientEmail || job.approval?.clientEmail || '';
+        body.clientPhone = clean(body.clientPhone, 40) || job.clientPhone || '';
+    }
+    const deposit = amounts && amounts.totalCents > 0 ? cleanDeposit(body.deposit) : null;
     const photos = await ownedMediaIds(user.email, body.photos);
     const createdAt = new Date();
     // Quotes are numbered per contractor (Q-0001, ...) and reserve the id in
@@ -291,6 +365,9 @@ async function createApproval(request) {
         clientName: clean(body.clientName, 120),
         price: amounts ? money(amounts.totalCents, amounts.symbol) : clean(body.price, 60),
         ...(amounts ? { amounts } : {}),
+        ...(addons.length ? { addons } : {}),
+        ...(deposit ? { deposit } : {}),
+        ...(deposit && details.etransfer ? { etransfer: details.etransfer } : {}),
         ...(mode === 'New Scope' ? { quoteNumber: replacing?.record.quoteNumber || `Q-${String(index.quoteNumber).padStart(4, '0')}`, validUntil } : {}),
         ...(replacing ? { revision: (replacing.record.revision || 1) + 1, replaces: replacing.record.id } : {}),
         ...(details.taxNumber ? { taxNumber: details.taxNumber } : {}),
@@ -300,11 +377,11 @@ async function createApproval(request) {
         clientPhone: clean(body.clientPhone, 40),
         timeline: clean(body.timeline, 120),
         paymentSplit: clean(body.paymentSplit, 120),
-        contract: body.contract && typeof body.contract === 'object' ? {
+        contract: jobContract || (body.contract && typeof body.contract === 'object' ? {
             original: clean(body.contract.original, 60),
             change: clean(body.contract.change, 60),
             total: clean(body.contract.total, 60),
-        } : null,
+        } : null),
         contractor: clean(body.contractor, 400),
         document,
         documentHash: fingerprint(document),
@@ -356,7 +433,9 @@ async function listMine(request) {
             createdAt: record.createdAt,
             revision: record.revision || 1,
             replacedBy: record.replacedBy || null,
-            approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt } : null,
+            views: record.views ? { first: record.views.first, last: record.views.last, count: record.views.count } : null,
+            questions: (record.questions || []).slice(-3),
+            approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt, addons: record.approval.addons || [] } : null,
             url: new URL(`/approve/${record.id}`, request.url).href,
         })),
     });
@@ -379,7 +458,11 @@ async function certificate(id, request) {
                 consentText: record.approval.consentText,
                 documentHash: record.approval.documentHash,
                 clientEmail: record.approval.clientEmail || null,
+                addons: record.approval.addons || [],
             } : null,
+            quotedAmounts: record.quotedAmounts || null,
+            views: record.views || null,
+            questions: record.questions || [],
         },
     });
 }
@@ -443,15 +526,38 @@ async function approve(id, request, context) {
         if (body.documentHash && body.documentHash !== record.documentHash) {
             return json({ error: 'This document changed. Reload the page and review it again.' }, 409);
         }
+        const offered = record.addons || [];
+        const picked = Array.isArray(body.addons) ? body.addons.filter(x => typeof x === 'string' && ADDON_ID.test(x)) : [];
+        if (picked.some(x => !offered.some(a => a.id === x))) {
+            return json({ error: 'This quote changed. Reload the page and review it again.' }, 409);
+        }
+        const chosen = offered.filter(a => picked.includes(a.id));
+        if (chosen.length && record.amounts) {
+            // The signed total is the quote plus what the client ticked.
+            record.quotedAmounts = record.amounts;
+            record.amounts = amountsWithAddons(record.amounts, chosen);
+            record.price = money(record.amounts.totalCents, record.amounts.symbol);
+            const originalCents = record.contract ? toCents(record.contract.original) : null;
+            if (originalCents !== null) {
+                record.contract = {
+                    ...record.contract,
+                    change: (record.amounts.totalCents < 0 ? '' : '+') + money(record.amounts.totalCents, record.amounts.symbol),
+                    total: money(originalCents + record.amounts.totalCents, record.amounts.symbol),
+                };
+            }
+        }
         record.status = 'approved';
         record.approval = {
             name,
             approvedAt: new Date().toISOString(),
             ip: request.headers.get('x-nf-client-connection-ip') || context?.ip || '',
             userAgent: clean(request.headers.get('user-agent'), 300),
-            consentText: 'I have read this document, agree to it, and agree to sign it electronically.',
+            consentText: offered.length
+                ? 'I have read this document, agree to it with the optional add-ons I ticked, and agree to sign it electronically.'
+                : 'I have read this document, agree to it, and agree to sign it electronically.',
             documentHash: record.documentHash,
             clientEmail: clientEmail || null,
+            ...(offered.length ? { addons: chosen.map(({ id, description, amountCents }) => ({ id, description, amountCents })) } : {}),
         };
         const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
         if (result.modified) {
@@ -467,11 +573,74 @@ async function approve(id, request, context) {
     return json({ error: 'Could not save your approval. Please try again.' }, 503);
 }
 
+// The client opened the signing page. The contractor's own visits (signed
+// in on this site) don't count. The first open sends the contractor an email.
+async function viewed(id, request, context) {
+    const limit = await hit('approval-view', clientIp(request, context), LIMITS.approvalView);
+    if (!limit.allowed) return json({ ok: true });
+    const user = await getVerifiedUser(request).catch(() => null);
+    const store = approvals();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const existing = await store.getWithMetadata(id, { type: 'json' });
+        if (!existing) return json({ error: 'This approval link was not found.' }, 404);
+        const record = existing.data;
+        if (user && normalizeEmail(user.email) === normalizeEmail(record.owner)) return json({ ok: true, owner: true });
+        if (record.status !== 'pending') return json({ ok: true });
+        const now = new Date().toISOString();
+        const first = !record.views;
+        record.views = { first: record.views?.first || now, last: now, count: (record.views?.count || 0) + 1 };
+        const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
+        if (result.modified) {
+            if (first) {
+                const viewUrl = new URL(`/approve/${id}`, request.url).href;
+                const notifications = Promise.all([sendOpenedAlert(record, viewUrl), track('approval_viewed')]);
+                if (typeof context?.waitUntil === 'function') context.waitUntil(notifications);
+                else await notifications;
+            }
+            return json({ ok: true });
+        }
+    }
+    return json({ ok: true });
+}
+
+// "Ask a question" on the signing page: saved on the quote and emailed to the
+// contractor, who answers the client directly.
+async function question(id, request, context) {
+    const limit = await hit('approval-question', clientIp(request, context), LIMITS.approvalQuestion);
+    if (!limit.allowed) return tooMany(limit.retryAfter, 'You have sent several questions already. Please wait a little, or contact your contractor directly.');
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+    const message = clean(body.message, 1000);
+    const name = clean(body.name, 120);
+    const contact = clean(body.contact, 254);
+    if (message.length < 3) return json({ error: 'Type your question first.' }, 400);
+    const store = approvals();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+        const existing = await store.getWithMetadata(id, { type: 'json' });
+        if (!existing) return json({ error: 'This approval link was not found.' }, 404);
+        const record = existing.data;
+        if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn. Contact your contractor directly.' }, 410);
+        const entry = { name, contact, message, at: new Date().toISOString() };
+        record.questions = [...(record.questions || []), entry].slice(-20);
+        const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
+        if (result.modified) {
+            const viewUrl = new URL(`/approve/${id}`, request.url).href;
+            const notifications = Promise.all([sendQuestionAlert(record, entry, viewUrl), track('approval_question')]);
+            if (typeof context?.waitUntil === 'function') context.waitUntil(notifications);
+            else await notifications;
+            return json({ ok: true });
+        }
+    }
+    return json({ error: 'Could not send your question. Please try again.' }, 503);
+}
+
 export default async (request, context) => {
     const id = context?.params?.id;
     const pathname = new URL(request.url).pathname;
     const isApprove = pathname.endsWith('/approve');
     const isCertificate = pathname.endsWith('/certificate');
+    const isViewed = pathname.endsWith('/viewed');
+    const isQuestion = pathname.endsWith('/question');
     const isEdit = pathname.endsWith('/edit');
     try {
         if (!id) {
@@ -483,6 +652,10 @@ export default async (request, context) => {
         if (isCertificate) {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
             return await certificate(id, request);
+        }
+        if (isViewed || isQuestion) {
+            if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+            return isViewed ? await viewed(id, request, context) : await question(id, request, context);
         }
         if (isEdit) {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
@@ -500,4 +673,4 @@ export default async (request, context) => {
     }
 };
 
-export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit'] };
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question'] };

@@ -828,6 +828,20 @@
         .q-pill.mine { background: #DCFCE7; color: #065F46; }
         .q-pill.missed { background: var(--accent-soft); color: var(--accent); }
         .q-locked .q-desc { color: var(--text-muted); }
+        .q-opt { font-size: 10.5px; font-weight: 700; padding: 1px 8px; margin: 4px 6px 0; border-radius: 99px; border: 1px dashed var(--border-color); background: none; color: var(--text-secondary); cursor: pointer; }
+        .q-row[data-opt="true"] .q-opt { border-style: solid; border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+        .q-row[data-opt="true"] .q-amt { color: var(--text-secondary); }
+        .q-row[data-opt="true"] .q-amt::before { content: '+'; }
+        .q-row[data-on="false"] .q-opt { display: none; }
+        .q-totals .opt-line { color: var(--text-secondary); font-size: 13px; }
+        .co-addon { display: grid; grid-template-columns: minmax(0,1fr) 110px 26px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--bg-subtle); }
+        .co-addon .co-desc { padding: 5px 6px; border-radius: 7px; border: 1px solid var(--border-color); outline: none; color: var(--text-primary); word-break: break-word; }
+        .co-addon input { width: 100%; padding: 5px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-primary); font-family: 'JetBrains Mono', ui-monospace, monospace; text-align: right; }
+        .co-addon button { border: 0; background: none; color: var(--text-muted); font-size: 18px; cursor: pointer; }
+        .pay-info { text-transform: none; letter-spacing: normal; font-weight: 500; display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface); border: 1px solid var(--border-color); font-size: 13px; color: var(--text-primary); cursor: pointer; }
+        .pay-info input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--accent); flex-shrink: 0; }
+        .pay-info b { font-weight: 700; }
+        .pay-info small { text-transform: none; letter-spacing: normal; display: block; color: var(--text-secondary); font-size: 11.5px; margin-top: 2px; }
         .q-totals { margin: 14px 0 0 auto; width: min(340px, 100%); font-size: 14px; }
         .q-totals > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; }
         .q-totals .grand { border-top: 2px solid var(--text-primary); margin-top: 4px; padding-top: 9px; font-weight: 800; font-size: 19px; }
@@ -901,7 +915,8 @@
                 display: none !important;
             }
             #generatedContent > div.q-section { break-inside: auto; page-break-inside: auto; }
-            .q-row[data-on="false"], .q-sec[data-empty="true"], .q-c, .q-del, .q-tags, .q-add, .q-hint { display: none !important; }
+            .q-row[data-on="false"], .q-sec[data-empty="true"], .q-c, .q-del, .q-tags, .q-add, .q-hint, .q-opt, .co-addon button, .co-addon-add { display: none !important; }
+            .q-row[data-opt="true"] .q-opt { display: inline-block !important; border: 0 !important; background: none !important; padding: 0 !important; color: #2E3239 !important; }
             /* Print in dark ink whatever theme the screen uses. */
             html, html.dark {
                 --bg-canvas: #FFFFFF; --bg-surface: #FFFFFF; --bg-subtle: #F1EFEA; --border-color: #CFCBC4; --border-strong: #A8A49C;
@@ -1155,6 +1170,11 @@
                             <label for="profilePayNote" class="mb-1">How clients pay you</label>
                             <textarea id="profilePayNote" rows="2" maxlength="600" placeholder="e.g. E-transfer to pay@yourcompany.com, or cheque to Apex Electric" class="input-field py-2.5 text-sm resize-none"></textarea>
                             <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Printed on every invoice and in payment reminders.</p>
+                        </div>
+                        <div>
+                            <label for="profileEtransfer" class="mb-1">Interac e-Transfer email for deposits</label>
+                            <input type="email" id="profileEtransfer" placeholder="e.g. pay@yourcompany.com" maxlength="254" autocomplete="off" class="input-field py-2.5 text-sm">
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">When your payment terms start with an upfront %, the signing page shows the deposit and tells your client to e-Transfer it here. Clients pay you directly.</p>
                         </div>
                         <div>
                             <p class="field-label mb-1">Logo</p>
@@ -1686,6 +1706,10 @@
                         </div>
                     </div>
 
+                        <label id="payInfoRow" class="pay-info no-print mx-4 md:mx-5 mt-6" hidden>
+                            <input type="checkbox" id="includePayInfo" checked onchange="payInfoChanged(this)">
+                            <span><b id="payInfoTitle">Include deposit &amp; payment info</b><small id="payInfoNote"></small></span>
+                        </label>
                     <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 p-4 md:p-5 action-fade-bar pt-10 no-print">
                         <button type="button" id="sendApprovalBtn" onclick="sendForApproval()" class="sheen w-full dropbox-blue rounded-[16px] font-bold py-4 px-4 mb-3 flex items-center justify-center gap-2.5 text-base cursor-pointer">
                             <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><span id="sendApprovalLabel">Send for signature</span>
@@ -2536,7 +2560,7 @@
         }
 
         const CONTRACTOR_PROFILE_KEY = 'scopeShieldContractorProfile';
-        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileLogo'];
+        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileEtransfer', 'profileLogo'];
 
         function getContractorProfile() {
             try {
@@ -2735,6 +2759,7 @@
             localStorage.setItem(CONTRACTOR_PROFILE_KEY, JSON.stringify(profile));
             triggerHaptic(10);
             if (typeof syncChangeOrderTax === 'function') syncChangeOrderTax();
+            try { syncPayInfoRow(); } catch {}
             if (currentAccess.signedIn) {
                 putAccount({ profile })
                     .then(() => showToast('Business profile saved to your account', 'success'))
@@ -2848,6 +2873,7 @@
             document.querySelectorAll('[data-set-mode]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.setMode === mode)));
             const split = document.getElementById('payment_split')?.value;
             document.querySelectorAll('[data-split]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.split === split)));
+            try { syncPayInfoRow(); } catch {}
             const originalField = document.getElementById('originalContractField');
             if (originalField) originalField.hidden = !isChange;
             const priceLabel = document.getElementById('priceLabel');
@@ -3734,13 +3760,14 @@
 
         function quoteRowHtml(item, { locked = false } = {}) {
             const on = item.on !== false;
+            const opt = Boolean(item.optional);
             const unit = QUOTE_UNITS.includes(item.unit) ? item.unit : 'each';
             const isPct = unit === '%';
             const tags = locked ? '' : `<div class="q-tags">${item.src === 'mine' ? '<span class="q-pill mine">your rate</span>' : (isPct || !(item.rate > 0) ? '' : '<span class="q-pill ai">check rate</span>')}${item.often_missed ? '<span class="q-pill missed">often missed</span>' : ''}</div>`;
             return `
-                <div class="q-row" data-on="${on}" data-missed="${Boolean(item.often_missed)}" data-src="${item.src === 'mine' ? 'mine' : 'ai'}">
+                <div class="q-row" data-on="${on}" data-opt="${opt}" data-missed="${Boolean(item.often_missed)}" data-src="${item.src === 'mine' ? 'mine' : 'ai'}">
                     <span class="q-c"><input type="checkbox" ${on ? 'checked' : ''} onchange="quoteEdited(this)" aria-label="Include this item"></span>
-                    <div class="q-d"><span class="q-desc" contenteditable="true" onblur="quoteEdited(this)" role="textbox" aria-label="Description">${escapeHtml(item.description)}</span>${tags}</div>
+                    <div class="q-d"><span class="q-desc" contenteditable="true" onblur="quoteEdited(this)" role="textbox" aria-label="Description">${escapeHtml(item.description)}</span>${tags}${locked || isPct ? '' : `<button type="button" class="q-opt" onclick="quoteToggleOptional(this)" aria-pressed="${opt}" title="An optional add-on is left out of the total. Your client can tick it when signing.">${opt ? 'Optional add-on' : 'Make optional'}</button>`}</div>
                     <div class="q-nums">
                         <input class="q-f q-num q-qty" value="${item.qty}" inputmode="decimal" onchange="quoteEdited(this)" aria-label="Quantity">
                         <input class="q-f q-unit" value="${escapeHtml(unit)}" list="quoteUnits" onchange="quoteEdited(this)" aria-label="Unit">
@@ -3800,6 +3827,7 @@
                         <div><span class="text-[var(--text-secondary)]">Subtotal</span><span id="quoteSubtotal" class="font-mono-num"></span></div>
                         <div><span class="text-[var(--text-secondary)]">${taxSelect}</span><span id="quoteTaxAmount" class="font-mono-num"></span></div>
                         <div class="grand"><span>Total</span><span id="quoteTotal" class="font-mono-num"></span></div>
+                        <div id="quoteOptLine" class="opt-line" hidden><span id="quoteOptLabel"></span><span id="quoteOptAmount" class="font-mono-num"></span></div>
                     </div>`;
             const hint = locked ? '' : `
                     <div class="q-hint no-print"><span aria-hidden="true">✨</span><span><b>${items.length} items suggested from your notes.</b> Untick what you're not doing and tap any text or number to change it. <span class="q-pill ai">check rate</span> is an AI ballpark; prices you change are remembered on this device as <span class="q-pill mine">your rate</span>${mine ? ` (${mine} used here)` : ''}.${hasProvince ? '' : ' Set your province in Tools, Business profile, to add tax automatically.'}</span></div>`;
@@ -3826,6 +3854,7 @@
         function readQuoteRow(row) {
             return {
                 on: row.dataset.on !== 'false',
+                optional: row.dataset.opt === 'true',
                 description: row.querySelector('.q-desc')?.innerText.trim() || '',
                 qty: quoteNum(row.querySelector('.q-qty')?.value),
                 unit: (row.querySelector('.q-unit')?.value || 'each').trim(),
@@ -3838,13 +3867,17 @@
             const rows = quoteRows();
             if (!rows.length) return null;
             const items = rows.map(row => ({ row, ...readQuoteRow(row) }));
-            const base = items.filter(i => i.on && i.unit !== '%').reduce((sum, i) => sum + i.qty * i.rate, 0);
+            // Optional add-ons stay out of the total (and out of a % line's base):
+            // the client adds them when signing.
+            for (const i of items) { i.optional = i.optional && i.unit !== '%'; i.inTotal = i.on && !i.optional; }
+            const base = items.filter(i => i.inTotal && i.unit !== '%').reduce((sum, i) => sum + i.qty * i.rate, 0);
             for (const i of items) i.amount = i.unit === '%' ? base * i.qty / 100 : i.qty * i.rate;
-            const subtotal = items.filter(i => i.on).reduce((sum, i) => sum + i.amount, 0);
+            const subtotal = items.filter(i => i.inTotal).reduce((sum, i) => sum + i.amount, 0);
+            const addons = items.filter(i => i.on && i.optional && i.amount > 0);
             const taxEl = document.getElementById('quoteTax');
             const taxRate = Number(taxEl?.value) || 0;
             const tax = Math.round(subtotal * taxRate * 100) / 100;
-            return { items, subtotal, taxRate, taxLabel: taxEl?.selectedOptions?.[0]?.text || 'No tax', tax, total: subtotal + tax };
+            return { items, addons, subtotal, taxRate, taxLabel: taxEl?.selectedOptions?.[0]?.text || 'No tax', tax, total: subtotal + tax };
         }
 
         function paymentScheduleFor(total) {
@@ -3950,7 +3983,8 @@
                 let shown = 0;
                 for (let el = sec.nextElementSibling; el && !el.classList.contains('q-sec'); el = el.nextElementSibling) {
                     const found = q.items.find(i => i.row === el);
-                    if (found?.on) { sum += found.amount; shown++; }
+                    if (found?.on) shown++;
+                    if (found?.inTotal) sum += found.amount;
                 }
                 // A heading with every item unticked is left off the printed quote.
                 sec.dataset.empty = shown ? 'false' : 'true';
@@ -3958,7 +3992,13 @@
                 if (out) out.textContent = quoteMoney(sum);
             });
             const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-            set('quoteCount', String(q.items.filter(i => i.on).length));
+            set('quoteCount', String(q.items.filter(i => i.inTotal).length));
+            const optLine = document.getElementById('quoteOptLine');
+            if (optLine) {
+                optLine.hidden = !q.addons.length;
+                set('quoteOptAmount', quoteMoney(q.addons.reduce((sum, i) => sum + i.amount, 0)));
+                set('quoteOptLabel', `${q.addons.length} optional add-on${q.addons.length === 1 ? '' : 's'}, not in total`);
+            }
             set('quoteSubtotal', quoteMoney(q.subtotal));
             set('quoteTaxAmount', quoteMoney(q.tax));
             set('quoteTotal', quoteMoney(q.total));
@@ -3994,6 +4034,25 @@
                     tags?.querySelector('.q-pill.ai')?.remove();
                     if (tags && !tags.querySelector('.q-pill.mine')) tags.insertAdjacentHTML('afterbegin', '<span class="q-pill mine">your rate</span>');
                 }
+            }
+            recalcQuote();
+            syncSavedScope();
+        };
+
+        // An optional add-on is priced on the quote but left out of the total;
+        // the client ticks it on the signing page if they want it.
+        window.quoteToggleOptional = (btn) => {
+            if (!isUnlocked()) return;
+            const row = btn.closest('.q-row');
+            if (!row) return;
+            const opt = row.dataset.opt !== 'true';
+            row.dataset.opt = String(opt);
+            btn.setAttribute('aria-pressed', String(opt));
+            btn.textContent = opt ? 'Optional add-on' : 'Make optional';
+            triggerHaptic(8);
+            if (opt && !localStorage.getItem('scopeShieldOptTip')) {
+                try { localStorage.setItem('scopeShieldOptTip', '1'); } catch {}
+                showToast('Left out of the total. Your client can tick it when signing.', 'success');
             }
             recalcQuote();
             syncSavedScope();
@@ -4100,7 +4159,7 @@
             for (const el of document.querySelectorAll('#quoteItems .q-sec, #quoteItems .q-row:not([data-locked])')) {
                 if (el.classList.contains('q-sec')) { section = el.querySelector('span')?.textContent.trim(); continue; }
                 const i = q.items.find(x => x.row === el);
-                if (!i?.on) continue;
+                if (!i?.inTotal) continue;
                 if (section) { text += `\n${section}\n`; section = null; }
                 const qty = i.unit === '%' ? `${i.qty}%` : `${i.qty} ${i.unit} × ${quoteMoney(i.rate)}`;
                 text += `• ${i.description}: ${qty} = ${quoteMoney(i.amount)}\n`;
@@ -4108,6 +4167,11 @@
             text += `\nSubtotal: ${quoteMoney(q.subtotal)}\n`;
             if (q.taxRate > 0) text += `${q.taxLabel}: ${quoteMoney(q.tax)}\n`;
             text += `TOTAL (CAD): ${quoteMoney(q.total)}\n`;
+            if (q.addons.length) {
+                text += `\nOPTIONAL ADD-ONS (not included in the total above; add any when you approve)\n`;
+                for (const i of q.addons) text += `• ${i.description}: ${i.qty} ${i.unit} × ${quoteMoney(i.rate)} = ${quoteMoney(i.amount)} + tax\n`;
+                text += `Payment amounts follow the final total, including any add-ons chosen.\n`;
+            }
             text += `Valid for ${Number(getContractorProfile().profileValidDays) || 30} days.\n\n\n`;
             return text;
         }
@@ -4164,6 +4228,15 @@
                         </li>`).join('')}${locked ? lockedRows(hidden.deliverables) : ''}
                     </ul>
                 </div>
+                ${!locked && document.getElementById('mode')?.value === 'Change Order' ? `
+                <div class="border-t pt-6 mt-6 scope-section-reveal" style="animation-delay: 0.07s;">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight">Optional Add-ons</h4>
+                    </div>
+                    <p class="text-sm text-[var(--text-secondary)] mb-2 no-print">Extras priced separately from the change price. Your client can tick any of them when signing; they're added to the signed total.</p>
+                    <div id="list-coaddons"></div>
+                    <button type="button" class="q-add co-addon-add no-print" onclick="addCoAddon()">+ Add optional add-on</button>
+                </div>` : ''}
                 `}
 
                 <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.10s;">
@@ -4223,6 +4296,7 @@
             }
             if (isQuote) recalcQuote();
             updateScopeMetrics();
+            try { syncPayInfoRow(); } catch {}
         }
 
         const BRAND_SIGNOFF = 'Sent with ScopeShield · getscopeshield.app';
@@ -4257,6 +4331,16 @@
             }
 
             if (isQuoteShown()) text += quoteAsText();
+            if (!isQuoteShown()) {
+                const coAddons = optionalAddons();
+                if (coAddons.length) {
+                    text += `OPTIONAL ADD-ONS (not included in the price above; add any when you approve)\n${coAddons.map(a => `• ${a.description}: ${quoteMoney(a.amount)}${coMoney?.rate ? ' + tax' : ''}`).join('\n')}\n\n\n`;
+                }
+            }
+            if (!forApproval) {
+                const total = isQuoteShown() ? computeQuote()?.total : (coMoney ? coMoney.total : parseMoney(document.getElementById('price')?.value));
+                text += payInfoText(total, document.getElementById('price')?.value || '$');
+            }
             text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
             text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
             text += extractList(document.getElementById('list-milestones')?.dataset.auto === 'true' ? "PAYMENT SCHEDULE" : "PAYMENT MILESTONES", "list-milestones", "$");
@@ -4544,6 +4628,7 @@
             if (!panel) return;
             panel.hidden = !activeApproval;
             if (sendBtn) sendBtn.hidden = Boolean(activeApproval);
+            syncPayInfoRow();
             const jobActions = document.getElementById('approvalJobActions');
             const jobId = activeApproval?.status === 'approved' ? (activeApproval.mode === 'Change Order' ? activeApproval.jobId : activeApproval.id) : null;
             if (jobActions) {
@@ -4564,6 +4649,8 @@
                     ? (activeApproval.emailedTo
                         ? `We emailed ${activeApproval.emailedTo} that it changed, with the list of changes. You can text them too. The changes also show at the top of the page, and their old link opens this version.`
                         : 'Updated version ready. Text it to your client so they know it changed. The message lists the changes, and they also show at the top of the page. Their old link opens this version too. Add their email next time and we will email them updates automatically.')
+                : activeApproval.views?.last
+                    ? `${openedText(activeApproval)}. Your client is looking at it: a quick call or text now often gets it signed.`
                     : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
         }
 
@@ -4614,6 +4701,75 @@
             } catch {}
         }
 
+        // Optional add-ons on a change order: priced extras outside the change
+        // price that the client can tick when signing.
+        window.addCoAddon = () => {
+            if (!isUnlocked()) return;
+            const list = document.getElementById('list-coaddons');
+            if (!list) return;
+            list.insertAdjacentHTML('beforeend', `<div class="co-addon"><span class="co-desc" contenteditable="true" role="textbox" aria-label="Add-on description" onblur="syncSavedScope()">Optional extra</span><input class="co-amt" inputmode="decimal" placeholder="$0" aria-label="Add-on price before tax" onchange="this.setAttribute('value', this.value); syncSavedScope()"><button type="button" onclick="this.parentElement.remove(); syncSavedScope()" aria-label="Remove add-on">×</button></div>`);
+            const desc = list.lastElementChild.querySelector('.co-desc');
+            desc.focus();
+            try { document.getSelection()?.selectAllChildren(desc); } catch {}
+            syncSavedScope();
+        };
+
+        // Add-ons offered on this document: quote lines marked optional, or a
+        // change order's add-on rows. Amounts are before tax.
+        function optionalAddons() {
+            if (isQuoteShown()) return (computeQuote()?.addons || []).map(i => ({ description: i.description, amount: i.amount, detail: `${i.qty} ${i.unit} × ${quoteMoney(i.rate)}` }));
+            return Array.from(document.querySelectorAll('#list-coaddons .co-addon')).map(row => ({
+                description: row.querySelector('.co-desc')?.innerText.trim() || '',
+                amount: parseMoney(row.querySelector('.co-amt')?.value) || 0,
+            })).filter(a => a.description && a.amount > 0);
+        }
+
+        // "Include deposit & payment info": the contractor decides whether the
+        // deposit and their e-Transfer email go to the client with this document.
+        const PAY_INFO_KEY = 'scopeShieldIncludePayInfo';
+        function includePayInfo() {
+            const box = document.getElementById('includePayInfo');
+            return Boolean(box && !document.getElementById('payInfoRow')?.hidden && box.checked);
+        }
+        window.payInfoChanged = (box) => {
+            try { localStorage.setItem(PAY_INFO_KEY, box.checked ? '1' : '0'); } catch {}
+            triggerHaptic(6);
+        };
+        function syncPayInfoRow() {
+            const row = document.getElementById('payInfoRow');
+            const box = document.getElementById('includePayInfo');
+            if (!row || !box) return;
+            const pct = depositPercent();
+            const email = (getContractorProfile().profileEtransfer || '').trim();
+            row.hidden = !pct || !isUnlocked() || Boolean(activeApproval);
+            if (row.hidden) return;
+            try { box.checked = localStorage.getItem(PAY_INFO_KEY) !== '0'; } catch {}
+            const isChange = document.getElementById('mode')?.value === 'Change Order';
+            document.getElementById('payInfoTitle').textContent = `Include ${pct === 100 ? 'payment' : `${pct}% deposit`} & payment info`;
+            document.getElementById('payInfoNote').textContent = email
+                ? `Your client sees the amount due on signing and how to e-Transfer it to ${email}.`
+                : `Your client sees the amount due on signing. Add your e-Transfer email in Tools, Business profile, to show where to send it.`;
+            row.title = isChange ? 'Change order payment' : 'Quote deposit';
+        }
+
+        function payInfoText(total, like) {
+            const pct = depositPercent();
+            if (!pct || !includePayInfo() || !(total > 0)) return '';
+            const email = (getContractorProfile().profileEtransfer || '').trim();
+            const amount = formatMoney(Math.round(total * pct) / 100, like);
+            return `${pct === 100 ? 'PAYMENT DUE ON APPROVAL' : 'DEPOSIT DUE ON APPROVAL'}\n${amount} (${pct}% of the total)${email ? ` by Interac e-Transfer to ${email}` : ''}\n\n\n`;
+        }
+
+        // The share paid up front, from the payment terms ("50% Upfront / ...").
+        // Shown to the client as the deposit due on signing, with the
+        // contractor's e-Transfer email when they've set one.
+        function depositPercent() {
+            const split = document.getElementById('payment_split')?.value || '';
+            const m = /^\s*(\d+(?:\.\d+)?)%\s*upfront/i.exec(split);
+            const pct = m ? Number(m[1]) : 0;
+            return pct > 0 && pct <= 100 ? pct : 0;
+        }
+
         window.sendForApproval = async () => {
             if (!isUnlocked()) return;
             askToNotifyOnSign();
@@ -4647,6 +4803,8 @@
                         clientEmail,
                         clientPhone,
                         amounts,
+                        addons: optionalAddons().map(a => ({ description: a.description, amount: quoteMoney(a.amount) })),
+                        deposit: depositPercent() && includePayInfo() ? { percent: depositPercent() } : undefined,
                         photos: readPhotos().map(p => p.id),
                         price: documentPrice(),
                         timeline: document.getElementById('timeline')?.value || '',
@@ -4719,8 +4877,14 @@
                     showToast(`${match.approval?.name || 'Your client'} signed it`, 'success');
                     notifySigned(match.approval?.name);
                     if (typeof fetchJobs === 'function') fetchJobs(true);
-                } else if (manual) {
-                    showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
+                } else {
+                    if (match?.views?.last && !activeApproval.views?.last) showToast('Your client just opened it', 'success');
+                    if (match?.questions?.length > (activeApproval.questions || 0)) showToast('Your client asked a question. Check your email or Jobs.', 'success');
+                    if (match) {
+                        activeApproval = { ...activeApproval, views: match.views || null, questions: match.questions?.length || 0 };
+                        sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
+                    }
+                    if (manual) showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
                 }
                 renderApprovalPanel();
             } catch {}
@@ -4766,8 +4930,10 @@
                         : a.expired ? ['Expired', 'color: var(--text-secondary); background: var(--bg-subtle);']
                         : a.status === 'withdrawn' ? [a.replacedBy ? 'Replaced' : 'Withdrawn', 'color: var(--text-secondary); background: var(--bg-subtle);']
                         : [daysSince(a.createdAt) >= 2 ? `Unsigned ${daysSince(a.createdAt)}d` : 'Waiting', 'color: var(--accent); background: var(--accent-soft);'];
+                    const seen = waiting ? ` · ${escapeHtml(openedText(a))}` : '';
+                    const asked = a.questions?.length ? `<span class="text-xs font-semibold block truncate" style="color: var(--accent)">Asked: “${escapeHtml(a.questions[a.questions.length - 1].message)}”</span>` : '';
                     return `<li class="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-color)]">
-                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}</span></a>
+                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}${seen}</span>${asked}</a>
                         ${signed ? `<a href="/certificate#${escapeHtml(a.id)}" target="_blank" rel="noopener" class="text-[11px] font-bold underline dropbox-text">Certificate</a>` : nudge}
                         <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${badge[1]}">${badge[0]}</span>
                     </li>`;
@@ -4917,8 +5083,17 @@
                 const link = { id: job.id, name: jobName(job), contractTotal: job.contractTotal };
                 localStorage.setItem(LINKED_JOB_KEY, JSON.stringify(link));
                 document.getElementById('mode').value = 'Change Order';
-                const client = document.getElementById('client_name');
-                if (client && job.clientName) client.value = job.clientName;
+                // Carry the signed quote's details over so the change order
+                // matches it: client, contact details, tax and payment terms.
+                const fill = (id, value) => { const el = document.getElementById(id); if (el && value) el.value = value; };
+                fill('client_name', job.clientName);
+                fill('client_email', job.clientEmail);
+                fill('client_phone', job.clientPhone);
+                const tax = document.getElementById('co_tax');
+                const taxOption = tax && Array.from(tax.options).find(o => o.text === (job.originalTaxLabel || 'No tax'));
+                if (taxOption && (job.originalTaxLabel || job.originalCents)) { tax.value = taxOption.value; tax.dataset.touched = '1'; }
+                const split = document.getElementById('payment_split');
+                if (split && Array.from(split.options).some(o => o.value === job.paymentSplit)) split.value = job.paymentSplit;
                 const original = document.getElementById('original_contract');
                 if (original) original.value = job.contractTotal;
             }
@@ -5113,6 +5288,27 @@
             renderFollowUps();
         }
 
+        // "Opened 2h ago" / "Not opened yet" for a quote waiting on the client.
+        function openedText(a) {
+            if (!a.views?.last) return 'Not opened yet';
+            const mins = Math.max(0, Math.round((Date.now() - new Date(a.views.last).getTime()) / 60000));
+            const ago = mins < 60 ? `${Math.max(1, mins)}m ago` : mins < 2880 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
+            return `Opened ${ago}${a.views.count > 1 ? ` (${a.views.count} times)` : ''}`;
+        }
+
+        function questionReply(a) {
+            const q = a.questions[a.questions.length - 1];
+            const contact = String(q.contact || '');
+            const email = /@/.test(contact) ? contact : (a.clientEmail || '');
+            const phone = /\d{3}/.test(contact) && !/@/.test(contact) ? contact : (a.clientPhone || '');
+            const first = firstName(q.name || a.clientName);
+            return {
+                email, phone,
+                subject: `Re: your question about the ${a.mode === 'Change Order' ? 'change order' : 'quote'}${a.quoteNumber ? ' ' + a.quoteNumber : ''}`,
+                body: `Hi${first ? ' ' + first : ''}, thanks for your question: "${q.message}"\n\n`,
+            };
+        }
+
         function approvalReminder(a) {
             const what = a.mode === 'Change Order' ? 'change order' : 'quote';
             const ref = a.quoteNumber ? ` ${a.quoteNumber}` : '';
@@ -5147,10 +5343,16 @@
             for (const a of followUpCache.approvals || []) {
                 if (a.status !== 'pending') continue;
                 const kind = a.mode === 'Change Order' ? `Change order${a.changeOrderNumber ? ' ' + a.changeOrderNumber : ''}` : (a.quoteNumber ? `Quote ${a.quoteNumber}` : 'Quote');
+                // A client's question in the last week goes under "Needs a nudge": answer it.
+                const q = a.questions?.[a.questions.length - 1];
+                if (q && !a.expired && daysSince(q.at) <= 7) {
+                    followUpItems['q' + a.id] = questionReply(a);
+                    rows.push({ key: 'q' + a.id, title: `Question · ${q.name || a.clientName || 'Client'}`, detail: `“${q.message}” on ${kind}` });
+                }
                 const days = daysSince(a.createdAt);
                 const nudge = !a.expired && days >= 2;
                 if (nudge) followUpItems['a' + a.id] = approvalReminder(a);
-                const state = a.expired ? `Expired ${shortDate(a.validUntil + 'T12:00:00')}` : nudge ? `Not signed after ${days} days` : `Sent ${days ? shortDate(a.createdAt) : 'today'}`;
+                const state = a.expired ? `Expired ${shortDate(a.validUntil + 'T12:00:00')}` : `${nudge ? `Not signed after ${days} days` : `Sent ${days ? shortDate(a.createdAt) : 'today'}`} · ${openedText(a)}`;
                 sent.push({ key: 'a' + a.id, id: a.id, url: a.url, nudge, title: `${kind}${a.revision > 1 ? ' (updated)' : ''} · ${a.clientName || 'Client'}`, detail: `${state}${a.price ? ` · ${a.price}` : ''}` });
             }
             const nudgeCount = sent.filter(row => row.nudge).length;
