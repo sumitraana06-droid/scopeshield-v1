@@ -4970,8 +4970,8 @@
                     if (typeof fetchJobs === 'function') fetchJobs(true);
                 } else {
                     if (match?.views?.last && !activeApproval.views?.last) showToast('Your client just opened it', 'success');
-                    const lastAsked = [...(match?.questions || [])].reverse().find(m => m.from !== 'contractor')?.at || '';
-                    if (lastAsked && lastAsked !== (activeApproval.lastAsked || '') && match.questions.at(-1).from !== 'contractor') showToast('Your client asked a question. Reply from Jobs.', 'success');
+                    const lastAsked = awaitingReply(match || {})?.at || '';
+                    if (lastAsked && lastAsked !== (activeApproval.lastAsked || '')) showToast('Your client asked a question. Reply from Jobs.', 'success');
                     if (match) {
                         activeApproval = { ...activeApproval, views: match.views || null, lastAsked };
                         sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
@@ -5393,7 +5393,8 @@
         // The client's latest message when it still needs an answer (the
         // conversation lives in the question box on the quote itself).
         function awaitingReply(a) {
-            const last = a.questions?.[a.questions.length - 1];
+            // Lines that only record an edit-and-resend don't count.
+            const last = [...(a.questions || [])].reverse().find(m => m.from !== 'update');
             return last && last.from !== 'contractor' ? last : null;
         }
 

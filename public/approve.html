@@ -106,6 +106,8 @@
         .bubble.mine { align-self: flex-end; background: var(--soft); border-color: transparent; border-bottom-left-radius: 16px; border-bottom-right-radius: 6px; }
         .bubble .meta { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; color: var(--text2); }
         .bubble.pending { opacity: .6; }
+        .bubble.update { align-self: stretch; max-width: none; border-radius: 14px; background: transparent; border: 1px dashed var(--accent); font-size: 14px; }
+        .bubble.update .meta { color: var(--accent); }
         .composer { display: flex; gap: 8px; align-items: flex-end; }
         .composer textarea { min-height: 48px; max-height: 160px; resize: none; padding: 12px 14px; }
         .send { flex-shrink: 0; min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font: 700 15px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
@@ -486,6 +488,16 @@
         const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
         thread.textContent = '';
         for (const m of chat.messages) {
+            if (m.from === 'update') {
+                const note = document.createElement('div');
+                note.className = 'bubble update';
+                const meta = document.createElement('span');
+                meta.className = 'meta';
+                meta.textContent = `${chat.owner ? 'You updated it' : `${m.name} updated it`}${m.at ? ' · ' + chatTime(m.at) : ''}`;
+                note.append(meta, document.createTextNode(m.message));
+                thread.append(note);
+                continue;
+            }
             const mine = chat.owner ? m.from === 'contractor' : m.from === 'client';
             const bubble = document.createElement('div');
             bubble.className = 'bubble' + (mine ? ' mine' : '') + (m.pending ? ' pending' : '');
@@ -502,14 +514,15 @@
         const canWrite = chat.open && !a?.expired && !(replyLink && !chat.owner);
         show($('askForm'), canWrite);
         show($('chatSignIn'), chat.open && replyLink && !chat.owner);
+        const conversation = chat.messages.some(m => m.from !== 'update');
         const clientAsked = chat.messages.some(m => m.from === 'client');
         show($('askWho'), !chat.owner && !clientAsked);
         if (chat.owner) {
-            $('chatTitle').textContent = chat.messages.length ? 'Questions from your client' : 'Message your client';
+            $('chatTitle').textContent = conversation ? 'Questions and updates' : 'Message your client';
             $('chatHint').textContent = 'You are signed in as the contractor. Your client sees your reply right here, and we email it to them when they left an email.';
             $('askMessage').placeholder = 'Type your reply';
         } else {
-            $('chatTitle').textContent = chat.messages.length ? 'Your questions' : 'Questions before you sign?';
+            $('chatTitle').textContent = conversation ? 'Questions and updates' : 'Questions before you sign?';
             $('chatHint').textContent = 'Ask your contractor here. Their answer shows up in this box, so you can keep the conversation going until you sign.';
         }
         const closed = chat.loaded && !chat.open && chat.messages.length > 0;

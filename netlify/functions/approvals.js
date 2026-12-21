@@ -391,8 +391,10 @@ async function createApproval(request) {
     const editor = editorSnapshot(body.editor);
     if (editor) record.editor = editor;
     if (replacing) record.changes = changesBetween(replacing.record, record);
-    // The conversation about the quote carries over to the new version.
-    if (replacing?.record.questions?.length) record.questions = replacing.record.questions;
+    // The conversation about the quote carries over to the new version, with
+    // a line in it saying what this update changed, so both sides can follow
+    // the questions and the edits in one place.
+    if (replacing) record.questions = [...(replacing.record.questions || []), updateEntry(record, createdAt)].slice(-MAX_MESSAGES);
 
     if (replacing) {
         // Retire the old version first, only if it is still unsigned. If the
@@ -616,11 +618,26 @@ const firstWord = name => String(name || '').trim().split(/[\s—-]/)[0] || '';
 
 function threadView(record) {
     return (record.questions || []).map(m => ({
-        from: m.from === 'contractor' ? 'contractor' : 'client',
-        name: m.from === 'contractor' ? businessName(record) : (m.name || record.clientName || 'Client'),
+        from: ['contractor', 'update'].includes(m.from) ? m.from : 'client',
+        name: m.from === 'update' ? businessName(record) : m.from === 'contractor' ? businessName(record) : (m.name || record.clientName || 'Client'),
         message: m.message,
         at: m.at,
     }));
+}
+
+// The line an edit-and-resend adds to the conversation.
+export function updateEntry(record, at) {
+    const c = record.changes || {};
+    const kind = documentKind(record);
+    const lines = [`Updated ${kind} sent (version ${record.revision || 2}). The earlier version can no longer be signed.`];
+    for (const f of c.facts || []) lines.push(`${f.label}: ${f.from || '—'} → ${f.to || '—'}`);
+    const strip = line => line.replace(/^[•→✕$]\s*/, '');
+    for (const line of (c.added || []).slice(0, 5)) lines.push(`Added: ${strip(line)}`);
+    for (const line of (c.removed || []).slice(0, 5)) lines.push(`Removed: ${strip(line)}`);
+    const more = Math.max(0, (c.added?.length || 0) - 5) + Math.max(0, (c.removed?.length || 0) - 5);
+    if (more) lines.push(`…and ${more} more line ${more === 1 ? 'change' : 'changes'}, listed at the top of the ${kind}.`);
+    if (c.none) lines.push('Nothing in the document changed. A fresh copy was sent.');
+    return { from: 'update', revision: record.revision || 2, message: lines.join('\n'), at: new Date(at).toISOString() };
 }
 
 const chatOpen = record => record.status === 'pending';
@@ -641,7 +658,7 @@ async function readThread(id, request) {
 // the chat most recently, otherwise the one the quote was sent to.
 function clientReplyEmail(record) {
     for (const m of [...(record.questions || [])].reverse()) {
-        if (m.from === 'contractor') continue;
+        if (m.from === 'contractor' || m.from === 'update') continue;
         const found = EMAIL_IN.exec(m.contact || '');
         if (found && EMAIL_PATTERN.test(found[0])) return found[0].toLowerCase();
     }
@@ -678,7 +695,7 @@ async function postMessage(id, request, context) {
         let emailed = false;
         if (owner) {
             const to = clientReplyEmail(record);
-            const lastClient = [...record.questions].reverse().find(m => m.from !== 'contractor');
+            const lastClient = [...record.questions].reverse().find(m => m.from !== 'contractor' && m.from !== 'update');
             const sending = Promise.all([sendReplyAlert(record, entry, to, viewUrl, firstWord(lastClient?.name || record.clientName)), track('approval_reply')]);
             emailed = Boolean(to);
             if (typeof context?.waitUntil === 'function') context.waitUntil(sending);

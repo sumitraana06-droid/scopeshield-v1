@@ -175,9 +175,19 @@ r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, addo
 assert.equal(r.status, 201, JSON.stringify(r.body));
 const q3 = r.body.id;
 r = await A('GET', `/api/approvals/${q3}/messages`, { id: q3 });
-assert.deepEqual(r.body.messages.map(m => m.from), ['client', 'contractor']); assert.equal(r.body.open, true);
+assert.deepEqual(r.body.messages.map(m => m.from), ['client', 'contractor', 'update']); assert.equal(r.body.open, true);
+const upd = r.body.messages[2];
+assert.match(upd.message, /^Updated quote sent \(version 2\)/); assert.match(upd.message, /Added: \(no paint\)/); assert.equal(upd.name, 'Apex Reno');
+// The update line doesn't count as the client waiting for an answer, and a reply email still finds the client.
+r = await A('POST', `/api/approvals/${q3}/messages`, { id: q3, token: 'tok-pro', body: { message: 'Updated, have a look.' } });
+assert.equal(r.status, 200); assert.equal(r.body.clientEmailed, false);
+// A second resend adds a second update line.
+r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, addons: [], deposit: null, replaces: q3, price: '$9,000.00', amounts: { subtotal: '$8,000.00', taxRate: 0.13, taxLabel: 'HST 13%' }, document: quote.document + '\n(no paint)' } });
+r = await A('GET', `/api/approvals/${r.body.id}/messages`, { id: r.body.id });
+assert.deepEqual(r.body.messages.map(m => m.from), ['client', 'contractor', 'update', 'contractor', 'update']);
+assert.match(r.body.messages.at(-1).message, /version 3[\s\S]*Price: \$11,300\.00 → \$9,040\.00/);
 r = await A('GET', `/api/approvals/${q2}/messages`, { id: q2 }); assert.equal(r.body.open, false);
-console.log('ok: the question box closes once signed or replaced, and a resent quote keeps the conversation');
+console.log('ok: the question box closes once signed or replaced, and a resent quote keeps the conversation with a line saying what changed');
 
 // Change orders on a signed job: client and contract total come from the job,
 // add-ons work the same as on quotes, and the contract total follows them.
