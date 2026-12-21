@@ -21,7 +21,10 @@ export const LIMITS = {
     approvalCreate: { max: 40, windowMs: 60 * 60 * 1000 },
     approvalSign: { max: 20, windowMs: 10 * 60 * 1000 },
     approvalView: { max: 60, windowMs: 10 * 60 * 1000 },
-    approvalQuestion: { max: 5, windowMs: 60 * 60 * 1000 },
+    // The question box is a back-and-forth chat, so a client gets room for a
+    // conversation, and the contractor's replies are counted per account.
+    approvalQuestion: { max: 20, windowMs: 60 * 60 * 1000 },
+    approvalReply: { max: 60, windowMs: 60 * 60 * 1000 },
     invoiceCreate: { max: 40, windowMs: 60 * 60 * 1000 },
     mediaUpload: { max: 60, windowMs: 60 * 60 * 1000 },
 };

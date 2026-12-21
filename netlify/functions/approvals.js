@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getVerifiedUser, normalizeEmail, resolveAccess } from '../lib/entitlements.js';
 import { json } from '../lib/security.js';
 import { LIMITS, clientIp, hit, tooMany } from '../lib/ratelimit.js';
-import { documentKind, sendOpenedAlert, sendQuestionAlert, sendSignedAlert } from '../lib/alerts.js';
+import { businessName, documentKind, sendOpenedAlert, sendQuestionAlert, sendReplyAlert, sendSignedAlert } from '../lib/alerts.js';
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
 import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
@@ -391,6 +391,8 @@ async function createApproval(request) {
     const editor = editorSnapshot(body.editor);
     if (editor) record.editor = editor;
     if (replacing) record.changes = changesBetween(replacing.record, record);
+    // The conversation about the quote carries over to the new version.
+    if (replacing?.record.questions?.length) record.questions = replacing.record.questions;
 
     if (replacing) {
         // Retire the old version first, only if it is still unsigned. If the
@@ -603,35 +605,92 @@ async function viewed(id, request, context) {
     return json({ ok: true });
 }
 
-// "Ask a question" on the signing page: saved on the quote and emailed to the
-// contractor, who answers the client directly.
-async function question(id, request, context) {
-    const limit = await hit('approval-question', clientIp(request, context), LIMITS.approvalQuestion);
-    if (!limit.allowed) return tooMany(limit.retryAfter, 'You have sent several questions already. Please wait a little, or contact your contractor directly.');
+// The question box on the signing page: a small chat between the client and
+// the contractor, saved on the quote, open until it is signed. Who is speaking
+// is decided here: a signed-in owner replies as the contractor, everyone else
+// with the link writes as the client. Phone numbers and emails the client
+// leaves are never sent back to the page.
+const MAX_MESSAGES = 60;
+const EMAIL_IN = /[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}/;
+const firstWord = name => String(name || '').trim().split(/[\s—-]/)[0] || '';
+
+function threadView(record) {
+    return (record.questions || []).map(m => ({
+        from: m.from === 'contractor' ? 'contractor' : 'client',
+        name: m.from === 'contractor' ? businessName(record) : (m.name || record.clientName || 'Client'),
+        message: m.message,
+        at: m.at,
+    }));
+}
+
+const chatOpen = record => record.status === 'pending';
+
+async function isOwner(request, record) {
+    const user = await getVerifiedUser(request).catch(() => null);
+    return Boolean(user && normalizeEmail(user.email) === normalizeEmail(record.owner));
+}
+
+async function readThread(id, request) {
+    const record = await approvals().get(id, { type: 'json' });
+    if (!record) return json({ error: 'This approval link was not found.' }, 404);
+    const owner = await isOwner(request, record);
+    return json({ messages: threadView(record), open: chatOpen(record), status: record.status, owner, ...(owner ? { business: businessName(record) } : {}) });
+}
+
+// Where to email the client a contractor's reply: the email they left in
+// the chat most recently, otherwise the one the quote was sent to.
+function clientReplyEmail(record) {
+    for (const m of [...(record.questions || [])].reverse()) {
+        if (m.from === 'contractor') continue;
+        const found = EMAIL_IN.exec(m.contact || '');
+        if (found && EMAIL_PATTERN.test(found[0])) return found[0].toLowerCase();
+    }
+    return record.clientEmail || '';
+}
+
+async function postMessage(id, request, context) {
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
     const message = clean(body.message, 1000);
-    const name = clean(body.name, 120);
-    const contact = clean(body.contact, 254);
-    if (message.length < 3) return json({ error: 'Type your question first.' }, 400);
     const store = approvals();
+    const first = await store.get(id, { type: 'json' });
+    if (!first) return json({ error: 'This approval link was not found.' }, 404);
+    const owner = await isOwner(request, first);
+    const limit = owner
+        ? await hit('approval-reply', normalizeEmail(first.owner), LIMITS.approvalReply)
+        : await hit('approval-question', clientIp(request, context), LIMITS.approvalQuestion);
+    if (!limit.allowed) return tooMany(limit.retryAfter, owner ? 'You have sent a lot of replies in a short time. Please wait a little.' : 'You have sent several messages already. Please wait a little, or contact your contractor directly.');
+    if (message.length < (owner ? 1 : 3)) return json({ error: owner ? 'Type your reply first.' : 'Type your question first.' }, 400);
     for (let attempt = 0; attempt < 5; attempt += 1) {
         const existing = await store.getWithMetadata(id, { type: 'json' });
         if (!existing) return json({ error: 'This approval link was not found.' }, 404);
         const record = existing.data;
         if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn. Contact your contractor directly.' }, 410);
-        const entry = { name, contact, message, at: new Date().toISOString() };
-        record.questions = [...(record.questions || []), entry].slice(-20);
+        if (record.status === 'approved') return json({ error: 'This was already signed, so the question box is closed. Contact your contractor directly.' }, 409);
+        const at = new Date().toISOString();
+        const entry = owner
+            ? { from: 'contractor', message, at }
+            : { from: 'client', name: clean(body.name, 120), contact: clean(body.contact, 254), message, at };
+        record.questions = [...(record.questions || []), entry].slice(-MAX_MESSAGES);
         const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
-        if (result.modified) {
-            const viewUrl = new URL(`/approve/${id}`, request.url).href;
-            const notifications = Promise.all([sendQuestionAlert(record, entry, viewUrl), track('approval_question')]);
-            if (typeof context?.waitUntil === 'function') context.waitUntil(notifications);
-            else await notifications;
-            return json({ ok: true });
+        if (!result.modified) continue;
+        const viewUrl = new URL(`/approve/${id}`, request.url).href;
+        let emailed = false;
+        if (owner) {
+            const to = clientReplyEmail(record);
+            const lastClient = [...record.questions].reverse().find(m => m.from !== 'contractor');
+            const sending = Promise.all([sendReplyAlert(record, entry, to, viewUrl, firstWord(lastClient?.name || record.clientName)), track('approval_reply')]);
+            emailed = Boolean(to);
+            if (typeof context?.waitUntil === 'function') context.waitUntil(sending);
+            else await sending;
+        } else {
+            const sending = Promise.all([sendQuestionAlert(record, entry, viewUrl), track('approval_question')]);
+            if (typeof context?.waitUntil === 'function') context.waitUntil(sending);
+            else await sending;
         }
+        return json({ ok: true, messages: threadView(record), open: true, ...(owner ? { clientEmailed: emailed } : {}) });
     }
-    return json({ error: 'Could not send your question. Please try again.' }, 503);
+    return json({ error: 'Could not send your message. Please try again.' }, 503);
 }
 
 export default async (request, context) => {
@@ -640,7 +699,8 @@ export default async (request, context) => {
     const isApprove = pathname.endsWith('/approve');
     const isCertificate = pathname.endsWith('/certificate');
     const isViewed = pathname.endsWith('/viewed');
-    const isQuestion = pathname.endsWith('/question');
+    // "/question" is the address older copies of the signing page post to.
+    const isMessages = pathname.endsWith('/messages') || pathname.endsWith('/question');
     const isEdit = pathname.endsWith('/edit');
     try {
         if (!id) {
@@ -653,9 +713,14 @@ export default async (request, context) => {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
             return await certificate(id, request);
         }
-        if (isViewed || isQuestion) {
+        if (isMessages) {
+            if (request.method === 'GET') return await readThread(id, request);
             if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
-            return isViewed ? await viewed(id, request, context) : await question(id, request, context);
+            return await postMessage(id, request, context);
+        }
+        if (isViewed) {
+            if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+            return await viewed(id, request, context);
         }
         if (isEdit) {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
@@ -673,4 +738,4 @@ export default async (request, context) => {
     }
 };
 
-export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question'] };
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question', '/api/approvals/:id/messages'] };

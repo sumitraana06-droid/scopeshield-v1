@@ -99,6 +99,21 @@
         textarea { min-height: 110px; resize: vertical; }
         textarea:focus, input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
         .sent { color: var(--ok); font-weight: 700; font-size: 15px; margin: 12px 0 0; }
+        .chat-hint { margin: 4px 0 12px; font-size: 13px; color: var(--text2); line-height: 1.5; }
+        .thread { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; margin: 0 0 12px; padding: 2px; }
+        .thread:empty { display: none; }
+        .bubble { max-width: 82%; padding: 9px 12px; border-radius: 16px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--subtle); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 6px; }
+        .bubble.mine { align-self: flex-end; background: var(--soft); border-color: transparent; border-bottom-left-radius: 16px; border-bottom-right-radius: 6px; }
+        .bubble .meta { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; color: var(--text2); }
+        .bubble.pending { opacity: .6; }
+        .composer { display: flex; gap: 8px; align-items: flex-end; }
+        .composer textarea { min-height: 48px; max-height: 160px; resize: none; padding: 12px 14px; }
+        .send { flex-shrink: 0; min-height: 48px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font: 700 15px 'Plus Jakarta Sans', sans-serif; cursor: pointer; }
+        .send:disabled { opacity: .5; cursor: not-allowed; }
+        .who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .who input { width: 100%; font: 500 15px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; outline: none; }
+        .who input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+        @media (max-width: 480px) { .who { grid-template-columns: 1fr; } }
         [hidden] { display: none !important; }
         @media (max-width: 480px) { .facts { grid-template-columns: 1fr 1fr; } .card { padding: 20px; } h1 { font-size: 24px; } }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -172,18 +187,22 @@
     </section>
 
     <section id="askCard" class="card no-print" hidden>
-        <button id="askOpen" class="link-btn" type="button" style="margin-top: 0">Have a question first? Ask your contractor</button>
-        <form id="askForm" novalidate hidden>
-            <label class="field" for="askMessage">Your question</label>
-            <textarea id="askMessage" maxlength="1000" placeholder="e.g. Could you start the week of the 12th?"></textarea>
-            <label class="field" for="askName" style="margin-top: 14px">Your name</label>
-            <input id="askName" type="text" autocomplete="name" maxlength="120" placeholder="Full name">
-            <label class="field" for="askContact" style="margin-top: 14px">Phone or email for the answer</label>
-            <input id="askContact" type="text" autocomplete="email" maxlength="254" placeholder="416 555 0100 or you@example.com">
-            <button id="askBtn" class="btn secondary" type="submit">Send question</button>
+        <p class="eyebrow" id="chatTitle">Questions before you sign?</p>
+        <p class="chat-hint" id="chatHint">Ask your contractor here. Their answer shows up in this box, so you can keep the conversation going until you sign.</p>
+        <div id="chatThread" class="thread" aria-live="polite"></div>
+        <form id="askForm" novalidate>
+            <div id="askWho" class="who">
+                <input id="askName" type="text" autocomplete="name" maxlength="120" placeholder="Your name" aria-label="Your name">
+                <input id="askContact" type="text" autocomplete="email" maxlength="254" placeholder="Email for the answer (optional)" aria-label="Email or phone for the answer">
+            </div>
+            <div class="composer">
+                <textarea id="askMessage" maxlength="1000" rows="1" placeholder="Type your question" aria-label="Your message"></textarea>
+                <button id="askBtn" class="send" type="submit">Send</button>
+            </div>
             <p id="askError" class="error" role="alert"></p>
         </form>
-        <p id="askSent" class="sent" hidden>Sent. Your contractor has your question and will get back to you.</p>
+        <p id="chatSignIn" class="small" hidden>To reply as the contractor, open this link on a phone or computer where you are signed in to <a href="/" style="color: inherit">ScopeShield</a>.</p>
+        <p id="chatClosed" class="small" hidden></p>
     </section>
 
     <section id="doneCard" class="card done" hidden>
@@ -417,19 +436,14 @@
         } else {
             show($('signCard'));
         }
-        show($('askCard'), a.status === 'pending');
+        renderChat();
         if ((a.addons || []).length) $('consentText').textContent = 'I have read this document, I agree to it with the optional add-ons I ticked, and I agree to sign it electronically.';
     }
 
     // Tells the contractor the link was opened. Their own visits carry their
     // sign-in and are skipped by the server.
     function markViewed() {
-        const headers = {};
-        try {
-            const token = JSON.parse(localStorage.getItem('gotrue.user') || 'null')?.token?.access_token;
-            if (token) headers.Authorization = `Bearer ${token}`;
-        } catch {}
-        fetch(`/api/approvals/${encodeURIComponent(id)}/viewed`, { method: 'POST', headers, keepalive: true }).catch(() => {});
+        fetch(`/api/approvals/${encodeURIComponent(id)}/viewed`, { method: 'POST', headers: authHeaders(), keepalive: true }).catch(() => {});
     }
 
     document.addEventListener('click', e => {
@@ -438,34 +452,136 @@
         navigator.clipboard?.writeText(btn.dataset.copy).then(() => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); }).catch(() => {});
     });
 
-    $('askOpen').addEventListener('click', () => {
-        show($('askOpen'), false);
-        show($('askForm'));
-        if (!$('askName').value) $('askName').value = $('signerName').value || current?.clientName || '';
-        $('askMessage').focus();
+    // The question box: a small chat with the contractor, open until the
+    // document is signed. The server decides who is speaking: when the
+    // contractor opens their own link while signed in, they reply as the
+    // contractor; everyone else writes as the client.
+    const chat = { messages: [], open: false, owner: false, loaded: false, timer: null };
+
+    function authHeaders() {
+        const headers = {};
+        try {
+            const token = JSON.parse(localStorage.getItem('gotrue.user') || 'null')?.token?.access_token;
+            if (token) headers.Authorization = `Bearer ${token}`;
+        } catch {}
+        return headers;
+    }
+
+    function chatTime(iso) {
+        try {
+            const d = new Date(iso);
+            const today = new Date().toDateString() === d.toDateString();
+            return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        } catch { return ''; }
+    }
+
+    function renderChat() {
+        const card = $('askCard');
+        const a = current;
+        const pending = a && a.status === 'pending' && !a.expired;
+        // Before the conversation loads, show the box on unsigned documents.
+        const visible = chat.loaded ? (chat.open && !a?.expired) || chat.messages.length > 0 : pending;
+        show(card, Boolean(a) && a.status !== 'withdrawn' && visible);
+        const thread = $('chatThread');
+        const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 40;
+        thread.textContent = '';
+        for (const m of chat.messages) {
+            const mine = chat.owner ? m.from === 'contractor' : m.from === 'client';
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble' + (mine ? ' mine' : '') + (m.pending ? ' pending' : '');
+            const meta = document.createElement('span');
+            meta.className = 'meta';
+            meta.textContent = `${mine ? 'You' : m.name}${m.at ? ' · ' + chatTime(m.at) : ''}`;
+            bubble.append(meta, document.createTextNode(m.message));
+            thread.append(bubble);
+        }
+        if (atBottom || chat.justSent) thread.scrollTop = thread.scrollHeight;
+        chat.justSent = false;
+
+        const replyLink = location.hash === '#reply';
+        const canWrite = chat.open && !a?.expired && !(replyLink && !chat.owner);
+        show($('askForm'), canWrite);
+        show($('chatSignIn'), chat.open && replyLink && !chat.owner);
+        const clientAsked = chat.messages.some(m => m.from === 'client');
+        show($('askWho'), !chat.owner && !clientAsked);
+        if (chat.owner) {
+            $('chatTitle').textContent = chat.messages.length ? 'Questions from your client' : 'Message your client';
+            $('chatHint').textContent = 'You are signed in as the contractor. Your client sees your reply right here, and we email it to them when they left an email.';
+            $('askMessage').placeholder = 'Type your reply';
+        } else {
+            $('chatTitle').textContent = chat.messages.length ? 'Your questions' : 'Questions before you sign?';
+            $('chatHint').textContent = 'Ask your contractor here. Their answer shows up in this box, so you can keep the conversation going until you sign.';
+        }
+        const closed = chat.loaded && !chat.open && chat.messages.length > 0;
+        show($('chatHint'), !closed);
+        $('chatClosed').textContent = a?.status === 'approved' ? 'Signed, so this conversation is closed. Contact your contractor directly for anything else.'
+            : a?.expired ? 'This quote expired, so the question box is closed. Contact your contractor directly.' : '';
+        show($('chatClosed'), Boolean(closed || (chat.loaded && a?.expired && chat.messages.length)));
+    }
+
+    async function loadChat() {
+        try {
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/messages`, { headers: authHeaders(), cache: 'no-store' });
+            if (!r.ok) return;
+            const data = await r.json();
+            const changed = !chat.loaded || data.messages.length !== chat.messages.length || data.open !== chat.open || data.owner !== chat.owner;
+            Object.assign(chat, { messages: data.messages || [], open: Boolean(data.open), owner: Boolean(data.owner), loaded: true });
+            // Signed from another device while this page was open: show it.
+            if (current && data.status && data.status !== current.status) { load(); return; }
+            if (changed) renderChat();
+            if (!chat.open) stopChatPolling();
+        } catch {}
+    }
+
+    // While the box is open and the page is on screen, check for new
+    // messages so a reply appears without reloading.
+    function startChatPolling() {
+        stopChatPolling();
+        chat.timer = setInterval(() => { if (document.visibilityState === 'visible') loadChat(); }, 15000);
+    }
+    function stopChatPolling() { clearInterval(chat.timer); chat.timer = null; }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && chat.timer) loadChat(); });
+
+    const grow = el => { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; };
+    $('askMessage').addEventListener('input', e => grow(e.target));
+    $('askMessage').addEventListener('keydown', e => {
+        // Enter sends on a computer; on a phone it adds a new line.
+        if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('askForm').requestSubmit(); }
+    });
+    $('askMessage').addEventListener('focus', () => {
+        if (!chat.owner && !$('askName').value) $('askName').value = $('signerName').value || current?.clientName || '';
     });
 
     $('askForm').addEventListener('submit', async e => {
         e.preventDefault();
         const message = $('askMessage').value.trim();
         $('askError').textContent = '';
-        if (message.length < 3) { $('askError').textContent = 'Type your question first.'; $('askMessage').focus(); return; }
+        if (message.length < (chat.owner ? 1 : 3)) { $('askError').textContent = chat.owner ? 'Type your reply first.' : 'Type your question first.'; $('askMessage').focus(); return; }
         $('askBtn').disabled = true;
-        $('askBtn').textContent = 'Sending…';
+        const name = $('askName').value.trim();
+        chat.messages = [...chat.messages, { from: chat.owner ? 'contractor' : 'client', name, message, at: '', pending: true }];
+        chat.justSent = true;
+        renderChat();
         try {
-            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/question`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message, name: $('askName').value.trim(), contact: $('askContact').value.trim() }),
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/messages`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                body: JSON.stringify({ message, name, contact: $('askContact').value.trim() }),
             });
             const data = await r.json().catch(() => ({}));
-            if (!r.ok) throw new Error(data.error || 'Could not send your question. Please try again.');
-            show($('askForm'), false);
-            show($('askSent'));
+            if (!r.ok) throw new Error(data.error || 'Could not send your message. Please try again.');
+            $('askMessage').value = '';
+            grow($('askMessage'));
+            chat.messages = data.messages || chat.messages.filter(m => !m.pending);
+            chat.justSent = true;
+            renderChat();
+            if (chat.owner) $('askError').textContent = '';
+            startChatPolling();
         } catch (err) {
+            chat.messages = chat.messages.filter(m => !m.pending);
+            renderChat();
             $('askError').textContent = err.message;
         } finally {
             $('askBtn').disabled = false;
-            $('askBtn').textContent = 'Send question';
         }
     });
 
@@ -481,6 +597,9 @@
             }
             render(data.approval);
             if (data.approval.status === 'pending' && !data.approval.expired) markViewed();
+            await loadChat();
+            if (chat.open) startChatPolling();
+            if (location.hash === '#reply' && chat.owner) $('askCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch {
             show($('loading'), false);
             show($('notFound'));
@@ -502,7 +621,8 @@
             });
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error(data.error || 'Could not save your approval. Please try again.');
-            show($('askCard'), false);
+            chat.open = false;
+            stopChatPolling();
             if (navigator.vibrate) navigator.vibrate(18);
             if ($('signerEmail').value.trim()) $('doneNote').textContent = 'Your contractor can see this approval now, and a copy is on its way to your email.';
             render(data.approval);

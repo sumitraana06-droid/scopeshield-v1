@@ -4970,9 +4970,10 @@
                     if (typeof fetchJobs === 'function') fetchJobs(true);
                 } else {
                     if (match?.views?.last && !activeApproval.views?.last) showToast('Your client just opened it', 'success');
-                    if (match?.questions?.length > (activeApproval.questions || 0)) showToast('Your client asked a question. Check your email or Jobs.', 'success');
+                    const lastAsked = [...(match?.questions || [])].reverse().find(m => m.from !== 'contractor')?.at || '';
+                    if (lastAsked && lastAsked !== (activeApproval.lastAsked || '') && match.questions.at(-1).from !== 'contractor') showToast('Your client asked a question. Reply from Jobs.', 'success');
                     if (match) {
-                        activeApproval = { ...activeApproval, views: match.views || null, questions: match.questions?.length || 0 };
+                        activeApproval = { ...activeApproval, views: match.views || null, lastAsked };
                         sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                     }
                     if (manual) showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
@@ -5022,9 +5023,10 @@
                         : a.status === 'withdrawn' ? [a.replacedBy ? 'Replaced' : 'Withdrawn', 'color: var(--text-secondary); background: var(--bg-subtle);']
                         : [daysSince(a.createdAt) >= 2 ? `Unsigned ${daysSince(a.createdAt)}d` : 'Waiting', 'color: var(--accent); background: var(--accent-soft);'];
                     const seen = waiting ? ` · ${escapeHtml(openedText(a))}` : '';
-                    const asked = a.questions?.length ? `<span class="text-xs font-semibold block truncate" style="color: var(--accent)">Asked: “${escapeHtml(a.questions[a.questions.length - 1].message)}”</span>` : '';
+                    const awaiting = waiting && awaitingReply(a);
+                    const asked = awaiting ? `<span class="text-xs font-semibold block truncate" style="color: var(--accent)">Asked: “${escapeHtml(awaiting.message)}” · Tap to reply</span>` : '';
                     return `<li class="flex items-center justify-between gap-3 py-1.5 border-b border-[var(--border-color)]">
-                        <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}${seen}</span>${asked}</a>
+                        <a href="${escapeHtml(a.url + (awaiting ? '#reply' : ''))}" target="_blank" rel="noopener" class="min-w-0 flex-1"><span class="font-semibold block truncate">${who}</span><span class="text-xs text-[var(--text-secondary)]">${ref}${escapeHtml(a.price || '')} · ${when}${seen}</span>${asked}</a>
                         ${signed ? `<a href="/certificate#${escapeHtml(a.id)}" target="_blank" rel="noopener" class="text-[11px] font-bold underline dropbox-text">Certificate</a>` : nudge}
                         <span class="text-[11px] font-bold px-2 py-1 rounded-full" style="${badge[1]}">${badge[0]}</span>
                     </li>`;
@@ -5388,8 +5390,15 @@
             return `Opened ${ago}${a.views.count > 1 ? ` (${a.views.count} times)` : ''}`;
         }
 
+        // The client's latest message when it still needs an answer (the
+        // conversation lives in the question box on the quote itself).
+        function awaitingReply(a) {
+            const last = a.questions?.[a.questions.length - 1];
+            return last && last.from !== 'contractor' ? last : null;
+        }
+
         function questionReply(a) {
-            const q = a.questions[a.questions.length - 1];
+            const q = awaitingReply(a);
             const contact = String(q.contact || '');
             const email = /@/.test(contact) ? contact : (a.clientEmail || '');
             const phone = /\d{3}/.test(contact) && !/@/.test(contact) ? contact : (a.clientPhone || '');
@@ -5436,10 +5445,10 @@
                 if (a.status !== 'pending') continue;
                 const kind = a.mode === 'Change Order' ? `Change order${a.changeOrderNumber ? ' ' + a.changeOrderNumber : ''}` : (a.quoteNumber ? `Quote ${a.quoteNumber}` : 'Quote');
                 // A client's question in the last week goes under "Needs a nudge": answer it.
-                const q = a.questions?.[a.questions.length - 1];
+                const q = awaitingReply(a);
                 if (q && !a.expired && daysSince(q.at) <= 7) {
                     followUpItems['q' + a.id] = questionReply(a);
-                    rows.push({ key: 'q' + a.id, title: `Question · ${q.name || a.clientName || 'Client'}`, detail: `“${q.message}” on ${kind}` });
+                    rows.push({ key: 'q' + a.id, reply: a.url + '#reply', title: `Question · ${q.name || a.clientName || 'Client'}`, detail: `“${q.message}” on ${kind}` });
                 }
                 const days = daysSince(a.createdAt);
                 const nudge = !a.expired && days >= 2;
@@ -5467,7 +5476,7 @@
                 const item = followUpItems[row.key];
                 const pay = row.invoice ? `<button type="button" class="tool-btn" onclick="openPayment('${escapeHtml(row.invoice.id)}', '${escapeHtml(row.invoice.number)}', '${escapeHtml(row.invoice.balance)}')">Paid</button>` : '';
                 return `<div class="follow-row"><span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(row.title)}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(row.detail)}</span></span>
-                    <span class="acts"><button type="button" class="tool-btn tool-primary" onclick="sendFollowUp('${row.key}', 'sms')">Text</button>${item.email ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'email')">Email</button>` : ''}${pay}</span></div>`;
+                    <span class="acts">${row.reply ? `<a class="tool-btn tool-primary" href="${escapeHtml(row.reply)}" target="_blank" rel="noopener">Reply</a>` : ''}<button type="button" class="tool-btn${row.reply ? '' : ' tool-primary'}" onclick="sendFollowUp('${row.key}', 'sms')">Text</button>${item.email ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'email')">Email</button>` : ''}${pay}</span></div>`;
             }).join('') : '');
         }
 
