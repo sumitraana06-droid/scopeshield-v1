@@ -188,6 +188,13 @@
         </form>
     </section>
 
+    <section id="senderCard" class="card no-print" hidden>
+        <p class="eyebrow">You sent this, so only your client can sign</p>
+        <p style="margin: 8px 0 0; line-height: 1.55">The signing form is hidden because ScopeShield was used in this browser with the account that sent this document. It doesn't matter which email the link was opened from.</p>
+        <p style="margin: 10px 0 0; line-height: 1.55">Your client won't see this message. When they open the link on their own phone or computer, they get the form to type their name and approve.</p>
+        <button id="senderCopy" class="btn secondary" type="button">Copy link for your client</button>
+    </section>
+
     <section id="askCard" class="card no-print" hidden>
         <p class="eyebrow" id="chatTitle">Questions before you sign?</p>
         <p class="chat-hint" id="chatHint">Ask your contractor here. Their answer shows up in this box, so you can keep the conversation going until you sign.</p>
@@ -231,6 +238,9 @@
     const id = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
     const $ = s => document.getElementById(s);
     let current = null;
+    // True when the server recognises the contractor who sent this document.
+    // They see it as the client does, without the signing form.
+    let isSender = false;
     const picked = new Set();
 
     function show(el, on = true) { el.hidden = !on; }
@@ -411,6 +421,7 @@
         show($('docFrom'), Boolean(from));
         show($('loading'), false);
         show($('docCard'));
+        show($('senderCard'), isSender && a.status === 'pending' && !a.expired);
         if (a.status === 'withdrawn') {
             show($('signCard'), false);
             $('docKind').textContent = 'Withdrawn';
@@ -436,7 +447,7 @@
             $('rHash').textContent = (a.documentHash || '').slice(0, 16);
             show($('doneCard'));
         } else {
-            show($('signCard'));
+            show($('signCard'), !isSender);
         }
         renderChat();
         if ((a.addons || []).length) $('consentText').textContent = 'I have read this document, I agree to it with the optional add-ons I ticked, and I agree to sign it electronically.';
@@ -511,9 +522,10 @@
         chat.justSent = false;
 
         const replyLink = location.hash === '#reply';
-        const canWrite = chat.open && !a?.expired && !(replyLink && !chat.owner);
+        const mustSignIn = !chat.owner && (replyLink || isSender);
+        const canWrite = chat.open && !a?.expired && !mustSignIn;
         show($('askForm'), canWrite);
-        show($('chatSignIn'), chat.open && replyLink && !chat.owner);
+        show($('chatSignIn'), chat.open && !a?.expired && mustSignIn);
         const conversation = chat.messages.some(m => m.from !== 'update');
         const clientAsked = chat.messages.some(m => m.from === 'client');
         show($('askWho'), !chat.owner && !clientAsked);
@@ -521,6 +533,9 @@
             $('chatTitle').textContent = conversation ? 'Questions and updates' : 'Message your client';
             $('chatHint').textContent = 'You are signed in as the contractor. Your client sees your reply right here, and we email it to them when they left an email.';
             $('askMessage').placeholder = 'Type your reply';
+        } else if (isSender) {
+            $('chatTitle').textContent = conversation ? 'Questions and updates' : 'Message your client';
+            $('chatHint').textContent = 'Your client can ask you questions here until they sign.';
         } else {
             $('chatTitle').textContent = conversation ? 'Questions and updates' : 'Questions before you sign?';
             $('chatHint').textContent = 'Ask your contractor here. Their answer shows up in this box, so you can keep the conversation going until you sign.';
@@ -600,7 +615,7 @@
 
     async function load() {
         try {
-            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}`, { cache: 'no-store' });
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}`, { headers: authHeaders(), cache: 'no-store' });
             const data = await r.json();
             if (!r.ok || !data.approval) throw new Error();
             // The contractor edited and resent this one: open the newest version.
@@ -608,6 +623,7 @@
                 location.replace(`/approve/${data.approval.replacedBy}`);
                 return;
             }
+            isSender = Boolean(data.sender);
             render(data.approval);
             if (data.approval.status === 'pending' && !data.approval.expired) markViewed();
             await loadChat();
@@ -629,10 +645,11 @@
         $('approveBtn').textContent = 'Signing…';
         try {
             const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/approve`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
                 body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash, clientEmail: $('signerEmail').value.trim(), addons: [...picked] }),
             });
             const data = await r.json();
+            if (data.sender) { isSender = true; render(current); return; }
             if (!r.ok || !data.approval) throw new Error(data.error || 'Could not save your approval. Please try again.');
             chat.open = false;
             stopChatPolling();
@@ -645,6 +662,15 @@
             $('approveBtn').disabled = false;
             $('approveBtn').textContent = 'Approve & sign';
         }
+    });
+
+    $('senderCopy').addEventListener('click', async () => {
+        const link = location.origin + location.pathname;
+        try {
+            await navigator.clipboard.writeText(link);
+            $('senderCopy').textContent = 'Link copied';
+            setTimeout(() => { $('senderCopy').textContent = 'Copy link for your client'; }, 1600);
+        } catch { prompt('Copy this link for your client:', link); }
     });
 
     load();

@@ -269,6 +269,29 @@ function publicView(record) {
     };
 }
 
+// Only the client may sign. The contractor who sent a document is recognised
+// two ways: by their session, and by a cookie this server leaves in browsers
+// where they used ScopeShield. The cookie still works after they sign out or
+// the session runs out. It only ever takes the right to sign away, so there is
+// nothing to gain from forging it, and page scripts can't read it.
+const SENDER_COOKIE = 'ss_sender';
+const senderMark = email => fingerprint(`scopeshield-sender:${normalizeEmail(email)}`).slice(0, 32);
+
+function senderMarks(request) {
+    const match = /(?:^|;\s*)ss_sender=([^;]+)/.exec(request.headers.get('cookie') || '');
+    return match ? match[1].split('.').filter(mark => /^[a-f0-9]{32}$/.test(mark)) : [];
+}
+
+function senderCookie(request, email) {
+    const mark = senderMark(email);
+    const marks = [mark, ...senderMarks(request).filter(m => m !== mark)].slice(0, 10);
+    return { 'Set-Cookie': `${SENDER_COOKIE}=${marks.join('.')}; Path=/api/approvals; Max-Age=34560000; HttpOnly; Secure; SameSite=Lax` };
+}
+
+async function isSender(request, record) {
+    return senderMarks(request).includes(senderMark(record.owner)) || await isOwner(request, record);
+}
+
 async function createApproval(request) {
     const user = await getVerifiedUser(request);
     if (!user) return json({ error: 'Sign in to send approval links.' }, 401);
@@ -410,7 +433,7 @@ async function createApproval(request) {
     const url = new URL(`/approve/${id}`, request.url).href;
     // A resent quote: email the client that it changed (when we have their email).
     const clientEmailed = replacing && record.clientEmail ? (await sendUpdatedQuoteEmail(record, url)).sent : false;
-    return json({ id, url, approval: publicView(record), ...(replacing ? { clientEmailed, clientEmail: clientEmailed ? record.clientEmail : '' } : {}) }, 201);
+    return json({ id, url, approval: publicView(record), ...(replacing ? { clientEmailed, clientEmail: clientEmailed ? record.clientEmail : '' } : {}) }, 201, senderCookie(request, user.email));
 }
 
 async function listMine(request) {
@@ -442,7 +465,7 @@ async function listMine(request) {
             approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt, addons: record.approval.addons || [] } : null,
             url: new URL(`/approve/${record.id}`, request.url).href,
         })),
-    });
+    }, 200, senderCookie(request, user.email));
 }
 
 // The contractor's signing certificate: the full audit record, owner only.
@@ -505,7 +528,7 @@ async function editCopy(id, request) {
 async function readOne(id, request) {
     const record = await approvals().get(id, { type: 'json' });
     if (!record) return json({ error: 'This approval link was not found.' }, 404);
-    return json({ approval: publicView(record) });
+    return json({ approval: publicView(record), sender: await isSender(request, record) });
 }
 
 async function approve(id, request, context) {
@@ -526,6 +549,9 @@ async function approve(id, request, context) {
         const record = existing.data;
         if (record.status === 'approved') return json({ approval: publicView(record), alreadyApproved: true });
         if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn by the contractor and can no longer be signed.' }, 410);
+        if (await isSender(request, record)) {
+            return json({ error: 'You sent this document, so you can\'t sign it. Your client needs to open the link on their own phone or computer.', sender: true }, 403);
+        }
         if (isExpired(record)) return json({ error: 'This quote has expired. Ask your contractor for an updated quote.' }, 410);
         if (body.documentHash && body.documentHash !== record.documentHash) {
             return json({ error: 'This document changed. Reload the page and review it again.' }, 409);
@@ -577,18 +603,16 @@ async function approve(id, request, context) {
     return json({ error: 'Could not save your approval. Please try again.' }, 503);
 }
 
-// The client opened the signing page. The contractor's own visits (signed
-// in on this site) don't count. The first open sends the contractor an email.
+// The client opened the signing page. The contractor's own visits don't count. The first open sends the contractor an email.
 async function viewed(id, request, context) {
     const limit = await hit('approval-view', clientIp(request, context), LIMITS.approvalView);
     if (!limit.allowed) return json({ ok: true });
-    const user = await getVerifiedUser(request).catch(() => null);
     const store = approvals();
     for (let attempt = 0; attempt < 5; attempt += 1) {
         const existing = await store.getWithMetadata(id, { type: 'json' });
         if (!existing) return json({ error: 'This approval link was not found.' }, 404);
         const record = existing.data;
-        if (user && normalizeEmail(user.email) === normalizeEmail(record.owner)) return json({ ok: true, owner: true });
+        if (await isSender(request, record)) return json({ ok: true, owner: true });
         if (record.status !== 'pending') return json({ ok: true });
         const now = new Date().toISOString();
         const first = !record.views;
@@ -673,6 +697,8 @@ async function postMessage(id, request, context) {
     const first = await store.get(id, { type: 'json' });
     if (!first) return json({ error: 'This approval link was not found.' }, 404);
     const owner = await isOwner(request, first);
+    // Signed out in their own browser: never post the contractor as the client.
+    if (!owner && await isSender(request, first)) return json({ error: 'Sign in to ScopeShield to reply as the contractor.' }, 401);
     const limit = owner
         ? await hit('approval-reply', normalizeEmail(first.owner), LIMITS.approvalReply)
         : await hit('approval-question', clientIp(request, context), LIMITS.approvalQuestion);

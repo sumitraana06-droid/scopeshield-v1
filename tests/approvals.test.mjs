@@ -124,6 +124,42 @@ r = await A('GET', '/api/approvals', { token: 'tok-pack' }); assert.equal(r.body
 r = await A('GET', '/api/approvals'); assert.equal(r.status, 401);
 console.log('ok: contractor sees only their own approvals');
 
+// The contractor who sent a document can never sign it.
+{
+  const call = async (method, path, { token, cookie, body } = {}) => {
+    const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': '7.7.7.7' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    if (cookie) headers.cookie = cookie;
+    const id = path.split('/')[3];
+    const res = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '7.7.7.7' });
+    return { status: res.status, body: await res.json(), cookie: res.headers.get('set-cookie') };
+  };
+  const sign = { name: 'Jane Roe', consent: true };
+  const sent = await call('POST', '/api/approvals', { token: 'tok-paid', body: doc });
+  const url = `/api/approvals/${sent.body.id}`;
+  assert.match(sent.cookie, /^ss_sender=[a-f0-9]{32}; .*HttpOnly; Secure/); assert.ok(!sent.cookie.includes('paid'));
+  const mark = sent.cookie.split(';')[0];
+  const other = (await call('GET', '/api/approvals', { token: 'tok-pack', cookie: mark })).cookie.split(';')[0];
+  assert.ok(other.endsWith('.' + mark.split('=')[1]));
+
+  // signed in, signed in by cookie, session expired, signed out, second account in the same browser
+  for (const who of [{ token: 'tok-paid' }, { cookie: 'nf_jwt=tok-paid' }, { token: 'expired', cookie: mark }, { cookie: mark }, { token: 'tok-pack', cookie: other }]) {
+    assert.equal((await call('GET', url, who)).body.sender, true);
+    const res = await call('POST', url + '/approve', { ...who, body: sign });
+    assert.equal(res.status, 403); assert.equal(res.body.sender, true);
+    assert.equal((await call('POST', url + '/viewed', who)).body.owner, true);
+  }
+  assert.equal((await call('POST', url + '/messages', { cookie: mark, body: { message: 'Looks good to me' } })).status, 401);
+  assert.equal((await call('GET', url)).body.approval.status, 'pending');
+
+  // The client, and a client who is a contractor themselves, still can.
+  assert.equal((await call('GET', url)).body.sender, false);
+  const theirs = (await call('GET', '/api/approvals', { token: 'tok-pack' })).cookie.split(';')[0];
+  const signed = await call('POST', url + '/approve', { token: 'tok-pack', cookie: theirs, body: sign });
+  assert.equal(signed.status, 200); assert.equal(signed.body.approval.status, 'approved');
+  console.log('ok: the contractor cannot sign their own document, signed in or out; the client can');
+}
+
 // stored audit record keeps IP + device
 const { getStore } = await import('@netlify/blobs');
 const rec = await getStore({ name: 'approvals', consistency: 'strong' }).get(id, { type: 'json' });
