@@ -46,7 +46,7 @@ const LOGO = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
  * One consistent, branded layout for every email ScopeShield sends.
  * Inline styles and tables only, so it renders in Gmail, Outlook and Apple Mail.
  */
-export function brandedEmail({ preheader = '', eyebrow = '', title, paragraphs = [], button, rows = [], footnote = '' }) {
+export function brandedEmail({ preheader = '', eyebrow = '', title, paragraphs = [], button, rows = [], footnote = '', footLink }) {
     const rowHtml = rows.length
         ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #ECE9E3;border-bottom:1px solid #ECE9E3;margin:4px 0 22px">${rows.map(([label, value]) =>
             `<tr><td style="padding:7px 0;color:#5A5F6B;font-size:14px">${escapeHtml(label)}</td><td style="padding:7px 0;text-align:right;font-size:14px;font-weight:600;color:#16181D">${escapeHtml(value)}</td></tr>`).join('')}</table>`
@@ -67,6 +67,7 @@ ${eyebrow ? `<p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spac
 ${paragraphs.map(p => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3D424D">${escapeHtml(p)}</p>`).join('')}
 ${rowHtml}${buttonHtml}
 ${footnote ? `<p style="margin:0;font-size:12px;line-height:1.5;color:#5A5F6B">${escapeHtml(footnote)}</p>` : ''}
+${footLink ? `<p style="margin:10px 0 0;font-size:12px;line-height:1.5"><a href="${escapeHtml(footLink.url)}" style="color:#5A5F6B">${escapeHtml(footLink.label)}</a></p>` : ''}
 </td></tr>
 <tr><td style="padding:18px 6px 0;font-size:12px;line-height:1.6;color:#5A5F6B;text-align:center">
 <a href="https://getscopeshield.app" style="color:#16181D;font-weight:700;text-decoration:none">ScopeShield</a> · Scopes and signed change orders for contractors<br>

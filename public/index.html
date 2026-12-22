@@ -1721,6 +1721,7 @@
                             </div>
                             <button type="button" onclick="checkApprovalStatus(true)" class="tool-btn" aria-label="Check approval status"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
                         </div>
+                        <p id="approvalReminders" class="text-sm text-[var(--text-secondary)] mt-2" hidden></p>
                         <div class="approval-link"><span id="approvalUrl" class="font-mono-num"></span></div>
                         <div class="grid grid-cols-3 gap-2 mt-3" id="approvalActions">
                             <button type="button" onclick="textApprovalLink()" class="tool-btn tool-primary justify-center"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Text it</button>
@@ -1756,6 +1757,11 @@
                     <label id="payInfoRow" class="pay-info no-print" hidden>
                         <input type="checkbox" id="includePayInfo" checked onchange="payInfoChanged(this)">
                         <span><b id="payInfoTitle">Include deposit &amp; payment info</b><small id="payInfoNote"></small></span>
+                    </label>
+
+                    <label id="remindRow" class="pay-info no-print" hidden>
+                        <input type="checkbox" id="autoRemind" checked onchange="remindChanged(this)">
+                        <span><b>Remind my client automatically</b><small id="remindNote"></small></span>
                     </label>
 
                     <div id="actionButtons" class="hidden sticky bottom-0 left-0 right-0 z-20 px-4 pb-4 pt-6 md:px-5 action-fade-bar no-print">
@@ -2814,7 +2820,7 @@
             localStorage.setItem(CONTRACTOR_PROFILE_KEY, JSON.stringify(profile));
             triggerHaptic(10);
             if (typeof syncChangeOrderTax === 'function') syncChangeOrderTax();
-            try { syncPayInfoRow(); } catch {}
+            try { syncPayInfoRow(); syncRemindRow(); } catch {}
             if (currentAccess.signedIn) {
                 putAccount({ profile })
                     .then(() => showToast('Business profile saved to your account', 'success'))
@@ -2928,7 +2934,7 @@
             document.querySelectorAll('[data-set-mode]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.setMode === mode)));
             const split = document.getElementById('payment_split')?.value;
             document.querySelectorAll('[data-split]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.split === split)));
-            try { syncPayInfoRow(); } catch {}
+            try { syncPayInfoRow(); syncRemindRow(); } catch {}
             const originalField = document.getElementById('originalContractField');
             if (originalField) originalField.hidden = !isChange;
             const priceLabel = document.getElementById('priceLabel');
@@ -4387,7 +4393,7 @@
             }
             if (isQuote) recalcQuote();
             updateScopeMetrics();
-            try { syncPayInfoRow(); } catch {}
+            try { syncPayInfoRow(); syncRemindRow(); } catch {}
         }
 
         const BRAND_SIGNOFF = 'Sent with ScopeShield · getscopeshield.app';
@@ -4603,9 +4609,11 @@
 
         function setEditingSent(value) {
             editingSent = value && value.id ? value : null;
+            remindChoice = null;
             if (editingSent) sessionStorage.setItem(EDITING_KEY, JSON.stringify(editingSent));
             else sessionStorage.removeItem(EDITING_KEY);
             renderEditingBanner();
+            syncRemindRow();
         }
 
         function renderEditingBanner() {
@@ -4702,7 +4710,7 @@
                 if (isQuoteShown()) recalcQuote();
                 syncSavedScope();
                 setResultsVisible(true);
-                setEditingSent({ id: quote.id, mode: quote.mode, quoteNumber: quote.quoteNumber, clientName: quote.clientName, createdAt: quote.createdAt });
+                setEditingSent({ id: quote.id, mode: quote.mode, quoteNumber: quote.quoteNumber, clientName: quote.clientName, createdAt: quote.createdAt, remind: quote.remind, remindersStoppedFor: quote.remindersStoppedFor });
                 window.closeJobs();
                 resultsWrapper.scrollIntoView({ block: 'start' });
                 showToast(fromHistory
@@ -4720,6 +4728,7 @@
             panel.hidden = !activeApproval;
             if (sendBtn) sendBtn.hidden = Boolean(activeApproval);
             syncPayInfoRow();
+            syncRemindRow();
             const jobActions = document.getElementById('approvalJobActions');
             const jobId = activeApproval?.status === 'approved' ? (activeApproval.mode === 'Change Order' ? activeApproval.jobId : activeApproval.id) : null;
             if (jobActions) {
@@ -4733,6 +4742,9 @@
             const approved = activeApproval.status === 'approved';
             panel.classList.toggle('is-approved', approved);
             document.getElementById('approvalUrl').textContent = activeApproval.url;
+            const remindLine = document.getElementById('approvalReminders');
+            remindLine.hidden = approved || !activeApproval.reminders;
+            remindLine.innerHTML = remindLine.hidden ? '' : remindersHtml(activeApproval.id, activeApproval.reminders);
             document.getElementById('approvalState').textContent = approved ? 'Signed by client' : activeApproval.updated ? 'Updated, now tell your client' : 'Waiting for signature';
             document.getElementById('approvalDetail').textContent = approved
                 ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
@@ -4843,6 +4855,70 @@
             row.title = isChange ? 'Change order payment' : 'Quote deposit';
         }
 
+        // "Remind my client automatically": on for every new send. When a sent
+        // quote is edited, it starts from what was chosen for that quote. The
+        // server sends the emails (days 2, 5 and 10) and stops when it's signed.
+        var remindChoice = null;
+        window.remindChanged = (box) => { remindChoice = box.checked; triggerHaptic(6); syncRemindRow(); };
+        function syncRemindRow() {
+            const row = document.getElementById('remindRow');
+            const box = document.getElementById('autoRemind');
+            if (!row || !box) return;
+            row.hidden = !isUnlocked() || Boolean(activeApproval);
+            if (row.hidden) return;
+            const email = (document.getElementById('client_email')?.value || '').trim();
+            const valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+            const stopped = Boolean(email && editingSent?.remindersStoppedFor === email.toLowerCase());
+            box.disabled = !valid || stopped;
+            box.checked = !box.disabled && (remindChoice ?? editingSent?.remind ?? true);
+            document.getElementById('remindNote').textContent = stopped
+                ? 'Your client asked not to get reminders about this one.'
+                : !valid ? 'Add your client\'s email under Edit details to turn this on.'
+                : box.checked ? `If it isn't signed, we email ${email} after 2, 5 and 10 days. It stops when they sign.`
+                : 'Off. You follow up yourself.';
+        }
+        document.getElementById('client_email')?.addEventListener('input', syncRemindRow);
+
+        // One line on where the reminders for a sent quote stand.
+        function remindersText(r) {
+            const day = iso => shortDate(iso.length === 10 ? iso + 'T12:00:00' : iso);
+            const last = r.lastSentAt ? `Last reminder ${day(r.lastSentAt)}` : '';
+            const state = r.stoppedByClient ? 'Your client turned reminders off'
+                : r.finished ? 'All reminders sent'
+                : !r.on ? 'Reminders off'
+                : r.paused ? 'Reminders paused until you answer their question'
+                : r.next ? `${last ? 'next' : 'Next reminder'} ${day(r.next)}`
+                : 'No more reminders before it expires';
+            return [last, state].filter(Boolean).join(' · ');
+        }
+        function remindersHtml(id, r) {
+            if (!r) return '';
+            const button = r.stoppedByClient || r.finished ? '' : ` <button type="button" class="font-bold underline dropbox-text cursor-pointer" onclick="switchReminders('${escapeHtml(id)}', ${!r.on}, this)">${r.on ? 'Turn off' : 'Turn on'}</button>`;
+            return escapeHtml(remindersText(r)) + button;
+        }
+        window.switchReminders = async (id, on, btn) => {
+            if (btn) btn.disabled = true;
+            try {
+                const response = await fetch(`/api/approvals/${encodeURIComponent(id)}/reminders`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify({ on }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(data.error || 'Could not change reminders. Please try again.');
+                const cached = (followUpCache.approvals || []).find(a => a.id === id);
+                if (cached) { cached.reminders = data.reminders; renderFollowUps(); }
+                if (activeApproval?.id === id) {
+                    activeApproval = { ...activeApproval, reminders: data.reminders };
+                    sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
+                    renderApprovalPanel();
+                }
+                triggerHaptic(8);
+                showToast(on ? 'Reminders are on for this one' : 'Reminders are off for this one', 'success');
+            } catch (err) {
+                if (btn) btn.disabled = false;
+                showToast(err.message, 'error');
+            }
+        };
+
         function payInfoText(total, like) {
             const pct = depositPercent();
             if (!pct || !includePayInfo() || !(total > 0)) return '';
@@ -4905,13 +4981,14 @@
                         document: buildFinalDocument({ forApproval: true }),
                         editor: editorSnapshotForSend(),
                         replaces: editingSent?.id || undefined,
+                        autoRemind: Boolean(document.getElementById('autoRemind')?.checked),
                     }),
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
                 const wasEditing = Boolean(editingSent);
                 setEditingSent(null);
-                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null, ...(wasEditing ? { updated: true, changes: data.approval?.changes || null, emailedTo: data.clientEmailed ? data.clientEmail : '' } : {}) };
+                activeApproval = { id: data.id, url: data.url, status: 'pending', mode, jobId: data.approval?.jobId || null, quoteNumber: data.approval?.quoteNumber || null, reminders: data.reminders || null, ...(wasEditing ? { updated: true, changes: data.approval?.changes || null, emailedTo: data.clientEmailed ? data.clientEmail : '' } : {}) };
                 if (clientName) rememberClient({ name: clientName, email: clientEmail, phone: clientPhone });
                 sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                 triggerHaptic(16);
@@ -4973,7 +5050,7 @@
                     const lastAsked = awaitingReply(match || {})?.at || '';
                     if (lastAsked && lastAsked !== (activeApproval.lastAsked || '')) showToast('Your client asked a question. Reply from Jobs.', 'success');
                     if (match) {
-                        activeApproval = { ...activeApproval, views: match.views || null, lastAsked };
+                        activeApproval = { ...activeApproval, views: match.views || null, lastAsked, reminders: match.reminders || null };
                         sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(activeApproval));
                     }
                     if (manual) showToast(activeApproval.status === 'approved' ? 'Already signed' : 'Not signed yet', 'success');
@@ -5366,8 +5443,8 @@
         syncLinkedJobUi();
 
         // --- Follow-ups: unsigned quotes and overdue invoices, with a one-tap reminder ---
-        // Reminders open the contractor's own Messages or mail app with the
-        // text written; nothing is sent to the client without them.
+        // These open the contractor's own Messages or mail app with the text
+        // written. The automatic emails are separate: the server sends those.
         async function loadFollowUps() {
             if (!currentAccess.signedIn) return;
             try {
@@ -5455,7 +5532,7 @@
                 const nudge = !a.expired && days >= 2;
                 if (nudge) followUpItems['a' + a.id] = approvalReminder(a);
                 const state = a.expired ? `Expired ${shortDate(a.validUntil + 'T12:00:00')}` : `${nudge ? `Not signed after ${days} days` : `Sent ${days ? shortDate(a.createdAt) : 'today'}`} · ${openedText(a)}`;
-                sent.push({ key: 'a' + a.id, id: a.id, url: a.url, nudge, title: `${kind}${a.revision > 1 ? ' (updated)' : ''} · ${a.clientName || 'Client'}`, detail: `${state}${a.price ? ` · ${a.price}` : ''}` });
+                sent.push({ key: 'a' + a.id, id: a.id, url: a.url, nudge, title: `${kind}${a.revision > 1 ? ' (updated)' : ''} · ${a.clientName || 'Client'}`, detail: `${state}${a.price ? ` · ${a.price}` : ''}`, reminders: a.reminders });
             }
             const nudgeCount = sent.filter(row => row.nudge).length;
             for (const inv of followUpCache.invoices || []) {
@@ -5467,10 +5544,10 @@
             if (badge) { badge.hidden = !badgeCount; badge.textContent = String(badgeCount); }
             if (!box) return;
             box.hidden = !rows.length && !sent.length;
-            const sentHtml = sent.length ? `<p class="follow-head text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Sent, waiting for signature</p>` + sent.slice(0, 10).map(row => {
+            const sentHtml = sent.length ? `<p class="follow-head text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Sent, waiting for signature</p>` + sent.filter((row, i) => i < 10 || row.reminders?.on).map(row => {
                 const item = followUpItems[row.key];
                 const nudges = row.nudge ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'sms')">Text</button>${item?.email ? `<button type="button" class="tool-btn" onclick="sendFollowUp('${row.key}', 'email')">Email</button>` : ''}` : '';
-                return `<div class="follow-row wrap"><span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(row.title)}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(row.detail)}</span></span>
+                return `<div class="follow-row wrap"><span class="min-w-0"><span class="font-bold block truncate">${escapeHtml(row.title)}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(row.detail)}</span>${row.reminders ? `<span class="text-xs block text-[var(--text-secondary)]">${remindersHtml(row.id, row.reminders)}</span>` : ''}</span>
                     <span class="acts"><a class="tool-btn" href="${escapeHtml(row.url)}" target="_blank" rel="noopener">View</a><button type="button" class="tool-btn tool-primary" onclick="editSentQuote('${escapeHtml(row.id)}')">Edit</button>${nudges}</span></div>`;
             }).join('') : '';
             box.innerHTML = sentHtml + (rows.length ? `<p class="follow-head text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Needs a nudge</p>` + rows.slice(0, 8).map(row => {
