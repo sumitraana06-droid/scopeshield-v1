@@ -139,6 +139,13 @@
         <p class="small">This approval link doesn't exist or was typed incorrectly. Ask your contractor to send it again.</p>
     </section>
 
+    <section id="stopCard" class="card no-print" hidden>
+        <p class="eyebrow">Reminders</p>
+        <p id="stopText" style="margin: 8px 0 0; line-height: 1.55" aria-live="polite">Stop the reminder emails about this document? You can still read and sign it here any time.</p>
+        <button id="stopBtn" class="btn secondary" type="button">Stop reminders</button>
+        <p id="stopError" class="error" role="alert"></p>
+    </section>
+
     <section id="docCard" class="card" hidden>
         <img id="docLogo" class="logo" alt="" hidden>
         <p id="docExpired" class="notice" hidden></p>
@@ -620,11 +627,12 @@
             if (!r.ok || !data.approval) throw new Error();
             // The contractor edited and resent this one: open the newest version.
             if (data.approval.status === 'withdrawn' && /^[A-Za-z0-9_-]{22}$/.test(data.approval.replacedBy || '')) {
-                location.replace(`/approve/${data.approval.replacedBy}`);
+                location.replace(`/approve/${data.approval.replacedBy}${location.hash}`);
                 return;
             }
             isSender = Boolean(data.sender);
             render(data.approval);
+            show($('stopCard'), location.hash === '#stop-reminders' && data.approval.status === 'pending' && !isSender);
             if (data.approval.status === 'pending' && !data.approval.expired) markViewed();
             await loadChat();
             if (chat.open) startChatPolling();
@@ -661,6 +669,25 @@
             $('formError').textContent = err.message;
             $('approveBtn').disabled = false;
             $('approveBtn').textContent = 'Approve & sign';
+        }
+    });
+
+    // Opened from "Stop reminders" in a reminder email. It takes a tap, so mail
+    // scanners that open every link can't turn reminders off.
+    $('stopBtn').addEventListener('click', async () => {
+        $('stopBtn').disabled = true;
+        $('stopError').textContent = '';
+        try {
+            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/reminders`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ on: false }),
+            });
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(data.error || 'Could not stop the reminders. Please try again.');
+            $('stopText').textContent = 'Done. You won\'t get any more reminder emails about this document. You can still read and sign it below.';
+            show($('stopBtn'), false);
+        } catch (err) {
+            $('stopError').textContent = err.message;
+            $('stopBtn').disabled = false;
         }
     });
 

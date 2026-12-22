@@ -25,6 +25,7 @@ export const LIMITS = {
     // conversation, and the contractor's replies are counted per account.
     approvalQuestion: { max: 20, windowMs: 60 * 60 * 1000 },
     approvalReply: { max: 60, windowMs: 60 * 60 * 1000 },
+    approvalReminders: { max: 60, windowMs: 60 * 60 * 1000 },
     invoiceCreate: { max: 40, windowMs: 60 * 60 * 1000 },
     mediaUpload: { max: 60, windowMs: 60 * 60 * 1000 },
 };

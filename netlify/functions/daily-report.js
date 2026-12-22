@@ -20,6 +20,7 @@ const LABELS = [
     ['Paid scopes generated', k => k === 'generate_full'],
     ['Generation failures', k => k === 'generate_failed'],
     ['Sent for signature', k => k === 'approval_sent'],
+    ['Automatic reminders sent to clients', k => k === 'reminder_sent'],
     ['Signed by clients', k => k === 'approval_signed'],
     ['Checkout clicks', k => k === 'checkout_click'],
     ['New subscriptions', k => k === 'purchase_subscription'],

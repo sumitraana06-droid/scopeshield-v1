@@ -9,6 +9,7 @@ import { track } from '../lib/metrics.js';
 import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
 import { ownedMediaIds } from '../lib/media.js';
+import { isPreview, newReminders, reminderQueue, remindersView, switchReminders } from '../lib/reminders.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -292,7 +293,13 @@ async function isSender(request, record) {
     return senderMarks(request).includes(senderMark(record.owner)) || await isOwner(request, record);
 }
 
-async function createApproval(request) {
+// Puts a quote on the list the daily reminder run reads. Never from a deploy
+// preview: those share the live data and must not lead to client emails.
+async function queueReminders(id, context) {
+    if (!isPreview(context)) await reminderQueue().setJSON(id, { at: new Date().toISOString() });
+}
+
+async function createApproval(request, context) {
     const user = await getVerifiedUser(request);
     if (!user) return json({ error: 'Sign in to send approval links.' }, 401);
     const limit = await hit('approval-create', user.id, LIMITS.approvalCreate);
@@ -411,6 +418,10 @@ async function createApproval(request) {
         createdAt: createdAt.toISOString(),
         approval: null,
     };
+    // Only an explicit tick turns reminders on, so an older copy of the app
+    // that never showed the box can't start them.
+    const reminders = newReminders({ wanted: body.autoRemind, clientEmail: record.clientEmail, at: record.createdAt, replacing: replacing?.record });
+    if (reminders) record.reminders = reminders;
     const editor = editorSnapshot(body.editor);
     if (editor) record.editor = editor;
     if (replacing) record.changes = changesBetween(replacing.record, record);
@@ -428,12 +439,20 @@ async function createApproval(request) {
     }
     await approvals().setJSON(id, record, { onlyIfNew: true });
     if (job) await linkChangeOrder(job.id, id);
+    if (reminders?.on) {
+        try { await queueReminders(id, context); } catch (error) {
+            // The quote itself is sent; show reminders as off instead of promising them.
+            console.error('Could not queue reminders', error?.message);
+            record.reminders = { ...reminders, on: false };
+            await approvals().setJSON(id, record);
+        }
+    }
     await track('approval_sent');
 
     const url = new URL(`/approve/${id}`, request.url).href;
     // A resent quote: email the client that it changed (when we have their email).
     const clientEmailed = replacing && record.clientEmail ? (await sendUpdatedQuoteEmail(record, url)).sent : false;
-    return json({ id, url, approval: publicView(record), ...(replacing ? { clientEmailed, clientEmail: clientEmailed ? record.clientEmail : '' } : {}) }, 201, senderCookie(request, user.email));
+    return json({ id, url, approval: publicView(record), reminders: remindersView(record), ...(replacing ? { clientEmailed, clientEmail: clientEmailed ? record.clientEmail : '' } : {}) }, 201, senderCookie(request, user.email));
 }
 
 async function listMine(request) {
@@ -462,6 +481,7 @@ async function listMine(request) {
             replacedBy: record.replacedBy || null,
             views: record.views ? { first: record.views.first, last: record.views.last, count: record.views.count } : null,
             questions: (record.questions || []).slice(-3),
+            reminders: remindersView(record),
             approval: record.approval ? { name: record.approval.name, approvedAt: record.approval.approvedAt, addons: record.approval.addons || [] } : null,
             url: new URL(`/approve/${record.id}`, request.url).href,
         })),
@@ -521,6 +541,9 @@ async function editCopy(id, request) {
             createdAt: record.createdAt,
             url: new URL(`/approve/${record.id}`, request.url).href,
             editor: record.editor || null,
+            // null: sent before reminders existed, so there is no choice to keep.
+            remind: record.reminders ? record.reminders.on : null,
+            remindersStoppedFor: record.reminders?.stoppedByClient ? record.clientEmail : '',
         },
     });
 }
@@ -736,6 +759,33 @@ async function postMessage(id, request, context) {
     return json({ error: 'Could not send your message. Please try again.' }, 503);
 }
 
+// Reminders on or off for one quote. The contractor can do both; a client with
+// the link can only turn them off (the "stop reminders" link in the email).
+async function setReminders(id, request, context) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+    if (typeof body.on !== 'boolean') return json({ error: 'Invalid request.' }, 400);
+    const limit = await hit('approval-reminders', clientIp(request, context), LIMITS.approvalReminders);
+    if (!limit.allowed) return tooMany(limit.retryAfter, 'Too many changes in a short time. Please wait a little.');
+    const first = await approvals().get(id, { type: 'json' });
+    if (!first) return json({ error: 'This approval link was not found.' }, 404);
+    const owner = await isOwner(request, first);
+    if (!owner && (body.on || await isSender(request, first))) return json({ error: 'Sign in to ScopeShield to change reminders.' }, 401);
+    let error = null;
+    const record = await updateJSON(approvals(), id, current => {
+        if (!current) return undefined;
+        const change = switchReminders(current, body.on, { byClient: !owner });
+        error = change.error || null;
+        if (error) return undefined;
+        current.reminders = change.reminders;
+        return current;
+    });
+    if (error) return json({ error }, 409);
+    if (body.on) await queueReminders(id, context);
+    else await reminderQueue().delete(id);
+    return json({ ok: true, ...(owner ? { reminders: remindersView(record) } : {}) });
+}
+
 export default async (request, context) => {
     const id = context?.params?.id;
     const pathname = new URL(request.url).pathname;
@@ -745,9 +795,10 @@ export default async (request, context) => {
     // "/question" is the address older copies of the signing page post to.
     const isMessages = pathname.endsWith('/messages') || pathname.endsWith('/question');
     const isEdit = pathname.endsWith('/edit');
+    const isReminders = pathname.endsWith('/reminders');
     try {
         if (!id) {
-            if (request.method === 'POST') return await createApproval(request);
+            if (request.method === 'POST') return await createApproval(request, context);
             if (request.method === 'GET') return await listMine(request);
             return json({ error: 'Method not allowed.' }, 405);
         }
@@ -769,6 +820,10 @@ export default async (request, context) => {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
             return await editCopy(id, request);
         }
+        if (isReminders) {
+            if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+            return await setReminders(id, request, context);
+        }
         if (isApprove) {
             if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
             return await approve(id, request, context);
@@ -781,4 +836,4 @@ export default async (request, context) => {
     }
 };
 
-export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question', '/api/approvals/:id/messages'] };
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question', '/api/approvals/:id/messages', '/api/approvals/:id/reminders'] };
