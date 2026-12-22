@@ -116,7 +116,7 @@ console.log('ok: parallel claims on one code -> one winner');
 await ent.updateEntitlement('b@example.com', rec => { rec.testerPass.until = new Date(Date.now() - 1000).toISOString(); return rec; });
 assert.equal((await acc('tok-b')).plan, 'none');
 r = await call('tok-b'); assert.equal(r.body.locked, true);
-const late = await codes.claimTesterCode('TEST-CCCC-DDDD', 'z@example.com', async () => {}, new Date('2026-12-24T00:00:00Z'));
+const late = await codes.claimTesterCode('TEST-CCCC-DDDD', 'z@example.com', async () => {}, new Date('2027-01-06T05:00:01Z'));
 assert.equal(late.code, 'expired');
 console.log('ok: Premium ends when the 7 days are up; codes expire after the redeem deadline');
 

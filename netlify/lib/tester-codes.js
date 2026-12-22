@@ -10,8 +10,8 @@ import { canonicalEmail } from './trial.js';
 // the server only: the page just sends what the contractor typed.
 
 export const TESTER_PASS_DAYS = 7;
-// Codes can be claimed until this moment (one week after they were issued).
-export const TESTER_CODES_REDEEM_BY = '2026-12-23T05:00:00.000Z'; // Dec 23, 00:00 Toronto time
+// Codes can be claimed until this moment (extended from Dec 22 at Sumit's request).
+export const TESTER_CODES_REDEEM_BY = '2027-01-06T05:00:00.000Z'; // end of Jan 5, 2027, Toronto time
 
 export const CODE_HASHES = new Set([
     '587f91c738b2e164e034acf206ba113bbce00aa3d02934d52847133da51f36f5',
