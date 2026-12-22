@@ -6,6 +6,7 @@ import { LIMITS, hit, tooMany } from '../lib/ratelimit.js';
 import { track } from '../lib/metrics.js';
 import { buildJob, linkInvoice, money, ownerKey, readOwnedJob, toCents, updateInvoiceLink, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
+import { fetchBadge } from '../lib/groundproof.js';
 
 // Invoices made in one tap from a signed job.
 //
@@ -90,6 +91,7 @@ async function createInvoice(request) {
     const taxCents = lines.reduce((sum, line) => sum + line.taxCents, 0);
     const labels = [...new Set(lines.filter(l => l.taxCents).map(l => l.taxLabel))];
     const details = await documentDetails(user.email);
+    const groundproof = await fetchBadge(details.groundproofBadge);
     const paidCents = Math.min(toCents(body.paid) ?? 0, subtotalCents);
     const balanceCents = subtotalCents - paidCents;
     const dueDays = DUE_DAYS.has(Number(body.dueDays)) ? Number(body.dueDays) : 14;
@@ -130,6 +132,7 @@ async function createInvoice(request) {
         taxLabel: labels.length === 1 ? labels[0] : (taxCents ? 'Tax' : ''),
         ...(details.taxNumber ? { taxNumber: details.taxNumber } : {}),
         ...(details.logoId ? { logoId: details.logoId } : {}),
+        ...(groundproof ? { groundproof } : {}),
         quoteNumber: job.quoteNumber || null,
         contact: { email: job.clientEmail || job.approval?.clientEmail || '', phone: job.clientPhone || '' },
         payments: paidCents ? [{ amountCents: paidCents, amount: money(paidCents, symbol), date: now.toISOString().slice(0, 10), note: 'Paid before this invoice' }] : [],

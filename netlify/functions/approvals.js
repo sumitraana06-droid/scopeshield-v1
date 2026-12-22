@@ -8,6 +8,7 @@ import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
 import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
+import { fetchBadge } from '../lib/groundproof.js';
 import { ownedMediaIds } from '../lib/media.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -243,6 +244,7 @@ function publicView(record) {
         etransfer: record.etransfer || '',
         taxNumber: record.taxNumber || '',
         logoUrl: record.logoId ? mediaUrl(record.logoId) : null,
+        groundproof: record.groundproof || null,
         photos: (record.photos || []).map(mediaUrl),
         id: record.id,
         status: record.status,
@@ -317,6 +319,7 @@ async function createApproval(request) {
 
     const id = randomBytes(16).toString('base64url');
     const details = await documentDetails(user.email);
+    const groundproof = await fetchBadge(details.groundproofBadge);
     const amounts = amountsFrom(body.amounts, body.price, { signed: mode === 'Change Order' });
     // Add-ons and a deposit need the quote's amounts to price against.
     const addons = amounts ? cleanAddons(body.addons) : [];
@@ -372,6 +375,7 @@ async function createApproval(request) {
         ...(replacing ? { revision: (replacing.record.revision || 1) + 1, replaces: replacing.record.id } : {}),
         ...(details.taxNumber ? { taxNumber: details.taxNumber } : {}),
         ...(details.logoId ? { logoId: details.logoId } : {}),
+        ...(groundproof ? { groundproof } : {}),
         ...(photos.length ? { photos } : {}),
         clientEmail: EMAIL_PATTERN.test(clean(body.clientEmail, 254)) ? clean(body.clientEmail, 254).toLowerCase() : '',
         clientPhone: clean(body.clientPhone, 40),

@@ -96,6 +96,8 @@
         .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .actions .btn { margin-top: 14px; min-height: 52px; font-size: 15px; }
         @media print { html.dark, html { --bg: #fff; --surface: #fff; --subtle: #f5f5f5; --border: #ddd; --text: #000; --text2: #444; --soft: #eef3ff; } .card { border: 0; padding: 0; animation: none; } .sum .due { background: #eef3ff; } a { color: inherit; } .inv-from { color: #333; } }
+        .gp-badge { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 12.5px; color: var(--text2); display: grid; gap: 3px; }
+        .gp-head { font-weight: 650; color: var(--text); }
     </style>
 </head>
 <body>
@@ -125,6 +127,7 @@
                 <p class="small" style="margin-top: 8px">Billed to <strong id="invClient"></strong><br>Issued <span id="invIssued"></span> · <span id="invDue"></span></p>
             </div>
             <div id="invFrom" class="inv-from"></div>
+        <div id="gpBadge" class="gp-badge" hidden></div>
         </div>
         <table class="lines">
             <thead><tr><th>Description</th><th class="amt">Amount</th></tr></thead>
@@ -157,6 +160,35 @@
 </main>
 
 <script>
+        // Groundproof badge: a dated snapshot taken when the document was created. Built with
+        // textContent and a checked https link only.
+        function renderGroundproof(box, g) {
+            box.replaceChildren();
+            if (!g || !g.profileUrl || !/^https:\/\/[^\s]+$/.test(g.profileUrl)) { box.hidden = true; return; }
+            const head = document.createElement('div');
+            head.className = 'gp-head';
+            head.textContent = 'Groundproof profile: claimed by the business';
+            box.append(head);
+            const checks = Array.isArray(g.checks) ? g.checks : [];
+            if (checks.length) {
+                const list = document.createElement('div');
+                list.className = 'gp-checks';
+                list.textContent = checks.map(c => `✓ ${c.label}${c.expiresOn ? ` (valid to ${c.expiresOn})` : ''}`).join('   ');
+                box.append(list);
+            }
+            const foot = document.createElement('div');
+            foot.className = 'gp-foot';
+            foot.append(document.createTextNode(`As of ${g.asOf || ''}. `));
+            const a = document.createElement('a');
+            a.href = g.profileUrl;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = 'See the profile and check each item';
+            foot.append(a);
+            box.append(foot);
+            box.hidden = false;
+        }
+
     const id = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
     const $ = s => document.getElementById(s);
     const day = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString([], { dateStyle: 'medium' }); } catch { return d; } };
@@ -172,6 +204,7 @@
         $('invDue').textContent = inv.dueDays ? `Due ${day(inv.dueDate)}` : 'Due on receipt';
         const from = [inv.contractor, inv.taxNumber && !(inv.contractor || '').includes(inv.taxNumber) ? `GST/HST # ${inv.taxNumber}` : ''].filter(Boolean).join('\n');
         $('invFrom').textContent = from ? `From\n${from}` : '';
+        renderGroundproof($('gpBadge'), inv.groundproof);
         if (inv.logoUrl) { $('invLogo').src = inv.logoUrl; $('invLogo').alt = 'Contractor logo'; $('invLogo').hidden = false; }
         if (inv.status === 'paid' || inv.status === 'overdue') {
             $('invStamp').textContent = inv.status === 'paid' ? 'Paid in full' : 'Overdue';

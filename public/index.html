@@ -1196,6 +1196,11 @@
                                 <label for="profileTaxNumber" class="mb-1">GST/HST number</label>
                                 <input type="text" id="profileTaxNumber" placeholder="e.g. 123456789 RT0001" maxlength="40" class="input-field py-2.5 text-sm">
                             </div>
+                            <div class="sm:col-span-2">
+                                <label for="profileGroundproofBadge" class="mb-1">Groundproof badge code <span class="text-[var(--text-secondary)] font-normal">(optional)</span></label>
+                                <input type="text" id="profileGroundproofBadge" placeholder="gpb_…" maxlength="40" autocomplete="off" spellcheck="false" class="input-field py-2.5 text-sm">
+                                <p class="text-[11px] text-[var(--text-secondary)] mt-1 leading-snug">Claim your company's free profile on Groundproof and paste its badge code here. Your claimed and verified badges then show on the quotes, change orders and invoices you send.</p>
+                            </div>
                             <div>
                                 <label for="profileValidDays" class="mb-1">Quotes valid for</label>
                                 <select id="profileValidDays" class="input-field py-2.5 text-sm cursor-pointer">
@@ -2615,7 +2620,7 @@
         }
 
         const CONTRACTOR_PROFILE_KEY = 'scopeShieldContractorProfile';
-        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileEtransfer', 'profileLogo'];
+        const PROFILE_FIELD_IDS = ['profileCompany', 'profileContractorName', 'profileLicense', 'profilePhone', 'profileEmail', 'profileProvince', 'profileTaxNumber', 'profileValidDays', 'profilePayNote', 'profileEtransfer', 'profileLogo', 'profileGroundproofBadge'];
 
         function getContractorProfile() {
             try {
