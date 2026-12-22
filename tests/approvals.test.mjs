@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url);
 import Stripe from 'stripe';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-blobs-'));
 const server = new BlobsServer({ directory: dir, token: 'tok', port: 18989 });
@@ -93,7 +94,7 @@ const A = async (method, path, { token, body, id, ip } = {}) => {
   const r = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: ip || '9.9.9.9' });
   return { status: r.status, body: await r.json() };
 };
-const doc = { title: 'Hallway lighting', mode: 'Change Order', clientName: 'Jane', price: '$850', timeline: '3 days', paymentSplit: '50/50', contract: { original: '$12,000', change: '$850', total: '$12,850' }, contractor: 'Apex Electric', document: 'INCLUDED DELIVERABLES\n→ 4 pot lights\nOUT OF SCOPE\n✕ Drywall' };
+const doc = { title: 'Hallway lighting', mode: 'Change Order', clientName: 'Jane', clientEmail: 'jane@client.test', price: '$850', timeline: '3 days', paymentSplit: '50/50', contract: { original: '$12,000', change: '$850', total: '$12,850' }, contractor: 'Apex Electric', document: 'INCLUDED DELIVERABLES\n→ 4 pot lights\nOUT OF SCOPE\n✕ Drywall' };
 
 let r = await A('POST', '/api/approvals', { body: doc }); assert.equal(r.status, 401);
 r = await A('POST', '/api/approvals', { token: 'tok-free', body: doc }); assert.equal(r.status, 402);
@@ -112,7 +113,7 @@ console.log('ok: client can view; contractor email not exposed');
 r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'J', consent: true } }); assert.equal(r.status, 400);
 r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: false } }); assert.equal(r.status, 400);
 r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true, documentHash: 'nope' } }); assert.equal(r.status, 409);
-r = await A('POST', `/api/approvals/${id}/approve`, { id, ip: '5.6.7.8', body: { name: 'Jane Roe', consent: true, documentHash: hash } });
+r = await A('POST', `/api/approvals/${id}/approve`, { id, ip: '5.6.7.8', body: { name: 'Jane Roe', consent: true, code: await codeFor(id), documentHash: hash } });
 assert.equal(r.status, 200); assert.equal(r.body.approval.status, 'approved'); assert.equal(r.body.approval.approval.name, 'Jane Roe');
 assert.ok(!('ip' in r.body.approval.approval));
 r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Someone Else', consent: true } });
@@ -155,7 +156,7 @@ console.log('ok: contractor sees only their own approvals');
   // The client, and a client who is a contractor themselves, still can.
   assert.equal((await call('GET', url)).body.sender, false);
   const theirs = (await call('GET', '/api/approvals', { token: 'tok-pack' })).cookie.split(';')[0];
-  const signed = await call('POST', url + '/approve', { token: 'tok-pack', cookie: theirs, body: sign });
+  const signed = await call('POST', url + '/approve', { token: 'tok-pack', cookie: theirs, body: { ...sign, code: await codeFor(sent.body.id) } });
   assert.equal(signed.status, 200); assert.equal(signed.body.approval.status, 'approved');
   console.log('ok: the contractor cannot sign their own document, signed in or out; the client can');
 }
@@ -167,7 +168,7 @@ assert.equal(rec.approval.ip, '5.6.7.8'); assert.equal(rec.approval.userAgent, '
 console.log('ok: audit record stores IP, device, time and document fingerprint');
 
 // Edit a sent quote and resend it: same quote number, old link points to the new one.
-const quoteDoc = { title: 'Quote', mode: 'New Scope', clientName: 'Apolo Manufacturing', clientPhone: '555-0100', price: '$14,000', timeline: '2 weeks', document: 'INCLUDED DELIVERABLES\n→ New panel\nOUT OF SCOPE\n✕ Permits',
+const quoteDoc = { title: 'Quote', mode: 'New Scope', clientName: 'Apolo Manufacturing', clientEmail: 'buyer@apolo.test', clientPhone: '555-0100', price: '$14,000', timeline: '2 weeks', document: 'INCLUDED DELIVERABLES\n→ New panel\nOUT OF SCOPE\n✕ Permits',
   editor: { html: '<div id="quoteItems"><input class="q-rate" value="14000"></div>', fields: { price: '$14,000', notes: 'secret notes', client_name: 'Apolo Manufacturing' } } };
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: quoteDoc }); assert.equal(r.status, 201);
 const q1 = r.body.id; const qNum = r.body.approval.quoteNumber; assert.match(qNum, /^Q-\d{4}$/);
@@ -183,7 +184,7 @@ r = await A('POST', '/api/approvals', { token: 'tok-pack', body: { ...quoteDoc, 
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, mode: 'Change Order', replaces: q1 } }); assert.equal(r.status, 400);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, price: '$15,000', document: quoteDoc.document.replace('✕ Permits', '✕ Permits\n→ Haul away old panel'), replaces: q1 } }); assert.equal(r.status, 201);
 assert.deepEqual(r.body.approval.changes.added, ['→ Haul away old panel']); assert.deepEqual(r.body.approval.changes.removed, []);
-assert.equal(r.body.clientEmailed, false); // no client email on this quote
+assert.equal(r.body.clientEmailed, true);
 const q2 = r.body.id; assert.equal(r.body.approval.quoteNumber, qNum); assert.equal(r.body.approval.revision, 2);
 assert.deepEqual(r.body.approval.changes.facts, [{ label: 'Price', from: '$14,000', to: '$15,000' }]);
 r = await A('GET', '/api/approvals/' + q2, { id: q2 }); assert.equal(r.body.approval.changes.facts[0].to, '$15,000');
@@ -201,8 +202,82 @@ assert.ok(sentMail); assert.match(sentMail.subject, /^Updated quote Q-\d{4} from
 assert.ok(sentMail.html.includes('$14,000 → $16,000')); assert.ok(sentMail.html.includes('/approve/' + r.body.id));
 console.log('ok: the client is emailed when a quote is resent, with what changed and the new link');
 
-r = await A('POST', `/api/approvals/${q2}/approve`, { id: q2, body: { name: 'Jane Roe', consent: true } }); assert.equal(r.status, 200);
+r = await A('POST', `/api/approvals/${q2}/approve`, { id: q2, body: { name: 'Jane Roe', consent: true, code: await codeFor(q2) } }); assert.equal(r.status, 200);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, replaces: q2 } }); assert.equal(r.status, 409);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: quoteDoc }); assert.notEqual(r.body.approval.quoteNumber, qNum);
 console.log('ok: a signed quote cannot be replaced, and the next new quote gets the next number');
+// Signing takes a code emailed to the client.
+{
+  const store = getStore({ name: 'approvals', consistency: 'strong' });
+  const send = async (extra = {}) => A('POST', '/api/approvals', { token: 'tok-paid', body: { ...quoteDoc, ...extra } });
+  const act = (id, action, body, ip = '4.4.4.4') => A('POST', `/api/approvals/${id}/${action}`, { id, ip, body });
+  const sign = { name: 'Jane Roe', consent: true };
+  const codeIn = mail => /^(\d{6}) is your code/.exec(mail.subject)[1];
+  const wrong = code => String((Number(code) + 1) % 1000000).padStart(6, '0');
+
+  for (const clientEmail of ['', 'nope', 'PAID@example.com']) {
+    const res = await send({ clientEmail }); assert.equal(res.status, 400); assert.equal(res.body.field, 'clientEmail');
+  }
+  console.log('ok: sending needs a client email that is not the contractor\'s own');
+
+  let id = (await send()).body.id;
+  let res = await A('GET', '/api/approvals/' + id, { id });
+  assert.equal(res.body.approval.codeEmail, 'b•••@apolo.test'); assert.ok(!JSON.stringify(res.body).includes('buyer@'));
+  res = await act(id, 'approve', sign); assert.equal(res.status, 400); assert.equal(res.body.needsCode, true);
+  res = await act(id, 'approve', { ...sign, code: '123456' }); assert.equal(res.status, 400); // none sent yet
+  let n = mails.length;
+  res = await act(id, 'code', { email: 'contractor.other@example.com' });
+  assert.equal(res.status, 200); assert.equal(res.body.to, 'b•••@apolo.test'); assert.equal(mails.length, n + 1);
+  assert.equal(mails.at(-1).to, 'buyer@apolo.test'); // never the typed address
+  const code = codeIn(mails.at(-1));
+  assert.ok(!JSON.stringify(res.body).includes(code));
+  assert.ok(!JSON.stringify(await getStore({ name: 'signing-codes', consistency: 'strong' }).get(id, { type: 'json' })).includes(`"${code}"`));
+  res = await act(id, 'approve', { ...sign, code: wrong(code) }); assert.equal(res.status, 400);
+  res = await act(id, 'approve', { ...sign, name: 'J', code }); assert.equal(res.status, 400);
+  n = mails.length;
+  res = await act(id, 'approve', { ...sign, code: `${code.slice(0, 3)} ${code.slice(3)}` });
+  assert.equal(res.status, 200); assert.equal(res.body.approval.status, 'approved'); assert.ok(!JSON.stringify(res.body).includes('buyer@'));
+  assert.ok(mails.slice(n).some(m => m.to === 'buyer@apolo.test' && /^Your signed quote/.test(m.subject)));
+  res = await A('GET', `/api/approvals/${id}/certificate`, { id, token: 'tok-paid' });
+  assert.equal(res.body.certificate.approval.code.email, 'buyer@apolo.test'); assert.equal(res.body.certificate.approval.code.source, 'document');
+  assert.equal(await getStore({ name: 'signing-codes', consistency: 'strong' }).get(id), null);
+  console.log('ok: only the code emailed to the client signs, the page never sees it, and the certificate records it');
+
+  // Five wrong tries use a code up; an old or another document's code fails.
+  id = (await send()).body.id; const other = (await send()).body.id;
+  await act(id, 'code', {}); const first = codeIn(mails.at(-1));
+  await act(other, 'code', {}); const others = codeIn(mails.at(-1));
+  if (others !== first) assert.equal((await act(id, 'approve', { ...sign, code: others })).status, 400);
+  const guesses = await Promise.all(Array.from({ length: 7 }, () => act(id, 'approve', { ...sign, code: wrong(first) }, '4.4.4.5')));
+  assert.ok(guesses.every(g => g.status === 400));
+  res = await act(id, 'approve', { ...sign, code: first }); assert.equal(res.status, 400); assert.match(res.body.error, /Too many wrong/);
+  await act(id, 'code', {}); const second = codeIn(mails.at(-1));
+  if (first !== second) assert.equal((await act(id, 'approve', { ...sign, code: first }, '4.4.4.6')).status, 400);
+  const codes = getStore({ name: 'signing-codes', consistency: 'strong' });
+  const saved = await codes.get(id, { type: 'json' });
+  await codes.setJSON(id, { ...saved, expiresAt: Date.now() - 1 });
+  res = await act(id, 'approve', { ...sign, code: second }, '4.4.4.6'); assert.equal(res.status, 400); assert.match(res.body.error, /expired/);
+  const sends = []; for (let i = 0; i < 5; i += 1) sends.push((await act(id, 'code', {}, `4.4.5.${i}`)).status);
+  assert.deepEqual(sends, [200, 200, 200, 429, 429]);
+  assert.equal((await A('POST', `/api/approvals/${other}/code`, { id: other, token: 'tok-paid', body: {} })).status, 403);
+  console.log('ok: codes run out after 5 wrong tries or 15 minutes, resends are limited, the sender cannot ask for one');
+
+  // Sent before a client email was required: the client gives theirs.
+  id = (await send()).body.id;
+  await store.setJSON(id, { ...(await store.get(id, { type: 'json' })), clientEmail: '' });
+  res = await A('GET', '/api/approvals/' + id, { id }); assert.equal(res.body.approval.codeEmail, null);
+  assert.equal((await act(id, 'code', {}, '4.4.6.1')).status, 400);
+  assert.equal((await act(id, 'code', { email: 'Paid@example.com' }, '4.4.6.1')).status, 400);
+  assert.equal((await act(id, 'code', { email: 'Jane@Home.test' }, '4.4.6.1')).status, 200);
+  assert.equal(mails.at(-1).to, 'jane@home.test');
+  res = await act(id, 'approve', { ...sign, code: codeIn(mails.at(-1)) }, '4.4.6.1'); assert.equal(res.status, 200);
+  res = await A('GET', `/api/approvals/${id}/certificate`, { id, token: 'tok-paid' });
+  assert.equal(res.body.certificate.approval.code.source, 'signer'); assert.equal(res.body.certificate.approval.code.email, 'jane@home.test');
+  // Mail down: say so, and leave no code behind.
+  id = (await send()).body.id;
+  const key = env.MAILER_KEY; env.MAILER_KEY = '';
+  assert.equal((await act(id, 'code', {}, '4.4.6.2')).status, 502); env.MAILER_KEY = key;
+  assert.equal(await codes.get(id), null);
+  console.log('ok: older quotes without a client email can still be signed, and a failed email is reported');
+}
 await server.stop(); proxy.close();

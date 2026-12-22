@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url);
 import Stripe from 'stripe';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-jobs-'));
 const server = new BlobsServer({ directory: dir, token: 'tok', port: 18991 });
@@ -96,14 +97,14 @@ const call2 = async (fn, method, path, { token, body, id } = {}) => {
   return { status: r.status, body: await r.json() };
 };
 const A = (m, p, o) => call2(appr, m, p, o);
-const sign = id => A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true } });
+const sign = async id => A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true, code: await codeFor(id) } });
 const text = 'INCLUDED DELIVERABLES\n→ Kitchen reno\nOUT OF SCOPE\n✕ Permits';
 
 await sendEvent('checkout.session.completed', { id: 'cs_s', mode: 'subscription', payment_status: 'paid', payment_link: 'plink_sub', customer: 'cus_s', subscription: 'sub_s', customer_details: { email: 'paid@example.com' } });
 await sendEvent('checkout.session.completed', { id: 'cs_p', mode: 'payment', payment_status: 'paid', payment_link: 'plink_pack', customer: 'cus_p', customer_details: { email: 'pack@example.com' } });
 
 // A quote, signed → a job.
-let r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', clientName: 'Jane R. — 14 Oak St', price: '$12,000.00', paymentSplit: '50% Upfront / 50% on Completion', document: text } });
+let r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', clientEmail: 'jane@client.test', clientName: 'Jane R. — 14 Oak St', price: '$12,000.00', paymentSplit: '50% Upfront / 50% on Completion', document: text } });
 const quoteId = r.body.id;
 r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-paid' }); assert.equal(r.body.jobs.length, 0);
 await sign(quoteId);
@@ -113,7 +114,7 @@ assert.ok(!('contractor' in r.body.jobs[0]));
 console.log('ok: a signed quote shows up as a job');
 
 // Change orders linked to the job; only signed ones count toward the total.
-const co = { title: 'Change order', mode: 'Change Order', clientName: 'Jane', price: '$850', document: text, jobId: quoteId };
+const co = { title: 'Change order', mode: 'Change Order', clientName: 'Jane', clientEmail: 'jane@client.test', price: '$850', document: text, jobId: quoteId };
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: co }); assert.equal(r.status, 201); const co1 = r.body.id;
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, price: '$1,200.50' } }); const co2 = r.body.id;
 r = await A('GET', '/api/approvals/' + co2, { id: co2 }); assert.equal(r.body.approval.changeOrderNumber, 2);
@@ -127,7 +128,7 @@ console.log('ok: change orders link to the job and only signed ones add to the c
 
 // Someone else's job, an unsigned quote, or a junk id can't be linked.
 r = await A('POST', '/api/approvals', { token: 'tok-pack', body: co }); assert.equal(r.status, 400);
-r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', price: '$5', document: text } }); const unsignedQuote = r.body.id;
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', clientEmail: 'jane@client.test', price: '$5', document: text } }); const unsignedQuote = r.body.id;
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, jobId: unsignedQuote } }); assert.equal(r.status, 400);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, jobId: '../../etc' } }); assert.equal(r.status, 400);
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, jobId: undefined } }); assert.equal(r.status, 201);
@@ -172,7 +173,7 @@ r = await call2(inv, 'POST', '/api/invoices', { token: 'tok-paid', body: { jobId
 assert.equal(r.status, 201); assert.equal(r.body.invoice.subtotalCents, 1208500); assert.equal(r.body.invoice.taxCents, -6500);
 assert.deepEqual(r.body.invoice.lines.filter(l => l.amountCents < 0).map(l => l.amount), ['-$565.00', '-$200.00']);
 // A quote's price is never read as negative.
-r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', price: '-$700', amounts: { subtotal: '-$700' }, document: text } });
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', clientEmail: 'jane@client.test', price: '-$700', amounts: { subtotal: '-$700' }, document: text } });
 r = await A('GET', '/api/approvals/' + r.body.id, { id: r.body.id }); assert.equal(r.body.approval.amounts.totalCents, 70000);
 console.log('ok: a credit change order lowers the contract total and the invoice');
 

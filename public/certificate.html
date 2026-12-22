@@ -95,7 +95,8 @@
             <dt>Status</dt><dd id="cStatus"></dd>
             <dt>Signed by</dt><dd id="cName"></dd>
             <dt>Signed at</dt><dd id="cTime"></dd>
-            <dt>Client email for copy</dt><dd id="cEmail"></dd>
+            <dt>Signing code sent to</dt><dd id="cCode"></dd>
+            <dt>Copy emailed to</dt><dd id="cEmail"></dd>
             <dt>IP address</dt><dd id="cIp" class="money"></dd>
             <dt>Device / browser</dt><dd id="cUa"></dd>
             <dt>Consent given</dt><dd id="cConsent"></dd>
@@ -139,6 +140,9 @@
             $('cName').textContent = a?.name || '—';
             $('cTime').textContent = a ? fmt(a.approvedAt) : '—';
             $('cEmail').textContent = a?.clientEmail || 'Not requested';
+            $('cCode').textContent = a?.code
+                ? `${a.code.email} (${a.code.source === 'document' ? 'the client email the contractor put on this document' : 'typed by the person signing'}). Sent ${fmt(a.code.sentAt)}, entered ${fmt(a.code.enteredAt)}.`
+                : a ? 'Signed before email codes were used' : '—';
             $('cIp').textContent = a?.ip || '—';
             $('cUa').textContent = a?.userAgent || '—';
             $('cConsent').textContent = a?.consentText ? `“${a.consentText}” (box ticked, name typed)` : '—';

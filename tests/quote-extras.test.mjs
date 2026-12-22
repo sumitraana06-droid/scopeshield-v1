@@ -7,6 +7,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 const ROOT = new URL('../', import.meta.url);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-blobs-'));
@@ -61,7 +62,7 @@ await writeProfileData('pro@example.com', { profile });
 console.log('ok: e-Transfer email is checked and saved with the business profile');
 
 const quote = {
-  title: 'Quote', mode: 'New Scope', clientName: 'Jane Roe', clientPhone: '416 555 0100', price: '$11,300.00', contractor: 'Apex Reno\n905 555 0199',
+  title: 'Quote', mode: 'New Scope', clientName: 'Jane Roe', clientEmail: 'jane@client.test', clientPhone: '416 555 0100', price: '$11,300.00', contractor: 'Apex Reno\n905 555 0199',
   amounts: { subtotal: '$10,000.00', taxRate: 0.13, taxLabel: 'HST 13%' },
   addons: [{ description: 'Pot lights in hallway', amount: '$600.00' }, { description: 'Paint ceiling', amount: '$400' }, { description: 'Free thing', amount: '$0' }],
   deposit: { percent: 30 },
@@ -140,7 +141,7 @@ console.log('ok: client messages are rate limited');
 const hash = v.documentHash;
 r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true, documentHash: hash, addons: ['a9'] } });
 assert.equal(r.status, 409);
-r = await A('POST', `/api/approvals/${id}/approve`, { id, ip: '6.6.6.6', body: { name: 'Jane Roe', consent: true, documentHash: hash, addons: ['a1'] } });
+r = await A('POST', `/api/approvals/${id}/approve`, { id, ip: '6.6.6.6', body: { name: 'Jane Roe', consent: true, code: await codeFor(id), documentHash: hash, addons: ['a1'] } });
 assert.equal(r.status, 200);
 v = r.body.approval;
 assert.equal(v.amounts.subtotalCents, 1060000); assert.equal(v.amounts.taxCents, 137800); assert.equal(v.amounts.totalCents, 1197800);
@@ -180,7 +181,7 @@ const upd = r.body.messages[2];
 assert.match(upd.message, /^Updated quote sent \(version 2\)/); assert.match(upd.message, /Added: \(no paint\)/); assert.equal(upd.name, 'Apex Reno');
 // The update line doesn't count as the client waiting for an answer, and a reply email still finds the client.
 r = await A('POST', `/api/approvals/${q3}/messages`, { id: q3, token: 'tok-pro', body: { message: 'Updated, have a look.' } });
-assert.equal(r.status, 200); assert.equal(r.body.clientEmailed, false);
+assert.equal(r.status, 200); assert.equal(r.body.clientEmailed, true);
 // A second resend adds a second update line.
 r = await A('POST', '/api/approvals', { token: 'tok-pro', body: { ...quote, addons: [], deposit: null, replaces: q3, price: '$9,000.00', amounts: { subtotal: '$8,000.00', taxRate: 0.13, taxLabel: 'HST 13%' }, document: quote.document + '\n(no paint)' } });
 r = await A('GET', `/api/approvals/${r.body.id}/messages`, { id: r.body.id });
@@ -201,7 +202,7 @@ assert.deepEqual(co.contract, { original: '$11,978.00', change: '+$1,130.00', to
 assert.equal(co.addons.length, 1); assert.equal(co.deposit.cents, 113000); assert.equal(co.etransfer, 'pay@apexreno.ca');
 r = await A('POST', `/api/approvals/${co.id}/viewed`, { id: co.id, ip: '3.3.3.3' });
 assert.match(mails.at(-1).subject, /Jane Roe opened your change order/);
-r = await A('POST', `/api/approvals/${co.id}/approve`, { id: co.id, ip: '3.3.3.4', body: { name: 'Jane Roe', consent: true, documentHash: co.documentHash, addons: ['a1'] } });
+r = await A('POST', `/api/approvals/${co.id}/approve`, { id: co.id, ip: '3.3.3.4', body: { name: 'Jane Roe', consent: true, code: await codeFor(co.id), documentHash: co.documentHash, addons: ['a1'] } });
 assert.equal(r.status, 200);
 assert.equal(r.body.approval.price, '$1,356.00');
 assert.deepEqual(r.body.approval.contract, { original: '$11,978.00', change: '+$1,356.00', total: '$13,334.00' });

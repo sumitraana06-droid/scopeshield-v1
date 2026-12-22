@@ -61,6 +61,9 @@
         .btn:hover { background: var(--accent-hover); transform: translateY(-2px); }
         .btn:active { transform: scale(.97); }
         .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+        #signCode { font-size: 24px; font-weight: 700; letter-spacing: .3em; text-align: center; }
+        .link { border: 0; background: none; padding: 10px 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+        .link:disabled { opacity: .55; cursor: default; text-decoration: none; }
         .btn.secondary { background: transparent; color: var(--text); border: 1px solid var(--border); box-shadow: none; min-height: 48px; font-size: 15px; }
         .error { color: var(--bad); font-size: 14px; font-weight: 600; margin: 12px 0 0; min-height: 1em; }
         .small { font-size: 12px; color: var(--text2); line-height: 1.5; margin: 14px 0 0; }
@@ -179,19 +182,27 @@
         <form id="approveForm" novalidate>
             <label class="field" for="signerName">Type your full name to sign</label>
             <input id="signerName" type="text" autocomplete="name" placeholder="Full name" required maxlength="120">
-            <label class="field" for="signerEmail" style="margin-top: 14px">Email me a copy (optional)</label>
-            <input id="signerEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="254" style="width: 100%; font: 500 17px 'Plus Jakarta Sans', sans-serif; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; outline: none;">
+            <div id="emailRow" hidden>
+                <label class="field" for="signerEmail" style="margin-top: 14px">Your email</label>
+                <input id="signerEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="254">
+            </div>
             <label class="consent"><input id="consent" type="checkbox"> <span id="consentText">I have read this document, I agree to it, and I agree to sign it electronically.</span></label>
-            <button id="approveBtn" class="btn" type="submit">Approve &amp; sign</button>
+            <p id="codeNote" class="small"></p>
+            <div id="codeStep" hidden>
+                <label class="field" for="signCode" style="margin-top: 18px">Enter the 6-digit code</label>
+                <input id="signCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000">
+                <p class="small"><span id="codeSentTo"></span> <button id="resendCode" class="link" type="button">Send a new code</button></p>
+            </div>
+            <button id="approveBtn" class="btn" type="submit">Email me a code to sign</button>
             <p id="formError" class="error" role="alert"></p>
-            <p class="small">Your name, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record (<a href="/privacy" target="_blank" rel="noopener" style="color: inherit">privacy</a>).</p>
+            <p class="small">Your name and email, the time, your IP address and device, and a fingerprint of this exact document are saved as the signing record (<a href="/privacy" target="_blank" rel="noopener" style="color: inherit">privacy</a>).</p>
         </form>
     </section>
 
     <section id="senderCard" class="card no-print" hidden>
         <p class="eyebrow">You sent this, so only your client can sign</p>
         <p style="margin: 8px 0 0; line-height: 1.55">The signing form is hidden because ScopeShield was used in this browser with the account that sent this document. It doesn't matter which email the link was opened from.</p>
-        <p style="margin: 10px 0 0; line-height: 1.55">Your client won't see this message. When they open the link on their own phone or computer, they get the form to type their name and approve.</p>
+        <p style="margin: 10px 0 0; line-height: 1.55">Your client won't see this message. When they open the link on their own phone or computer, they get the form to type their name, and we email them a code to sign with.</p>
         <button id="senderCopy" class="btn secondary" type="button">Copy link for your client</button>
     </section>
 
@@ -217,7 +228,7 @@
     <section id="doneCard" class="card done" hidden>
         <div class="check" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
         <h1>Approved</h1>
-        <p class="small" id="doneNote" style="margin-top: 6px">Your contractor can see this approval now. Keep a copy for your records.</p>
+        <p class="small" id="doneNote" style="margin-top: 6px">Your contractor can see this approval now, and a copy is on its way to your email.</p>
         <div class="receipt">
             <div><span>Signed by</span><span id="rName"></span></div>
             <div><span>Date &amp; time</span><span id="rTime"></span></div>
@@ -448,6 +459,11 @@
             show($('doneCard'));
         } else {
             show($('signCard'), !isSender);
+            // Documents sent before a client email was required ask for it here.
+            show($('emailRow'), !a.codeEmail);
+            $('codeNote').textContent = a.codeEmail
+                ? `To confirm it's you, we'll email a code to ${a.codeEmail}. Not your address? Ask your contractor to update it and send this again.`
+                : "To confirm it's you, we'll email a code to this address.";
         }
         renderChat();
         if ((a.addons || []).length) $('consentText').textContent = 'I have read this document, I agree to it with the optional add-ons I ticked, and I agree to sign it electronically.';
@@ -635,32 +651,87 @@
         }
     }
 
+    // Signing takes two steps: the first tap emails a code, the second signs
+    // with it. The server checks the code.
+    const signing = { codeSent: false, timer: null };
+
+    async function post(action, body) {
+        const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/${action}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (data.sender) { isSender = true; render(current); return null; }
+        if (!r.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+        return data;
+    }
+
+    function holdResend(seconds) {
+        const button = $('resendCode');
+        clearInterval(signing.timer);
+        const tick = () => {
+            button.disabled = seconds > 0;
+            button.textContent = seconds > 0 ? `Send a new code in ${seconds}s` : 'Send a new code';
+            if (seconds <= 0) clearInterval(signing.timer);
+            seconds -= 1;
+        };
+        tick();
+        signing.timer = setInterval(tick, 1000);
+    }
+
+    async function sendCode() {
+        const data = await post('code', { email: $('signerEmail').value.trim() });
+        if (!data) return;
+        if (data.approval) { render(data.approval); return; } // already signed elsewhere
+        signing.codeSent = true;
+        $('codeSentTo').textContent = `Sent to ${data.to}. It works for ${data.minutes} minutes. Check your spam folder if you don't see it.`;
+        $('signCode').value = '';
+        show($('codeNote'), false);
+        show($('codeStep'));
+        holdResend(30);
+        $('signCode').focus();
+    }
+
+    // A changed address needs its own code.
+    $('signerEmail').addEventListener('input', () => {
+        if (!signing.codeSent) return;
+        signing.codeSent = false;
+        show($('codeStep'), false);
+        show($('codeNote'));
+        $('approveBtn').textContent = 'Email me a code to sign';
+    });
+
+    $('resendCode').addEventListener('click', async () => {
+        $('formError').textContent = '';
+        $('resendCode').disabled = true;
+        try { await sendCode(); } catch (err) { $('formError').textContent = err.message; $('resendCode').disabled = false; }
+    });
+
     $('approveForm').addEventListener('submit', async e => {
         e.preventDefault();
         const name = $('signerName').value.trim();
+        const code = $('signCode').value.replace(/\D/g, '');
         $('formError').textContent = '';
         if (name.length < 2) { $('formError').textContent = 'Type your full name to sign.'; $('signerName').focus(); return; }
+        if (!$('emailRow').hidden && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('signerEmail').value.trim())) { $('formError').textContent = 'Enter your email address so we can send your code.'; $('signerEmail').focus(); return; }
         if (!$('consent').checked) { $('formError').textContent = 'Tick the box to confirm you agree.'; return; }
+        if (signing.codeSent && code.length !== 6) { $('formError').textContent = 'Enter the 6-digit code from the email.'; $('signCode').focus(); return; }
         $('approveBtn').disabled = true;
-        $('approveBtn').textContent = 'Signing…';
+        $('approveBtn').textContent = signing.codeSent ? 'Signing…' : 'Sending code…';
         try {
-            const r = await fetch(`/api/approvals/${encodeURIComponent(id)}/approve`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-                body: JSON.stringify({ name, consent: true, documentHash: current?.documentHash, clientEmail: $('signerEmail').value.trim(), addons: [...picked] }),
-            });
-            const data = await r.json();
-            if (data.sender) { isSender = true; render(current); return; }
-            if (!r.ok || !data.approval) throw new Error(data.error || 'Could not save your approval. Please try again.');
+            if (!signing.codeSent) { await sendCode(); return; }
+            const data = await post('approve', { name, consent: true, code, documentHash: current?.documentHash, addons: [...picked] });
+            if (!data) return;
             chat.open = false;
             stopChatPolling();
+            clearInterval(signing.timer);
             if (navigator.vibrate) navigator.vibrate(18);
-            if ($('signerEmail').value.trim()) $('doneNote').textContent = 'Your contractor can see this approval now, and a copy is on its way to your email.';
             render(data.approval);
             $('doneCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } catch (err) {
             $('formError').textContent = err.message;
+        } finally {
             $('approveBtn').disabled = false;
-            $('approveBtn').textContent = 'Approve & sign';
+            $('approveBtn').textContent = signing.codeSent ? 'Approve & sign' : 'Email me a code to sign';
         }
     });
 
