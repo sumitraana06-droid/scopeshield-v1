@@ -1,5 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import { ownerKey, updateJSON } from './jobs.js';
+import { BADGE_CODE } from './groundproof.js';
 
 // The contractor's saved business details, prices and clients.
 //
@@ -39,6 +40,8 @@ export function cleanProfile(input) {
     out.profileProvince = PROVINCES.has(input.profileProvince) ? input.profileProvince : '';
     out.profileValidDays = VALID_DAYS.has(String(input.profileValidDays)) ? String(input.profileValidDays) : '';
     out.profileLogo = MEDIA_ID.test(String(input.profileLogo || '')) ? input.profileLogo : '';
+    const badge = text(input.profileGroundproofBadge, 40).toLowerCase();
+    out.profileGroundproofBadge = BADGE_CODE.test(badge) ? badge : '';
     const savedAt = Number(input.savedAt);
     out.savedAt = Number.isFinite(savedAt) && savedAt > 0 ? Math.min(savedAt, Date.now() + 60000) : Date.now();
     return out;
@@ -112,5 +115,6 @@ export async function documentDetails(email) {
         validDays: Number(profile?.profileValidDays) || DEFAULT_VALID_DAYS,
         payNote: profile?.profilePayNote || '',
         etransfer: profile?.profileEtransfer || '',
+        groundproofBadge: profile?.profileGroundproofBadge || '',
     };
 }
