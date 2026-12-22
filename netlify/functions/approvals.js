@@ -9,10 +9,12 @@ import { track } from '../lib/metrics.js';
 import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
 import { documentDetails } from '../lib/profile.js';
 import { ownedMediaIds } from '../lib/media.js';
+import { CODE_MINUTES, checkCode, forgetCode, issueCode, maskEmail } from '../lib/signing-code.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-// The signer can ask for their own copy; it links back to the signed page.
+// The signer gets their own copy at the address their code went to; it links
+// back to the signed page.
 async function sendClientCopy(record, viewUrl) {
     const email = record.approval?.clientEmail;
     if (!email) return { sent: false, reason: 'no-email' };
@@ -42,6 +44,27 @@ async function sendClientCopy(record, viewUrl) {
             rows,
             button: { label: 'View the signed document', url: viewUrl },
             footnote: 'Questions about the work itself? Contact your contractor directly.',
+        }),
+    });
+}
+
+async function sendCodeEmail(record, email, code) {
+    const kind = documentKind(record);
+    const business = businessName(record);
+    const ref = record.quoteNumber ? ` ${record.quoteNumber}` : '';
+    return sendEmail({
+        to: email,
+        subject: `${code} is your code to sign the ${kind} from ${business}`,
+        html: brandedEmail({
+            preheader: `Enter it on the signing page within ${CODE_MINUTES} minutes.`,
+            eyebrow: 'Your signing code',
+            title: code,
+            paragraphs: [
+                `Enter this code on the signing page to approve and sign the ${kind}${ref} from ${business}. It works for ${CODE_MINUTES} minutes.`,
+                `Entering it signs the ${kind} in your name. Don't share it with anyone, including your contractor.`,
+            ],
+            rows: [['Client / job', record.clientName], ['Price', record.price]].filter(([, v]) => v),
+            footnote: "Didn't ask for this? Nothing has been signed. You can ignore this email.",
         }),
     });
 }
@@ -82,7 +105,8 @@ export async function sendUpdatedQuoteEmail(record, viewUrl) {
 // Client approval links.
 //
 // A paying contractor turns a finished scope into a link. The client opens it
-// on any phone, types their name, ticks the consent box and taps Approve. We
+// on any phone, types their name, ticks the consent box, enters the code we
+// email them (lib/signing-code.js) and taps Approve. We
 // keep an audit record of what was approved (the exact text and its SHA-256
 // fingerprint), who typed their name, when, from which IP address and device.
 // That is the evidence electronic-signature laws such as the US ESIGN Act /
@@ -263,6 +287,9 @@ function publicView(record) {
         // An old link to a quote that was edited and resent opens the new one.
         replacedBy: record.status === 'withdrawn' && record.replacedBy ? record.replacedBy : null,
         changes: record.changes || null,
+        // Where the signing code goes, partly hidden. Null: the client types
+        // their address (documents sent before a client email was required).
+        codeEmail: record.status === 'pending' ? maskEmail(record.clientEmail) || null : null,
         approval: record.approval
             ? { name: record.approval.name, approvedAt: record.approval.approvedAt, addons: record.approval.addons || [] }
             : null,
@@ -360,6 +387,14 @@ async function createApproval(request) {
         body.clientEmail = clean(body.clientEmail, 254) || job.clientEmail || job.approval?.clientEmail || '';
         body.clientPhone = clean(body.clientPhone, 40) || job.clientPhone || '';
     }
+    // The client signs with a code sent to their email, so it has to be there.
+    const clientEmail = clean(body.clientEmail, 254).toLowerCase();
+    if (!EMAIL_PATTERN.test(clientEmail)) {
+        return json({ error: clientEmail ? 'That client email does not look right.' : "Add your client's email. We send them a code there so only they can sign.", field: 'clientEmail' }, 400);
+    }
+    if (clientEmail === normalizeEmail(user.email)) {
+        return json({ error: "That's your own email. Enter your client's, so the signing code goes to them.", field: 'clientEmail' }, 400);
+    }
     const deposit = amounts && amounts.totalCents > 0 ? cleanDeposit(body.deposit) : null;
     const photos = await ownedMediaIds(user.email, body.photos);
     const createdAt = new Date();
@@ -396,7 +431,7 @@ async function createApproval(request) {
         ...(details.taxNumber ? { taxNumber: details.taxNumber } : {}),
         ...(details.logoId ? { logoId: details.logoId } : {}),
         ...(photos.length ? { photos } : {}),
-        clientEmail: EMAIL_PATTERN.test(clean(body.clientEmail, 254)) ? clean(body.clientEmail, 254).toLowerCase() : '',
+        clientEmail,
         clientPhone: clean(body.clientPhone, 40),
         timeline: clean(body.timeline, 120),
         paymentSplit: clean(body.paymentSplit, 120),
@@ -485,6 +520,7 @@ async function certificate(id, request) {
                 consentText: record.approval.consentText,
                 documentHash: record.approval.documentHash,
                 clientEmail: record.approval.clientEmail || null,
+                code: record.approval.code || null,
                 addons: record.approval.addons || [],
             } : null,
             quotedAmounts: record.quotedAmounts || null,
@@ -531,28 +567,62 @@ async function readOne(id, request) {
     return json({ approval: publicView(record), sender: await isSender(request, record) });
 }
 
+// Why this document can't be signed right now, or null when it can be.
+async function cannotSign(request, record) {
+    if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn by the contractor and can no longer be signed.' }, 410);
+    if (await isSender(request, record)) {
+        return json({ error: 'You sent this document, so you can\'t sign it. Your client needs to open the link on their own phone or computer.', sender: true }, 403);
+    }
+    if (isExpired(record)) return json({ error: 'This quote has expired. Ask your contractor for an updated quote.' }, 410);
+    return null;
+}
+
+// Emails the client their signing code.
+async function sendCode(id, request, context) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
+    const record = await approvals().get(id, { type: 'json' });
+    if (!record) return json({ error: 'This approval link was not found.' }, 404);
+    if (record.status === 'approved') return json({ approval: publicView(record), alreadyApproved: true });
+    const refused = await cannotSign(request, record);
+    if (refused) return refused;
+
+    // The address on the document always wins over a typed one.
+    const email = record.clientEmail || clean(body.email, 254).toLowerCase();
+    if (!EMAIL_PATTERN.test(email)) return json({ error: 'Enter your email address so we can send your code.' }, 400);
+    if (email === normalizeEmail(record.owner)) return json({ error: "Enter your own email address, not your contractor's." }, 400);
+
+    const byIp = await hit('signing-code-ip', clientIp(request, context), LIMITS.signingCodeIp);
+    const byDocument = byIp.allowed ? await hit('signing-code', id, LIMITS.signingCode) : byIp;
+    if (!byDocument.allowed) return tooMany(byDocument.retryAfter, 'Several codes were already sent. Use the newest one, or try again in an hour.');
+
+    const code = await issueCode(id, { email, source: record.clientEmail ? 'document' : 'signer' });
+    const { sent } = await sendCodeEmail(record, email, code);
+    if (!sent) {
+        await forgetCode(id);
+        return json({ error: 'We could not send the code. Please try again in a minute.' }, 502);
+    }
+    return json({ sent: true, to: maskEmail(email), minutes: CODE_MINUTES });
+}
+
 async function approve(id, request, context) {
     const limit = await hit('approval-sign', clientIp(request, context), LIMITS.approvalSign);
     if (!limit.allowed) return tooMany(limit.retryAfter, 'Too many attempts. Please wait a few minutes and try again.');
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
     const name = clean(body.name, 120);
-    const clientEmail = clean(body.clientEmail, 254).toLowerCase();
-    if (clientEmail && !EMAIL_PATTERN.test(clientEmail)) return json({ error: 'That email address does not look right.' }, 400);
     if (name.length < 2) return json({ error: 'Type your full name to approve.' }, 400);
     if (body.consent !== true) return json({ error: 'Tick the box to confirm you agree.' }, 400);
 
     const store = approvals();
+    let verified = null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
         const existing = await store.getWithMetadata(id, { type: 'json' });
         if (!existing) return json({ error: 'This approval link was not found.' }, 404);
         const record = existing.data;
         if (record.status === 'approved') return json({ approval: publicView(record), alreadyApproved: true });
-        if (record.status === 'withdrawn') return json({ error: 'This document was withdrawn by the contractor and can no longer be signed.' }, 410);
-        if (await isSender(request, record)) {
-            return json({ error: 'You sent this document, so you can\'t sign it. Your client needs to open the link on their own phone or computer.', sender: true }, 403);
-        }
-        if (isExpired(record)) return json({ error: 'This quote has expired. Ask your contractor for an updated quote.' }, 410);
+        const refused = await cannotSign(request, record);
+        if (refused) return refused;
         if (body.documentHash && body.documentHash !== record.documentHash) {
             return json({ error: 'This document changed. Reload the page and review it again.' }, 409);
         }
@@ -562,6 +632,14 @@ async function approve(id, request, context) {
             return json({ error: 'This quote changed. Reload the page and review it again.' }, 409);
         }
         const chosen = offered.filter(a => picked.includes(a.id));
+        // Last, so a problem above never uses up one of the client's tries.
+        if (!verified) {
+            // Pages opened before codes existed post without one.
+            if (body.code === undefined) return json({ error: 'Signing now needs a code we email you. Reload this page to get it.', needsCode: true }, 400);
+            const checked = await checkCode(id, body.code);
+            if (!checked.ok) return json({ error: checked.error, needsCode: true }, 400);
+            verified = { email: checked.email, source: checked.source, sentAt: checked.sentAt, enteredAt: new Date().toISOString() };
+        }
         if (chosen.length && record.amounts) {
             // The signed total is the quote plus what the client ticked.
             record.quotedAmounts = record.amounts;
@@ -586,11 +664,13 @@ async function approve(id, request, context) {
                 ? 'I have read this document, agree to it with the optional add-ons I ticked, and agree to sign it electronically.'
                 : 'I have read this document, agree to it, and agree to sign it electronically.',
             documentHash: record.documentHash,
-            clientEmail: clientEmail || null,
+            clientEmail: verified.email,
+            code: verified,
             ...(offered.length ? { addons: chosen.map(({ id, description, amountCents }) => ({ id, description, amountCents })) } : {}),
         };
         const result = await store.setJSON(id, record, { onlyIfMatch: existing.etag });
         if (result.modified) {
+            await forgetCode(id).catch(() => {});
             // Tell the contractor straight away. Runs after the response when the
             // platform allows it, and can never undo or delay the signature.
             const viewUrl = new URL(`/approve/${id}`, request.url).href;
@@ -740,6 +820,7 @@ export default async (request, context) => {
     const id = context?.params?.id;
     const pathname = new URL(request.url).pathname;
     const isApprove = pathname.endsWith('/approve');
+    const isCode = pathname.endsWith('/code');
     const isCertificate = pathname.endsWith('/certificate');
     const isViewed = pathname.endsWith('/viewed');
     // "/question" is the address older copies of the signing page post to.
@@ -769,6 +850,10 @@ export default async (request, context) => {
             if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
             return await editCopy(id, request);
         }
+        if (isCode) {
+            if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
+            return await sendCode(id, request, context);
+        }
         if (isApprove) {
             if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
             return await approve(id, request, context);
@@ -781,4 +866,4 @@ export default async (request, context) => {
     }
 };
 
-export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question', '/api/approvals/:id/messages'] };
+export const config = { path: ['/api/approvals', '/api/approvals/:id', '/api/approvals/:id/approve', '/api/approvals/:id/code', '/api/approvals/:id/certificate', '/api/approvals/:id/edit', '/api/approvals/:id/viewed', '/api/approvals/:id/question', '/api/approvals/:id/messages'] };

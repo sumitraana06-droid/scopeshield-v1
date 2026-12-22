@@ -1460,10 +1460,10 @@
                             <input type="text" id="client_name" placeholder="e.g. Jane R. — 14 Oak St" autocomplete="off" list="savedClientsList" class="input-field">
                             <datalist id="savedClientsList"></datalist>
                             <div class="grid grid-cols-2 gap-3 mt-2 no-print">
-                                <input type="email" id="client_email" placeholder="Client email (optional)" autocomplete="off" maxlength="254" class="input-field text-sm" aria-label="Client email">
+                                <input type="email" id="client_email" placeholder="Client email" autocomplete="off" maxlength="254" class="input-field text-sm" aria-label="Client email, needed to send for signature">
                                 <input type="tel" id="client_phone" placeholder="Client phone (optional)" autocomplete="off" maxlength="40" class="input-field text-sm" aria-label="Client phone">
                             </div>
-                            <p class="text-[11px] text-[var(--text-secondary)] mt-1">Saved to your clients for reminders. Never sent to the AI.</p>
+                            <p class="text-[11px] text-[var(--text-secondary)] mt-1">Email is needed to send for signature: your client gets a code there to sign with. Never sent to the AI.</p>
                         </div>
                         <div class="mt-4">
                             <label for="notes" id="notesLabel">Job details *</label>
@@ -1717,7 +1717,7 @@
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <p id="approvalState" class="approval-state">Waiting for client</p>
-                                <p id="approvalDetail" class="text-sm text-[var(--text-secondary)] mt-1">Link ready. Send it by text — they approve with one tap.</p>
+                                <p id="approvalDetail" class="text-sm text-[var(--text-secondary)] mt-1">Link ready. Send it by text. They sign with a code we email them.</p>
                             </div>
                             <button type="button" onclick="checkApprovalStatus(true)" class="tool-btn" aria-label="Check approval status"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
                         </div>
@@ -4742,7 +4742,7 @@
                         : 'Updated version ready. Text it to your client so they know it changed. The message lists the changes, and they also show at the top of the page. Their old link opens this version too. Add their email next time and we will email them updates automatically.')
                 : activeApproval.views?.last
                     ? `${openedText(activeApproval)}. Your client is looking at it: a quick call or text now often gets it signed.`
-                    : 'Send the link by text. Your client reviews it and signs with one tap. No app or account needed.';
+                    : 'Send the link by text. Your client reviews it and signs with a code we email them. No app or account needed.';
         }
 
         function approvalMessage() {
@@ -4754,7 +4754,7 @@
             const what = isChange ? 'change order' : (isQuoteShown() ? 'quote' : 'scope of work');
             const facts = [price, timeline].filter(Boolean).join(', ');
             if (activeApproval?.updated) return updatedQuoteMessage(client, isChange ? 'change order' : 'quote');
-            return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You can read and sign it here: ${activeApproval?.url || ''}`;
+            return `Hi${client ? ' ' + client : ''}, here's the ${what}${facts ? ` (${facts})` : ''} for your review. You'll get a code by email to sign with. Read and sign it here: ${activeApproval?.url || ''}`;
         }
 
         // After editing a sent quote: tell the client it changed and what changed.
@@ -4908,6 +4908,11 @@
                     }),
                 });
                 const data = await response.json().catch(() => ({}));
+                if (data.field === 'clientEmail') {
+                    const field = document.getElementById('client_email');
+                    field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    field?.focus({ preventScroll: true });
+                }
                 if (!response.ok) throw new Error(data.error || 'Could not create the signing link.');
                 const wasEditing = Boolean(editingSent);
                 setEditingSent(null);

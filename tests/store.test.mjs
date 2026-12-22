@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url);
 import Stripe from 'stripe';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-blobs-'));
 const server = new BlobsServer({ directory: dir, token: 'tok', port: 18989 });
@@ -125,17 +126,16 @@ assert.equal((await req(hist, '/api/history', { token: 'tok-paid', method: 'GET'
 console.log('ok: scope history saved per account (no raw notes), private to its owner, deletable');
 
 // 3. Client copy + certificate
-const doc = { mode: 'Change Order', clientName: 'Jane', price: '$850', timeline: '3 days', document: 'INCLUDED DELIVERABLES -> 4 pot lights and faucet swap' };
+const doc = { mode: 'Change Order', clientName: 'Jane', clientEmail: 'jane@client.com', price: '$850', timeline: '3 days', document: 'INCLUDED DELIVERABLES -> 4 pot lights and faucet swap' };
 const id = (await req(appr, '/api/approvals', { token: 'tok-paid', body: doc })).body.id;
-r = await req(appr, `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true, clientEmail: 'not-an-email' } }); assert.equal(r.status, 400);
 const m0 = mails.length;
-r = await req(appr, `/api/approvals/${id}/approve`, { id, ip: '5.6.7.8', body: { name: 'Jane Roe', consent: true, clientEmail: 'Jane@Client.com' } });
+r = await req(appr, `/api/approvals/${id}/approve`, { id, ip: '5.6.7.8', body: { name: 'Jane Roe', consent: true, code: await codeFor(id, 'jane@client.com') } });
 assert.equal(r.status, 200);
 const newMails = mails.slice(m0);
 assert.ok(newMails.some(m => m.to === 'paid@example.com' && /signed your change order/.test(m.subject)));
 const copy = newMails.find(m => m.to === 'jane@client.com'); assert.ok(copy && copy.subject === 'Your signed change order · $850' && copy.html.includes('/approve/' + id));
 assert.ok(!JSON.stringify((await req(appr, `/api/approvals/${id}`, { id, method: 'GET' })).body).includes('jane@client.com'));
-console.log('ok: client can request a copy by email; contractor still alerted; client email not public');
+console.log('ok: client is emailed a copy; contractor still alerted; client email not public');
 r = await req(appr, `/api/approvals/${id}/certificate`, { id, method: 'GET' }); assert.equal(r.status, 401);
 r = await req(appr, `/api/approvals/${id}/certificate`, { id, method: 'GET', token: 'tok-pack' }); assert.equal(r.status, 404);
 r = await req(appr, `/api/approvals/${id}/certificate`, { id, method: 'GET', cookie: 'nf_jwt=tok-paid' });

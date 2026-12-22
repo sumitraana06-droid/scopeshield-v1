@@ -20,6 +20,9 @@ export const LIMITS = {
     generateIp: { max: 40, windowMs: 10 * 60 * 1000 },
     approvalCreate: { max: 40, windowMs: 60 * 60 * 1000 },
     approvalSign: { max: 20, windowMs: 10 * 60 * 1000 },
+    // Signing codes: per document, and per IP address across documents.
+    signingCode: { max: 5, windowMs: 60 * 60 * 1000 },
+    signingCodeIp: { max: 20, windowMs: 60 * 60 * 1000 },
     approvalView: { max: 60, windowMs: 10 * 60 * 1000 },
     // The question box is a back-and-forth chat, so a client gets room for a
     // conversation, and the contractor's replies are counted per account.

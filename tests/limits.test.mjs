@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url);
 import Stripe from 'stripe';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-blobs-'));
 const server = new BlobsServer({ directory: dir, token: 'tok', port: 18989 });
@@ -134,9 +135,9 @@ const A = async (method, path, { token, body, id, ip } = {}) => {
   const r = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} });
   return { status: r.status, body: await r.json() };
 };
-let r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { mode: 'Change Order', price: '$850', document: 'INCLUDED DELIVERABLES -> 4 pot lights, faucet swap' } });
+let r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { mode: 'Change Order', clientEmail: 'jane@client.test', price: '$850', document: 'INCLUDED DELIVERABLES -> 4 pot lights, faucet swap' } });
 const id = r.body.id; const t0 = Date.now();
-r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true } });
+r = await A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true, code: await codeFor(id) } });
 assert.equal(r.status, 200); assert.equal(r.body.approval.status, 'approved');
 console.log(`ok: signature saved even though the mail server is down (${Date.now() - t0} ms)`);
 

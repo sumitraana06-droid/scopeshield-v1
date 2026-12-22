@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url);
 import Stripe from 'stripe';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-biz-'));
 const server = new BlobsServer({ directory: dir, token: 'tok', port: 18995 });
@@ -99,7 +100,7 @@ const prof = (await import(new URL('netlify/functions/profile.js', ROOT).href)).
 const media = (await import(new URL('netlify/functions/media.js', ROOT).href)).default;
 const acct = (await import(new URL('netlify/functions/account.js', ROOT).href)).default;
 const A = (m, p, o) => call2(appr, m, p, o);
-const sign = id => A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true } });
+const sign = async id => A('POST', `/api/approvals/${id}/approve`, { id, body: { name: 'Jane Roe', consent: true, code: await codeFor(id) } });
 const text = 'QUOTE\nPanel upgrade 1 lot $4,000\nOUT OF SCOPE\n✕ Permits';
 await sendEvent('checkout.session.completed', { id: 'cs_s', mode: 'subscription', payment_status: 'paid', payment_link: 'plink_sub', customer: 'cus_s', subscription: 'sub_s', customer_details: { email: 'paid@example.com' } });
 
@@ -139,7 +140,7 @@ assert.equal(a.quoteNumber, 'Q-0001'); assert.equal(a.price, '$11,300.00'); asse
 assert.equal(a.taxNumber, '123456789 RT0001'); assert.equal(a.logoUrl, '/api/media/' + logoId); assert.deepEqual(a.photos, ['/api/media/' + photoId]);
 const days = Math.round((new Date(a.validUntil) - new Date(a.createdAt.slice(0, 10))) / 86400000); assert.equal(days, 14);
 assert.ok(!JSON.stringify(a).includes('jane@client.test'), 'client contact is not on the public page');
-r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', price: '$5', document: text } });
+r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { title: 'Quote', mode: 'New Scope', clientEmail: 'jane@client.test', price: '$5', document: text } });
 assert.equal(r.body.approval.quoteNumber, 'Q-0002'); const q2 = r.body.id;
 r = await A('GET', '/api/approvals', { token: 'tok-paid' });
 const mine = r.body.approvals.find(x => x.id === quoteId);

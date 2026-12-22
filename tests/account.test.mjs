@@ -7,6 +7,7 @@ const ROOT = new URL('../', import.meta.url);
 import Stripe from 'stripe';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { codeFor } from './signing.mjs';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scopeshield-blobs-'));
 const server = new BlobsServer({ directory: dir, token: 'tok', port: 18989 });
@@ -105,10 +106,10 @@ const packUserId = Object.values(adminUsers).length; // placeholder
 users['tok-pack'] = { id: 'aaaaaaaa-1111-4a2b-9c3d-123456789abc', email: 'pack@example.com', confirmed_at: '2026', app_metadata: { roles: [] } };
 adminUsers['aaaaaaaa-1111-4a2b-9c3d-123456789abc'] = { id: 'aaaaaaaa-1111-4a2b-9c3d-123456789abc', email: 'pack@example.com', confirmed_at: '2026', app_metadata: {} };
 await sendEvent('checkout.session.completed', { id: 'cs_pk', mode: 'payment', payment_status: 'paid', payment_link: 'plink_pack', customer_details: { email: 'pack@example.com' } });
-const doc = { mode: 'Change Order', clientName: 'Jane', price: '$850', document: 'INCLUDED DELIVERABLES -> 4 pot lights and faucet swap' };
+const doc = { mode: 'Change Order', clientName: 'Jane', clientEmail: 'jane@client.test', price: '$850', document: 'INCLUDED DELIVERABLES -> 4 pot lights and faucet swap' };
 const signedId = (await req(appr, '/api/approvals', { token: 'tok-pack', body: doc })).body.id;
 const pendingId = (await req(appr, '/api/approvals', { token: 'tok-pack', body: doc })).body.id;
-await req(appr, `/api/approvals/${signedId}/approve`, { id: signedId, body: { name: 'Jane Roe', consent: true } });
+await req(appr, `/api/approvals/${signedId}/approve`, { id: signedId, body: { name: 'Jane Roe', consent: true, code: await codeFor(signedId) } });
 
 // Guards
 let r = await req(acct, '/api/account/delete', { body: { confirm: 'DELETE' } }); assert.equal(r.status, 401);
