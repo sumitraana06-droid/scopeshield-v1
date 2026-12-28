@@ -173,5 +173,22 @@ const clear = async () => { for (const b of (await queue.list()).blobs) await qu
     assert.equal(mails.length, 1);
     console.log('ok: deploy previews never email clients');
 }
+// Replies go to the contractor: Reply-To is their email; the email shows only
+// the business-profile address, never the sign-in email.
+{
+    await clear();
+    await send();
+    await run(2);
+    assert.equal(mails[0].replyTo, 'paid@example.com'); assert.ok(!mails[0].html.includes('paid@example.com'));
+    const { profilesStore } = await import(new URL('../netlify/lib/profile.js', import.meta.url).href);
+    await profilesStore().setJSON(encodeURIComponent('paid@example.com'), { profile: { profileEmail: 'Office@ApexElectric.ca' } });
+    await clear();
+    await send();
+    await run(2);
+    assert.equal(mails[0].replyTo, 'office@apexelectric.ca'); assert.ok(mails[0].html.includes('mailto:office@apexelectric.ca'));
+    assert.ok(mails[0].html.includes('Questions about ScopeShield itself?'));
+    await profilesStore().delete(encodeURIComponent('paid@example.com'));
+    console.log('ok: client reminders reply to the contractor and show only their business email');
+}
 await server.stop();
 process.exit(0);

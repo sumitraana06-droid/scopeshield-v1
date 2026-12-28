@@ -7,7 +7,7 @@ import { businessName, documentKind, sendOpenedAlert, sendQuestionAlert, sendRep
 import { brandedEmail, sendEmail } from '../lib/mailer.js';
 import { track } from '../lib/metrics.js';
 import { buildJob, jobLinks, linkChangeOrder, money, readOwnedJob, symbolOf, toCents, toSignedCents, updateJSON } from '../lib/jobs.js';
-import { documentDetails } from '../lib/profile.js';
+import { contractorContact, documentDetails } from '../lib/profile.js';
 import { ownedMediaIds } from '../lib/media.js';
 import { isPreview, newReminders, reminderQueue, remindersView, switchReminders } from '../lib/reminders.js';
 
@@ -18,6 +18,7 @@ async function sendClientCopy(record, viewUrl) {
     const email = record.approval?.clientEmail;
     if (!email) return { sent: false, reason: 'no-email' };
     const kind = documentKind(record);
+    const { replyTo, shown } = await contractorContact(record.owner);
     const when = new Date(record.approval.approvedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/New_York' });
     const rows = [
         ['Quote', record.quoteNumber],
@@ -34,6 +35,7 @@ async function sendClientCopy(record, viewUrl) {
     ].filter(([, v]) => v);
     return sendEmail({
         to: email,
+        replyTo,
         subject: `Your signed ${kind}${record.price ? ` · ${record.price}` : ''}`,
         html: brandedEmail({
             preheader: 'Your copy of what you signed.',
@@ -42,7 +44,8 @@ async function sendClientCopy(record, viewUrl) {
             paragraphs: [`Thanks, ${record.approval.name}. Here is your copy of the ${kind} you just signed. Keep this email for your records.`],
             rows,
             button: { label: 'View the signed document', url: viewUrl },
-            footnote: 'Questions about the work itself? Contact your contractor directly.',
+            footnote: shown ? '' : 'Questions about the work itself? Contact your contractor directly.',
+            contact: shown ? { name: businessName(record), email: shown } : null,
         }),
     });
 }
@@ -62,8 +65,10 @@ export async function sendUpdatedQuoteEmail(record, viewUrl) {
     const lines = (c.added?.length || 0) + (c.removed?.length || 0);
     if (lines) rows.push(['Line items', `${lines} added, removed or changed`]);
     if (!rows.length && record.price) rows.push(['Price', record.price]);
+    const { replyTo, shown } = await contractorContact(record.owner);
     return sendEmail({
         to: email,
+        replyTo,
         subject: `Updated ${kind}${ref} from ${business}`,
         html: brandedEmail({
             preheader: `${business} updated the ${kind} they sent you.`,
@@ -75,7 +80,8 @@ export async function sendUpdatedQuoteEmail(record, viewUrl) {
             ],
             rows,
             button: { label: `Review the updated ${kind}`, url: viewUrl },
-            footnote: `Questions about the work? Contact ${business} directly. You received this because ${business} sent you a ${kind} through ScopeShield.`,
+            footnote: `You received this because ${business} sent you a ${kind} through ScopeShield.`,
+            contact: shown ? { name: business, email: shown } : null,
         }),
     });
 }
@@ -745,7 +751,7 @@ async function postMessage(id, request, context) {
         if (owner) {
             const to = clientReplyEmail(record);
             const lastClient = [...record.questions].reverse().find(m => m.from !== 'contractor' && m.from !== 'update');
-            const sending = Promise.all([sendReplyAlert(record, entry, to, viewUrl, firstWord(lastClient?.name || record.clientName)), track('approval_reply')]);
+            const sending = contractorContact(record.owner).then(contact => Promise.all([sendReplyAlert(record, entry, to, viewUrl, firstWord(lastClient?.name || record.clientName), undefined, contact), track('approval_reply')]));
             emailed = Boolean(to);
             if (typeof context?.waitUntil === 'function') context.waitUntil(sending);
             else await sending;
