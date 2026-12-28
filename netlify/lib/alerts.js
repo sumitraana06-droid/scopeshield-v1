@@ -90,7 +90,7 @@ export function buildQuestionEmail(record, entry, viewUrl) {
 // The contractor answered in the chat box: tell the client.
 export const businessName = record => String(record.contractor || '').split('\n').map(line => line.trim()).find(Boolean) || 'Your contractor';
 
-export function buildReplyEmail(record, entry, viewUrl, firstName = '') {
+export function buildReplyEmail(record, entry, viewUrl, firstName = '', shown = '') {
     const business = businessName(record);
     const kind = documentKind(record);
     const subject = `${business} answered your question`;
@@ -100,7 +100,8 @@ export function buildReplyEmail(record, entry, viewUrl, firstName = '') {
         title: `${business} answered your question`,
         paragraphs: [`Hi${firstName ? ' ' + firstName : ''}, here is their answer about the ${kind}${record.quoteNumber ? ' ' + record.quoteNumber : ''}:`, entry.message],
         button: { label: `Open the ${kind}`, url: viewUrl },
-        footnote: `To answer back, use the question box on the ${kind}. Replying to this email goes to ScopeShield support, not to ${business}.`,
+        footnote: `To answer back, use the question box on the ${kind}.`,
+        contact: shown ? { name: business, email: shown } : null,
     });
     return { subject, html };
 }
@@ -120,8 +121,8 @@ export async function sendQuestionAlert(record, entry, viewUrl, options) {
 }
 
 /** Never throws. */
-export async function sendReplyAlert(record, entry, to, viewUrl, firstName, options) {
+export async function sendReplyAlert(record, entry, to, viewUrl, firstName, options, contact = {}) {
     if (!to) return { sent: false, reason: 'no-email' };
-    const { subject, html } = buildReplyEmail(record, entry, viewUrl, firstName);
-    return sendEmail({ to, subject, html }, options);
+    const { subject, html } = buildReplyEmail(record, entry, viewUrl, firstName, contact.shown);
+    return sendEmail({ to, subject, html, replyTo: contact.replyTo }, options);
 }

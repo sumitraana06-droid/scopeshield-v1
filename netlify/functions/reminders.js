@@ -1,4 +1,5 @@
 import { sendEmail } from '../lib/mailer.js';
+import { contractorContact } from '../lib/profile.js';
 import { approvalsStore, updateJSON } from '../lib/jobs.js';
 import { track } from '../lib/metrics.js';
 import { buildReminderEmail, buildStillUnsignedEmail, nextAction, reminderQueue } from '../lib/reminders.js';
@@ -27,13 +28,14 @@ async function processOne(id, now) {
     // changes) in the same moment, the write fails and nothing is sent.
     const at = now.toISOString();
     const remind = action.type === 'remind';
-    const email = remind ? buildReminderEmail(record, action.step) : buildStillUnsignedEmail(record, now);
+    const contact = remind ? await contractorContact(record.owner) : {};
+    const email = remind ? buildReminderEmail(record, action.step, contact.shown) : buildStillUnsignedEmail(record, now);
     if (remind) record.reminders.sent = [...(record.reminders.sent || []), { step: action.step, at, state: 'sending' }];
     else record.reminders.toldAt = at;
     const claim = await approvalsStore().setJSON(id, record, { onlyIfMatch: existing.etag });
     if (!claim.modified) return 'skip';
 
-    const result = await sendEmail({ to: remind ? record.clientEmail : record.owner, ...email });
+    const result = await sendEmail({ to: remind ? record.clientEmail : record.owner, ...email, replyTo: contact.replyTo });
     const failed = notDelivered(result);
     if (remind || failed) {
         await updateJSON(approvalsStore(), id, current => {

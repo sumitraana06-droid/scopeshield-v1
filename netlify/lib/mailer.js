@@ -15,15 +15,21 @@ export function mailerConfigured() {
     return Boolean(env('MAILER_WEBHOOK_URL') && env('MAILER_KEY'));
 }
 
-/** Never throws. Returns { sent: boolean, reason? }. */
-export async function sendEmail({ to, subject, html }, { fetchImpl = fetch } = {}) {
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Never throws. Returns { sent: boolean, reason? }.
+ * replyTo: where the recipient's reply should go (the contractor, on emails
+ * to clients). Passed to the mailer scenario, which sets the Reply-To header.
+ */
+export async function sendEmail({ to, subject, html, replyTo }, { fetchImpl = fetch } = {}) {
     if (!to || !subject || !html) return { sent: false, reason: 'incomplete' };
     if (!mailerConfigured()) return { sent: false, reason: 'not-configured' };
     try {
         const response = await fetchImpl(env('MAILER_WEBHOOK_URL'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ key: env('MAILER_KEY'), to, subject, html }),
+            body: JSON.stringify({ key: env('MAILER_KEY'), to, subject, html, ...(replyTo && EMAIL.test(replyTo) ? { replyTo } : {}) }),
             signal: AbortSignal.timeout(8000),
         });
         if (!response.ok) {
@@ -46,7 +52,13 @@ const LOGO = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
  * One consistent, branded layout for every email ScopeShield sends.
  * Inline styles and tables only, so it renders in Gmail, Outlook and Apple Mail.
  */
-export function brandedEmail({ preheader = '', eyebrow = '', title, paragraphs = [], button, rows = [], footnote = '', footLink }) {
+// contact: { name, email } of the contractor, on emails sent to their client.
+// The client is pointed to the contractor rather than to ScopeShield support.
+export function brandedEmail({ preheader = '', eyebrow = '', title, paragraphs = [], button, rows = [], footnote = '', footLink, contact }) {
+    const contactEmail = contact?.email && EMAIL.test(contact.email) ? contact.email : '';
+    const contactHtml = contactEmail
+        ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#3D424D">Questions about the work? Email ${escapeHtml(contact.name || 'your contractor')} at <a href="mailto:${escapeHtml(contactEmail)}" style="color:#0061FE">${escapeHtml(contactEmail)}</a>.</p>`
+        : '';
     const rowHtml = rows.length
         ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #ECE9E3;border-bottom:1px solid #ECE9E3;margin:4px 0 22px">${rows.map(([label, value]) =>
             `<tr><td style="padding:7px 0;color:#5A5F6B;font-size:14px">${escapeHtml(label)}</td><td style="padding:7px 0;text-align:right;font-size:14px;font-weight:600;color:#16181D">${escapeHtml(value)}</td></tr>`).join('')}</table>`
@@ -65,12 +77,12 @@ export function brandedEmail({ preheader = '', eyebrow = '', title, paragraphs =
 ${eyebrow ? `<p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#0061FE">${escapeHtml(eyebrow)}</p>` : ''}
 <h1 style="margin:0 0 14px;font-size:22px;line-height:1.25;letter-spacing:-.02em;color:#16181D">${escapeHtml(title)}</h1>
 ${paragraphs.map(p => `<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3D424D">${escapeHtml(p)}</p>`).join('')}
-${rowHtml}${buttonHtml}
+${rowHtml}${buttonHtml}${contactHtml}
 ${footnote ? `<p style="margin:0;font-size:12px;line-height:1.5;color:#5A5F6B">${escapeHtml(footnote)}</p>` : ''}
 ${footLink ? `<p style="margin:10px 0 0;font-size:12px;line-height:1.5"><a href="${escapeHtml(footLink.url)}" style="color:#5A5F6B">${escapeHtml(footLink.label)}</a></p>` : ''}
 </td></tr>
 <tr><td style="padding:18px 6px 0;font-size:12px;line-height:1.6;color:#5A5F6B;text-align:center">
 <a href="https://getscopeshield.app" style="color:#16181D;font-weight:700;text-decoration:none">ScopeShield</a> · Scopes and signed change orders for contractors<br>
-Questions? Reply to this email or write to <a href="mailto:support@getscopeshield.app" style="color:#5A5F6B">support@getscopeshield.app</a>
+${contactEmail ? 'Questions about ScopeShield itself? Write to' : 'Questions? Reply to this email or write to'} <a href="mailto:support@getscopeshield.app" style="color:#5A5F6B">support@getscopeshield.app</a>
 </td></tr></table></td></tr></table></body></html>`;
 }

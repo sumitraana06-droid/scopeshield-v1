@@ -104,6 +104,19 @@ export async function writeProfileData(email, { profile, rates, clients }) {
 }
 
 // The details printed on documents: tax number, logo and how long a quote is valid.
+// Where a client's reply should go. replyTo is the email in the contractor's
+// business profile, or else the one they sign in with. shown is only the
+// business profile email: the sign-in email is never printed in an email to a
+// client, it only receives their replies.
+export async function contractorContact(owner) {
+    let profileEmail = '';
+    try {
+        const { profile } = owner ? await readProfileData(owner) : {};
+        if (EMAIL.test(profile?.profileEmail || '')) profileEmail = profile.profileEmail.toLowerCase();
+    } catch {}
+    return { replyTo: profileEmail || (EMAIL.test(owner || '') ? owner : ''), shown: profileEmail };
+}
+
 export async function documentDetails(email) {
     const { profile } = await readProfileData(email);
     return {

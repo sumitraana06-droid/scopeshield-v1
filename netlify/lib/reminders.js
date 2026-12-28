@@ -127,7 +127,7 @@ export function remindersView(record, now = new Date()) {
 
 const nameOf = record => `${documentKind(record)}${record.quoteNumber ? ` ${record.quoteNumber}` : ''}`;
 
-export function buildReminderEmail(record, step) {
+export function buildReminderEmail(record, step, shown = '') {
     const business = businessName(record);
     const kind = documentKind(record);
     const name = nameOf(record);
@@ -165,7 +165,8 @@ export function buildReminderEmail(record, step) {
                 ['Valid until', record.validUntil ? longDate(record.validUntil) : ''],
             ].filter(([, value]) => value),
             button: { label: `View the ${kind}`, url: reminderLink(record.id) },
-            footnote: `You received this because ${business} sent you a ${kind} through ScopeShield. Replying to this email goes to ScopeShield support, not to ${business}.`,
+            footnote: `You received this because ${business} sent you a ${kind} through ScopeShield.`,
+            contact: shown ? { name: business, email: shown } : null,
             footLink: { label: `Stop reminders about this ${kind}`, url: `${reminderLink(record.id)}#stop-reminders` },
         }),
     };
