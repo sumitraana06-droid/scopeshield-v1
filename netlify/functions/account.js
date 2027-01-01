@@ -77,18 +77,18 @@ export default async (request, context) => {
         await admin.deleteUser(user.id);
     } catch (error) {
         console.error('Account deletion failed', error?.message);
-        return json({ error: 'We could not delete your account right now. Please try again, or email support@getscopeshield.app.' }, 503);
+        return json({ error: 'We could not delete your account right now. Please try again, or email support@buildoath.com.' }, 503);
     }
 
     await sendEmail({
         to: user.email,
-        subject: 'Your ScopeShield account was deleted',
+        subject: 'Your BuildOath Quotes account was deleted',
         html: brandedEmail({
             preheader: 'Your account and its data have been removed.',
             eyebrow: 'Account deleted',
             title: 'Your account has been deleted',
             paragraphs: [
-                'As requested, we deleted your ScopeShield account, your sign-in and your purchase record.',
+                'As requested, we deleted your BuildOath Quotes account, your sign-in and your purchase record.',
                 'Change orders your clients already signed stay available to them at the link you sent, without your email address, because they are a party to those agreements.',
                 'You are welcome back any time. If you did not ask for this, reply to this email straight away.',
             ],

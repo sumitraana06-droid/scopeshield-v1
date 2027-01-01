@@ -62,10 +62,10 @@ export async function buildReport(date = new Date(Date.now() - 24 * 60 * 60 * 10
     rows.push(['Browser errors', String(clientErrors)], ['AI content reports', String(reports)]);
     return {
         day,
-        subject: `ScopeShield daily report · ${day}${warnings.length ? ' · needs attention' : ''}`,
+        subject: `BuildOath Quotes daily report · ${day}${warnings.length ? ' · needs attention' : ''}`,
         html: brandedEmail({
             eyebrow: 'Daily report',
-            title: `Yesterday on ScopeShield (${day}, UTC)`,
+            title: `Yesterday on BuildOath Quotes (${day}, UTC)`,
             paragraphs: [
                 warnings.length ? `Needs attention: ${warnings.join(' ')}` : 'Nothing needs attention.',
                 `Where visits came from: ${topSources || 'no visits recorded'}.`,
@@ -79,7 +79,7 @@ export async function buildReport(date = new Date(Date.now() - 24 * 60 * 60 * 10
 
 export default async () => {
     const report = await buildReport();
-    const result = await sendEmail({ to: env('REPORT_EMAIL') || 'support@getscopeshield.app', subject: report.subject, html: report.html });
+    const result = await sendEmail({ to: env('REPORT_EMAIL') || 'support@buildoath.com', subject: report.subject, html: report.html });
     if (!result.sent) console.error('Daily report not sent', result.reason);
     return new Response(null, { status: 204 });
 };

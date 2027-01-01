@@ -1,4 +1,4 @@
-/* Shared styles for ScopeShield guide pages. No web fonts: these pages must load fast on a phone on a job site. */
+/* Shared styles for BuildOath Quotes guide pages. No web fonts: these pages must load fast on a phone on a job site. */
 :root { --bg: #F7F5F2; --surface: #FFFFFF; --subtle: #F1EFEA; --border: #D6D3CD; --text: #16181D; --text2: #5A5F6B; --accent: #0061FE; --accent-ink: #FFFFFF; --grid: rgba(22,24,29,0.035); }
 @media (prefers-color-scheme: dark) {
     :root { --bg: #0D0F12; --surface: #15181E; --subtle: #1B1F27; --border: #2A303C; --text: #F3F4F6; --text2: #9CA3AF; --accent: #D4AF37; --accent-ink: #0D0F12; --grid: rgba(212,175,55,0.045); }

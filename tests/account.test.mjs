@@ -78,10 +78,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -94,10 +94,10 @@ const sendEvent = async (type, object, id) => {
 const acct = (await import(new URL('netlify/functions/account.js', ROOT).href)).default;
 const appr = (await import(new URL('netlify/functions/approvals.js', ROOT).href)).default;
 const { getStore } = await import('@netlify/blobs');
-const req = (fn, path, { token, body, id, method = 'POST', ip = '3.3.3.3' } = {}) => fn(new Request('https://getscopeshield.app' + path, { method, headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} }).then(async r => ({ status: r.status, body: await r.json() }));
+const req = (fn, path, { token, body, id, method = 'POST', ip = '3.3.3.3' } = {}) => fn(new Request('https://quotes.buildoath.com' + path, { method, headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} }).then(async r => ({ status: r.status, body: await r.json() }));
 
 // AI key is sent to Make
-await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '2.2.2.2', authorization: 'Bearer tok-free' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
+await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '2.2.2.2', authorization: 'Bearer tok-free' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
 assert.equal(lastMakeBody.key, 'ai-k3y'); console.log('ok: AI requests carry the scenario key');
 
 // Set up: tok-pack user (pack buyer, no subscription) with one signed + one pending document
@@ -128,6 +128,6 @@ assert.equal(signed.status, 'approved'); assert.equal(signed.approval.name, 'Jan
 const rawSigned = await getStore({ name: 'approvals', consistency: 'strong' }).get(signedId, { type: 'json' }); assert.equal(rawSigned.owner, null);
 const pend = (await req(appr, `/api/approvals/${pendingId}`, { id: pendingId, method: 'GET' })).body.approval; assert.equal(pend.status, 'withdrawn');
 r = await req(appr, `/api/approvals/${pendingId}/approve`, { id: pendingId, body: { name: 'Jane Roe', consent: true } }); assert.equal(r.status, 410);
-assert.equal(mails.length - mailsBefore, 1); assert.equal(mails.at(-1).subject, 'Your ScopeShield account was deleted'); assert.equal(mails.at(-1).to, 'pack@example.com');
+assert.equal(mails.length - mailsBefore, 1); assert.equal(mails.at(-1).subject, 'Your BuildOath Quotes account was deleted'); assert.equal(mails.at(-1).to, 'pack@example.com');
 console.log('ok: login, purchases and document list deleted; signed copy kept for the client without contractor email; unsigned withdrawn; confirmation emailed');
 await server.stop(); proxy.close();

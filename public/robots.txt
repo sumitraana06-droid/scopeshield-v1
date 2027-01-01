@@ -1,8 +1,8 @@
-# ScopeShield
+# BuildOath Quotes
 User-agent: *
 Allow: /
 # Server endpoints are not pages.
 Disallow: /api/
 Disallow: /.netlify/
 
-Sitemap: https://getscopeshield.app/sitemap.xml
+Sitemap: https://quotes.buildoath.com/sitemap.xml

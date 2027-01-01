@@ -41,7 +41,7 @@ function showSetPasswordForm() {
     signUp.hidden = reset.hidden = true;
     const paidNote = document.getElementById('alreadyPaidAccountNotice');
     if (paidNote) paidNote.hidden = true;
-    status.textContent = 'Almost done: choose a password for your ScopeShield account.';
+    status.textContent = 'Almost done: choose a password for your BuildOath Quotes account.';
     if (hint) hint.textContent = 'You will be signed in as soon as you save it.';
     password.focus();
 }

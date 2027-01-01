@@ -73,10 +73,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });

@@ -131,7 +131,7 @@ export default async (request, context) => {
   // AI. The page asks once and sends ai_consent: true from then on.
   if (!aiConsent) {
     return jsonResponse(
-      { error: "Please allow ScopeShield to send your notes to our AI provider first.", code: "ai_consent_required" },
+      { error: "Please allow BuildOath Quotes to send your notes to our AI provider first.", code: "ai_consent_required" },
       428
     );
   }

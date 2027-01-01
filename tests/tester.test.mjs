@@ -79,9 +79,9 @@ assert.equal(codes.CODE_HASHES.size, 13);
 
 let ip = 0;
 const hdr = token => ({ 'content-type': 'application/json', 'x-nf-client-connection-ip': `3.3.3.${ip++}`, ...(token ? { authorization: `Bearer ${token}` } : {}) });
-const use = async (token, code) => { const r = await redeem(new Request('https://getscopeshield.app/api/redeem', { method: 'POST', headers: hdr(token), body: JSON.stringify({ code }) }), {}); return { status: r.status, body: await r.json() }; };
-const call = async token => { const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: hdr(token), body: JSON.stringify({ ai_consent: true, mode: 'New Scope', notes: 'add pot lights', price: '$500' }) }), {}); return { status: r.status, body: await r.json() }; };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: hdr(token) }))).json());
+const use = async (token, code) => { const r = await redeem(new Request('https://quotes.buildoath.com/api/redeem', { method: 'POST', headers: hdr(token), body: JSON.stringify({ code }) }), {}); return { status: r.status, body: await r.json() }; };
+const call = async token => { const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers: hdr(token), body: JSON.stringify({ ai_consent: true, mode: 'New Scope', notes: 'add pot lights', price: '$500' }) }), {}); return { status: r.status, body: await r.json() }; };
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: hdr(token) }))).json());
 for (const email of ['atester@gmail.com', 'b@example.com']) for (let i = 0; i < 3; i++) await useFreeScope(email);
 
 // 1. Guests, unconfirmed accounts and wrong codes get nothing

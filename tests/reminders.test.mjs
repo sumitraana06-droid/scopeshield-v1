@@ -36,7 +36,7 @@ const store = getStore({ name: 'approvals', consistency: 'strong' });
 const queue = getStore({ name: 'reminder-queue', consistency: 'strong' });
 
 const api = async (method, id, action, { token, body, context = {} } = {}) => {
-    const url = `https://getscopeshield.app/api/approvals${id ? `/${id}` : ''}${action ? `/${action}` : ''}`;
+    const url = `https://quotes.buildoath.com/api/approvals${id ? `/${id}` : ''}${action ? `/${action}` : ''}`;
     const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': '9.9.9.9' };
     if (token) headers.authorization = `Bearer ${token}`;
     const r = await approvals(new Request(url, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '9.9.9.9', ...context });
@@ -65,7 +65,7 @@ const clear = async () => { for (const b of (await queue.list()).blobs) await qu
     for (const n of [0, 1]) assert.deepEqual((await run(n)).to, []);
     assert.deepEqual((await run(2)).to, ['jane@example.com']);
     assert.match(mails[0].subject, /^Reminder: your quote Q-\d{4} from Apex Electric$/);
-    assert.ok(mails[0].html.includes(`https://getscopeshield.app/approve/${id}`)); assert.ok(mails[0].html.includes('#stop-reminders'));
+    assert.ok(mails[0].html.includes(`https://quotes.buildoath.com/approve/${id}`)); assert.ok(mails[0].html.includes('#stop-reminders'));
     assert.ok(!mails[0].html.includes('paid@example.com'));
     for (const n of [2, 3, 4]) assert.deepEqual((await run(n)).to, [], `day ${n}`);
     assert.deepEqual((await run(5)).to, ['jane@example.com']);

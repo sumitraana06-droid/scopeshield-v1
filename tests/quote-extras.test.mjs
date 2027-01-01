@@ -50,7 +50,7 @@ const { writeProfileData, cleanProfile } = await import(new URL('netlify/lib/pro
 const A = async (method, path, { token, body, id, ip = '9.9.9.9' } = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip, 'user-agent': 'TestPhone/1.0' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip });
+  const r = await appr(new Request('https://quotes.buildoath.com' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip });
   return { status: r.status, body: await r.json() };
 };
 

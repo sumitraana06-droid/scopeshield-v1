@@ -54,7 +54,7 @@ async function createInvoice(request) {
     const access = await resolveAccess(user);
     // Same rule as sending documents for signature.
     if (access.plan === 'none' && !access.record?.packSessions?.length && !(access.freeUsed > 0)) {
-        return json({ error: 'Invoices are part of ScopeShield Premium.' }, 402);
+        return json({ error: 'Invoices are part of BuildOath Quotes Premium.' }, 402);
     }
 
     let body;

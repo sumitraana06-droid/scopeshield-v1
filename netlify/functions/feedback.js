@@ -9,7 +9,7 @@ import { CLIENT_EVENTS, SOURCES, track } from '../lib/metrics.js';
 // POST /api/report        { reason, details, excerpt }
 //   "Report this result" on AI-written text. Google Play requires apps that
 //   generate content with AI to let people flag offensive output from inside
-//   the app. Reports are saved and emailed to support@getscopeshield.app.
+//   the app. Reports are saved and emailed to support@buildoath.com.
 // POST /api/client-error  { message, source, line, stack, page }
 //   Browser errors, so problems on contractors' phones show up in the Netlify
 //   function logs (and a daily-capped sample is kept in Blobs).
@@ -34,7 +34,7 @@ async function report(request, context) {
     };
     await getStore({ name: 'content-reports', consistency: 'strong' }).setJSON(`${entry.at}-${entry.id}`, entry);
     await sendEmail({
-        to: 'support@getscopeshield.app',
+        to: 'support@buildoath.com',
         subject: `AI content report (${reason})`,
         html: brandedEmail({
             eyebrow: 'Content report',

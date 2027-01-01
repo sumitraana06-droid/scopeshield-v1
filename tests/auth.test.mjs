@@ -77,10 +77,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -91,7 +91,7 @@ const sendEvent = async (type, object, id) => {
 
 const auth = (await import(new URL('netlify/functions/auth.js', ROOT).href)).default;
 const call2 = async (path, body, ip = '4.4.4.4') => {
-  const r = await auth(new Request('https://getscopeshield.app' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip }, body: JSON.stringify(body) }), {});
+  const r = await auth(new Request('https://quotes.buildoath.com' + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip }, body: JSON.stringify(body) }), {});
   return { status: r.status, body: await r.json() };
 };
 const tokenFrom = mail => /#set-password=([A-Za-z0-9_-]+)/.exec(mail.html)[1];
@@ -99,8 +99,8 @@ const tokenFrom = mail => /#set-password=([A-Za-z0-9_-]+)/.exec(mail.html)[1];
 // 1. new sign-up: email only, branded mail from our mailer, generic answer
 let r = await call2('/api/auth/start', { email: 'New.Person@Example.com', intent: 'signup' });
 assert.equal(r.status, 200); assert.match(r.body.message, /Check your inbox/);
-let m = mails.at(-1); assert.equal(m.key, 'k3y'); assert.equal(m.to, 'new.person@example.com'); assert.equal(m.subject, 'Finish creating your ScopeShield account');
-assert.ok(m.html.includes('ScopeShield') && m.html.includes('Set my password') && m.html.includes('https://getscopeshield.app/#set-password='));
+let m = mails.at(-1); assert.equal(m.key, 'k3y'); assert.equal(m.to, 'new.person@example.com'); assert.equal(m.subject, 'Finish creating your BuildOath Quotes account');
+assert.ok(m.html.includes('BuildOath Quotes') && m.html.includes('Set my password') && m.html.includes('https://quotes.buildoath.com/#set-password='));
 console.log('ok: sign-up sends one branded email with a set-password link');
 
 // 2. completing creates a confirmed account with that password; link is single use
@@ -114,16 +114,16 @@ console.log('ok: link creates a confirmed account, then cannot be reused');
 // 3. sign-up with an existing email: same answer, "you already have an account" email with reset link
 r = await call2('/api/auth/start', { email: 'new.person@example.com', intent: 'signup' });
 assert.equal(r.status, 200); assert.match(r.body.message, /Check your inbox/);
-m = mails.at(-1); assert.equal(m.subject, 'You already have a ScopeShield account');
+m = mails.at(-1); assert.equal(m.subject, 'You already have a BuildOath Quotes account');
 r = await call2('/api/auth/complete', { token: tokenFrom(m), password: 'brand new pw 3' }); assert.equal(r.status, 200);
 assert.equal(acct.pw, 'brand new pw 3'); assert.equal(Object.values(adminUsers).filter(u => u.email === 'new.person@example.com').length, 1);
 console.log('ok: existing email gets a reset-style email; no duplicate account');
 
 // 4. forgot password for existing / unknown emails
 r = await call2('/api/auth/start', { email: 'legacy@example.com', intent: 'reset' }, '4.4.4.5');
-m = mails.at(-1); assert.equal(m.subject, 'Reset your ScopeShield password');
+m = mails.at(-1); assert.equal(m.subject, 'Reset your BuildOath Quotes password');
 r = await call2('/api/auth/start', { email: 'nobody@example.com', intent: 'reset' }, '4.4.4.5');
-assert.equal(r.status, 200); m = mails.at(-1); assert.equal(m.subject, 'Finish creating your ScopeShield account');
+assert.equal(r.status, 200); m = mails.at(-1); assert.equal(m.subject, 'Finish creating your BuildOath Quotes account');
 console.log('ok: reset emails for known accounts; unknown emails are invited to sign up (same answer either way)');
 
 // 5. expiry and tampering
@@ -152,7 +152,7 @@ console.log('ok: tells the visitor when the email could not be sent; rejects inv
 
 // 8. signed alert goes through the same mailer
 const alerts = await import(new URL('netlify/lib/alerts.js', ROOT).href);
-const res = await alerts.sendSignedAlert({ id: 'AbCdEfGhIjKlMnOpQrStUv', owner: 'mike@apex.test', mode: 'Change Order', clientName: 'Jane', price: '$850', approval: { name: 'Jane Roe', approvedAt: '2026-12-11T05:10:00Z' } }, 'https://getscopeshield.app/approve/x');
+const res = await alerts.sendSignedAlert({ id: 'AbCdEfGhIjKlMnOpQrStUv', owner: 'mike@apex.test', mode: 'Change Order', clientName: 'Jane', price: '$850', approval: { name: 'Jane Roe', approvedAt: '2026-12-11T05:10:00Z' } }, 'https://quotes.buildoath.com/approve/x');
 assert.equal(res.sent, true); m = mails.at(-1); assert.equal(m.to, 'mike@apex.test'); assert.equal(m.subject, 'Jane Roe signed your change order · $850');
 console.log('ok: signing alert uses the branded mailer');
 await server.stop(); proxy.close();

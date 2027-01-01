@@ -78,10 +78,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -96,7 +96,7 @@ const appr = (await import(new URL('netlify/functions/approvals.js', ROOT).href)
 const hist = (await import(new URL('netlify/functions/history.js', ROOT).href)).default;
 const feedback = (await import(new URL('netlify/functions/feedback.js', ROOT).href)).default;
 const { getStore } = await import('@netlify/blobs');
-const req = (fn, path, { token, body, id, method = 'POST', ip = '3.3.3.3', cookie } = {}) => fn(new Request('https://getscopeshield.app' + path, { method, headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} }).then(async r => ({ status: r.status, body: await r.json() }));
+const req = (fn, path, { token, body, id, method = 'POST', ip = '3.3.3.3', cookie } = {}) => fn(new Request('https://quotes.buildoath.com' + path, { method, headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} }).then(async r => ({ status: r.status, body: await r.json() }));
 const genReq = (body, token) => req(gen, '/api/generate-scope', { token, body, ip: `8.1.1.${Math.floor(Math.random() * 200)}` });
 
 // 1. AI consent is required before anything reaches the AI
@@ -146,9 +146,9 @@ console.log('ok: signing certificate (IP, device, consent, fingerprint) only for
 // 4. Report AI output + client errors
 const m1 = mails.length;
 r = await req(feedback, '/api/report', { body: { reason: 'offensive', details: 'rude wording', excerpt: 'some text' } });
-assert.equal(r.status, 200); assert.equal(mails.at(-1).to, 'support@getscopeshield.app'); assert.match(mails.at(-1).subject, /offensive/);
+assert.equal(r.status, 200); assert.equal(mails.at(-1).to, 'support@buildoath.com'); assert.match(mails.at(-1).subject, /offensive/);
 const reports = await getStore({ name: 'content-reports', consistency: 'strong' }).list(); assert.equal(reports.blobs.length, 1);
-r = await req(feedback, '/api/client-error', { body: { message: 'TypeError: x is undefined', source: 'https://getscopeshield.app/', line: 10 } });
+r = await req(feedback, '/api/client-error', { body: { message: 'TypeError: x is undefined', source: 'https://quotes.buildoath.com/', line: 10 } });
 assert.equal(r.status, 200);
 console.log('ok: AI results can be reported from inside the app (Google Play); browser errors are collected');
 await server.stop(); proxy.close();
