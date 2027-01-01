@@ -736,6 +736,9 @@
         /* Inside the iOS / Android app builds: no web purchase links (App Store 3.1.1, Play Payments). */
         html.native-app .web-purchase { display: none !important; }
 
+        .app-bar .brand-heading, #tierStatusBadge { white-space: nowrap; }
+        @media (max-width: 480px) { .app-bar .brand-heading { font-size: 1.25rem; } }
+
         /* ===== Three-step layout ===== */
         .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
         .step-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
@@ -1333,8 +1336,8 @@
                         <path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
                         <path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
-                    <h1 class="brand-heading text-xl md:text-3xl whitespace-nowrap text-[var(--text-primary)]">BuildOath Quotes</h1>
-                    <span id="tierStatusBadge" class="whitespace-nowrap font-mono-num px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider dropbox-text" style="background-color: var(--accent-soft);">Preview</span>
+                    <h1 class="brand-heading text-2xl md:text-3xl text-[var(--text-primary)]">BuildOath Quotes</h1>
+                    <span id="tierStatusBadge" class="font-mono-num px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider dropbox-text" style="background-color: var(--accent-soft);">Preview</span>
                 </div>
                 <p class="text-sm md:text-base text-[var(--text-secondary)] font-medium tracking-tight">Turn "while you're here…" into a signed change order in under a minute.</p>
             </div>
