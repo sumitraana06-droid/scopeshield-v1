@@ -84,6 +84,78 @@
   status = 302
   force = true
 
+# The same pages when someone types www.
+[[redirects]]
+  from = "https://www.getscopeshield.app/"
+  to = "https://quotes.buildoath.com/"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/index.html"
+  to = "https://quotes.buildoath.com/"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/help"
+  to = "https://quotes.buildoath.com/help"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/help/*"
+  to = "https://quotes.buildoath.com/help/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/change-order-template"
+  to = "https://quotes.buildoath.com/change-order-template"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/change-order-template/*"
+  to = "https://quotes.buildoath.com/change-order-template/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/extra-work-outside-scope"
+  to = "https://quotes.buildoath.com/extra-work-outside-scope"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/extra-work-outside-scope/*"
+  to = "https://quotes.buildoath.com/extra-work-outside-scope/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/privacy"
+  to = "https://quotes.buildoath.com/privacy"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/privacy.html"
+  to = "https://quotes.buildoath.com/privacy.html"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/terms"
+  to = "https://quotes.buildoath.com/terms"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/terms.html"
+  to = "https://quotes.buildoath.com/terms.html"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/delete-account"
+  to = "https://quotes.buildoath.com/delete-account"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/delete-account.html"
+  to = "https://quotes.buildoath.com/delete-account.html"
+  status = 302
+  force = true
+
 [[redirects]]
   from = "/api/generate-scope"
   to = "/.netlify/functions/generate-scope"

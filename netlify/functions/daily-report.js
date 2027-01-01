@@ -16,8 +16,8 @@ const LABELS = [
     ['Sign-up emails sent', k => k === 'signup_email'],
     ['Accounts created', k => k === 'account_created'],
     ['Free previews generated', k => k === 'generate_preview'],
-    ['Free scopes used (new accounts)', k => k === 'generate_free'],
-    ['Paid scopes generated', k => k === 'generate_full'],
+    ['Free quotes used (new accounts)', k => k === 'generate_free'],
+    ['Paid quotes generated', k => k === 'generate_full'],
     ['Generation failures', k => k === 'generate_failed'],
     ['Sent for signature', k => k === 'approval_sent'],
     ['Automatic reminders sent to clients', k => k === 'reminder_sent'],
@@ -25,7 +25,7 @@ const LABELS = [
     ['Checkout clicks', k => k === 'checkout_click'],
     ['New subscriptions', k => k === 'purchase_subscription'],
     ['5-Pack purchases', k => k === 'purchase_pack'],
-    ['Subscribers who hit the monthly New Scope limit', k => k === 'monthly_limit_hit'],
+    ['Subscribers who hit the monthly new quote limit', k => k === 'monthly_limit_hit'],
     ['Top-up purchases', k => k === 'purchase_topup'],
     ['Tester codes redeemed', k => k === 'tester_code_redeemed'],
     ['Cancellations', k => k === 'subscription_canceled'],
@@ -39,7 +39,7 @@ export function summarize(counts) {
     const topSources = Object.entries(sources).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([s, v]) => `${s} ${v}`).join(', ');
     const providers = Object.entries(counts).filter(([k]) => k.startsWith('ai:')).map(([k, v]) => `${k.slice(3)} ${v}`).join(', ');
     const warnings = [];
-    if (sum(k => k === 'generate_failed') > 0) warnings.push(`${sum(k => k === 'generate_failed')} scope generations failed.`);
+    if (sum(k => k === 'generate_failed') > 0) warnings.push(`${sum(k => k === 'generate_failed')} quote generations failed.`);
     if ((counts['ai:make_fallback'] || 0) > 0) warnings.push(`Anthropic failed ${counts['ai:make_fallback']} times and Make was used instead.`);
     return { rows, topSources, providers, warnings };
 }
@@ -69,7 +69,7 @@ export async function buildReport(date = new Date(Date.now() - 24 * 60 * 60 * 10
             paragraphs: [
                 warnings.length ? `Needs attention: ${warnings.join(' ')}` : 'Nothing needs attention.',
                 `Where visits came from: ${topSources || 'no visits recorded'}.`,
-                `AI provider used: ${providers || 'no scopes generated'}.`,
+                `AI provider used: ${providers || 'no quotes generated'}.`,
             ],
             rows,
             footnote: 'Counts only: no names, emails or job details are stored for these numbers.',

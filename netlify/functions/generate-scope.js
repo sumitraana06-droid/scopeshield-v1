@@ -106,7 +106,7 @@ export default async (request, context) => {
   const ip = clientIp(request, context);
   const ipLimit = await hit("generate-ip", ip, LIMITS.generateIp);
   if (!ipLimit.allowed) {
-    return tooMany(ipLimit.retryAfter, "Too many scope requests from this network. Please wait a few minutes and try again.");
+    return tooMany(ipLimit.retryAfter, "Too many requests from this network. Please wait a few minutes and try again.");
   }
 
   const configured =
@@ -115,7 +115,7 @@ export default async (request, context) => {
     process.env.MAKE_WEBHOOK_URL;
 
   if (!configured) {
-    return jsonResponse({ error: "Scope generation is not configured." }, 500);
+    return jsonResponse({ error: "Quote generation is not configured." }, 500);
   }
 
   let body;
@@ -151,7 +151,7 @@ export default async (request, context) => {
   // aren't signed in. New accounts get FREE_SCOPES full scopes.
   if (!user) {
     return jsonResponse({
-      error: `Create a free account to generate scopes. New accounts get ${FREE_SCOPES} full scopes free.`,
+      error: `Create a free account to build quotes. New accounts get ${FREE_SCOPES} full quotes or change orders free.`,
       code: "signup_required",
       access: publicAccess(access),
     }, 401);
@@ -195,7 +195,7 @@ export default async (request, context) => {
         ? new Date(access.resetsAt).toLocaleDateString("en-CA", { month: "long", day: "numeric", timeZone: "UTC" })
         : "next billing month";
       return jsonResponse({
-        error: `You've used all ${MONTHLY_NEW_SCOPES} New Scopes for this month. Add ${TOPUP_SIZE} more for $5 CAD, or wait until ${resets}. Change orders are still unlimited.`,
+        error: `You've used all ${MONTHLY_NEW_SCOPES} new quotes for this month. Add ${TOPUP_SIZE} more for $5 CAD, or wait until ${resets}. Change orders are still unlimited.`,
         code: "monthly_limit_reached",
         access: publicAccess({ ...access, monthlyLeft: 0, monthlyUsed: MONTHLY_NEW_SCOPES, topupCredits: 0, credits: 0 }),
       }, 402);
@@ -262,7 +262,7 @@ export default async (request, context) => {
     } catch (error) {
       context?.waitUntil?.(track("generate_failed"));
       console.error("Scope generation failed:", error?.message);
-      return await failed("Could not generate a scope. Please try again, or shorten your notes.", 502);
+      return await failed("Could not build that. Please try again, or shorten your notes.", 502);
     }
     const normalized = generated.result;
     context?.waitUntil?.(Promise.all([
@@ -287,6 +287,6 @@ export default async (request, context) => {
       access: publicAccess(access),
     });
   } catch {
-    return await failed("Could not generate a scope. Please try again.", 502);
+    return await failed("Could not build that. Please try again.", 502);
   }
 };

@@ -314,7 +314,7 @@ async function createApproval(request, context) {
     try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
 
     const document = clean(body.document, MAX_TEXT);
-    if (document.length < 20) return json({ error: 'Generate a scope before sending it for approval.' }, 400);
+    if (document.length < 20) return json({ error: 'Build a quote before sending it for approval.' }, 400);
 
     const mode = body.mode === 'Change Order' ? 'Change Order' : 'New Scope';
 

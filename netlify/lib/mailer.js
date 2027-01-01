@@ -70,7 +70,7 @@ ${footnote ? `<p style="margin:0;font-size:12px;line-height:1.5;color:#5A5F6B">$
 ${footLink ? `<p style="margin:10px 0 0;font-size:12px;line-height:1.5"><a href="${escapeHtml(footLink.url)}" style="color:#5A5F6B">${escapeHtml(footLink.label)}</a></p>` : ''}
 </td></tr>
 <tr><td style="padding:18px 6px 0;font-size:12px;line-height:1.6;color:#5A5F6B;text-align:center">
-<a href="https://quotes.buildoath.com" style="color:#16181D;font-weight:700;text-decoration:none">BuildOath Quotes</a> · Scopes and signed change orders for contractors<br>
+<a href="https://quotes.buildoath.com" style="color:#16181D;font-weight:700;text-decoration:none">BuildOath Quotes</a> · Quotes and signed change orders for contractors<br>
 Questions? Reply to this email or write to <a href="mailto:support@buildoath.com" style="color:#5A5F6B">support@buildoath.com</a>
 </td></tr></table></td></tr></table></body></html>`;
 }

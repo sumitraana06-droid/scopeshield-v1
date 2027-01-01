@@ -30,6 +30,9 @@ export function buildSignedEmail(record, viewUrl) {
         preheader: `Signed ${when}. The signing record is saved.`,
         eyebrow: 'Signed',
         title: `${signer} signed your ${kind}`,
+        paragraphs: [record.mode === 'Change Order'
+            ? 'Extra work, priced and signed.'
+            : 'If they ask for more, tap Change order on this job before you start.'],
         rows,
         button: { label: 'View signed document', url: viewUrl },
         footnote: 'The signing record (name, time, IP address, device and a fingerprint of the exact document) is saved with it.',

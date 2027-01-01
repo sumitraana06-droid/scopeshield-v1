@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>BuildOath Quotes | Instant Scopes & Change Orders</title>
+    <title>BuildOath Quotes: contractor quotes that stop scope creep</title>
     <link rel="canonical" href="https://quotes.buildoath.com/">
     <meta name="google-site-verification" content="_eqbmkT7EQGY8gokzNdCAbHvdNfMC9LMOYKuK5cD-5s">
-    <meta name="description" content="Turn &quot;while you're here…&quot; into a signed change order in under a minute. Scopes, change orders and one-tap client signatures for contractors.">
+    <meta name="description" content="Stop scope creep. Clear quotes, written exclusions and signed change orders, so extra work gets paid. Turn &quot;while you're here…&quot; into a signed change order in under a minute.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="BuildOath Quotes">
-    <meta property="og:title" content="BuildOath Quotes · Signed change orders in under a minute">
-    <meta property="og:description" content="Scopes, change orders and one-tap client signatures for contractors.">
+    <meta property="og:title" content="BuildOath Quotes · Quotes that stop scope creep">
+    <meta property="og:description" content="Clear quotes, written exclusions and signed change orders, so extra work gets paid.">
     <meta property="og:url" content="https://quotes.buildoath.com/">
     <meta property="og:image" content="https://quotes.buildoath.com/icon-512.png">
     <meta name="twitter:card" content="summary">
@@ -19,17 +19,18 @@
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
       "name": "BuildOath Quotes",
+      "alternateName": "ScopeShield",
       "url": "https://quotes.buildoath.com/",
-      "description": "Scopes of work and change orders for contractors, written from job notes, with one-tap client e-signatures.",
+      "description": "Quotes and change orders that stop scope creep: written from job notes, with exclusions spelled out and one-tap client e-signatures.",
       "applicationCategory": "BusinessApplication",
       "operatingSystem": "Web, iOS, Android",
       "image": "https://quotes.buildoath.com/icon-512.png",
       "offers": [
-        { "@type": "Offer", "name": "Free account: 3 full scopes", "price": "0", "priceCurrency": "CAD" },
+        { "@type": "Offer", "name": "Free account: 3 full quotes or change orders", "price": "0", "priceCurrency": "CAD" },
         { "@type": "Offer", "name": "Premium monthly", "price": "19", "priceCurrency": "CAD" },
         { "@type": "Offer", "name": "5-Pack", "price": "29", "priceCurrency": "CAD" }
       ],
-      "publisher": { "@type": "Organization", "name": "BuildOath Quotes", "url": "https://quotes.buildoath.com/", "logo": "https://quotes.buildoath.com/icon-512.png" }
+      "publisher": { "@type": "Organization", "name": "BuildOath", "url": "https://quotes.buildoath.com/", "logo": "https://quotes.buildoath.com/icon-512.png" }
     }
     </script>
     <link rel="manifest" href="/manifest.json">
@@ -736,6 +737,8 @@
         /* Inside the iOS / Android app builds: no web purchase links (App Store 3.1.1, Play Payments). */
         html.native-app .web-purchase { display: none !important; }
 
+        .brand-tagline { font-size: 1.25rem; line-height: 1.25; font-weight: 800; letter-spacing: -0.02em; color: var(--text-primary); }
+        .segmented button small { display: block; margin-top: 2px; font-size: 0.6875rem; font-weight: 500; line-height: 1.25; letter-spacing: normal; text-transform: none; opacity: .8; }
         .app-bar .brand-heading, #tierStatusBadge { white-space: nowrap; }
         @media (max-width: 480px) { .app-bar .brand-heading { font-size: 1.25rem; } }
 
@@ -988,15 +991,15 @@
     <!-- AI data-sharing consent (App Store guideline 5.1.2(i)) -->
     <div id="aiConsentModal" data-nosnippet class="modal-backdrop no-print" hidden role="dialog" aria-modal="true" aria-labelledby="aiConsentTitle">
         <div class="modal-card surface-card">
-            <p class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before we write your scope</p>
+            <p class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before we write your quote</p>
             <h3 id="aiConsentTitle" class="text-xl font-extrabold tracking-tight mt-1.5">Allow AI to read your job details?</h3>
-            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-3">To write your scope, BuildOath Quotes sends what you enter here to <strong class="text-[var(--text-primary)]">Anthropic (Claude AI)</strong>. If that direct connection fails, it goes through our backup automation provider, <strong class="text-[var(--text-primary)]">Make</strong>. What is sent:</p>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed mt-3">To write your quote, BuildOath Quotes sends what you enter here to <strong class="text-[var(--text-primary)]">Anthropic (Claude AI)</strong>. If that direct connection fails, it goes through our backup automation provider, <strong class="text-[var(--text-primary)]">Make</strong>. What is sent:</p>
             <ul class="modal-list">
                 <li>Your job notes (including anything about your client you type in them)</li>
                 <li>Client or job name, price, timeline and payment terms</li>
                 <li>Language and tone</li>
             </ul>
-            <p class="text-sm text-[var(--text-secondary)] leading-relaxed">It's used only to write this scope. It isn't used to train AI, and Make doesn't keep a copy. You can turn this off any time in Tools. <a href="/privacy" target="_blank" class="underline">Privacy Policy</a></p>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed">It's used only to write this quote. It isn't used to train AI, and Make doesn't keep a copy. You can turn this off any time in Tools. <a href="/privacy" target="_blank" class="underline">Privacy Policy</a></p>
             <div class="flex flex-wrap gap-3 mt-5">
                 <button type="button" id="aiConsentAllow" class="dropbox-blue px-5 py-3 rounded-[12px] font-bold cursor-pointer">Allow and continue</button>
                 <button type="button" id="aiConsentDeny" class="surface-card px-5 py-3 font-semibold cursor-pointer">Not now</button>
@@ -1135,7 +1138,7 @@
                 <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-4">
                     <div>
                         <p class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Quick Drawer</p>
-                        <h3 class="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Scope Controls & Line Items</h3>
+                        <h3 class="text-xl font-extrabold tracking-tight text-[var(--text-primary)]">Quote Controls & Line Items</h3>
                     </div>
                     <button type="button" onclick="closeQuickDrawer()" class="surface-card px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">Close ✕</button>
                 </div>
@@ -1262,7 +1265,7 @@
 
                 <div id="historySection" class="subtle-box p-4 space-y-3" hidden>
                     <div class="flex items-center justify-between gap-2">
-                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Saved scopes</p>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Saved quotes</p>
                         <button type="button" onclick="loadHistory()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text cursor-pointer">Refresh</button>
                     </div>
                     <ul id="historyList" class="space-y-1 text-sm"><li class="text-[var(--text-secondary)]">Loading…</li></ul>
@@ -1287,7 +1290,7 @@
                     <p class="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Plan &amp; billing</p>
                     <p id="billingSummary" class="text-sm text-[var(--text-primary)] leading-relaxed"></p>
                     <a id="billingTopupLink" href="#" data-topup-link hidden class="web-purchase surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
-                        <span>Add 20 New Scopes ($5 CAD)</span><span class="text-xs text-[var(--text-secondary)]">Never expire</span>
+                        <span>Add 20 new quotes ($5 CAD)</span><span class="text-xs text-[var(--text-secondary)]">Never expire</span>
                     </a>
                     <a id="manageBillingLink" href="https://billing.stripe.com/p/login/eVq14gd8pf7RfQu2ci0sU00" target="_blank" rel="noopener" class="web-purchase surface-card px-4 py-3 text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between gap-3">
                         <span>Manage or cancel subscription</span><span class="text-xs text-[var(--text-secondary)]">Stripe ↗</span>
@@ -1320,7 +1323,7 @@
             </div>
 
             <div class="pt-6 border-t border-[var(--border-color)] flex items-center justify-between gap-3">
-                <button type="button" onclick="startNewScope(); closeQuickDrawer();" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">↺ Reset Scope</button>
+                <button type="button" onclick="startNewScope(); closeQuickDrawer();" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">↺ Start over</button>
                 <button type="button" onclick="copyResults()" class="dropbox-blue px-4 py-2.5 rounded-[10px] text-xs font-bold uppercase tracking-wider cursor-pointer inline-flex items-center gap-2"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy Final Doc</button>
             </div>
         </aside>
@@ -1339,6 +1342,7 @@
                     <h1 class="brand-heading text-2xl md:text-3xl text-[var(--text-primary)]">BuildOath Quotes</h1>
                     <span id="tierStatusBadge" class="font-mono-num px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider dropbox-text" style="background-color: var(--accent-soft);">Preview</span>
                 </div>
+                <p class="brand-tagline">Quotes that stop scope creep.</p>
                 <p class="text-sm md:text-base text-[var(--text-secondary)] font-medium tracking-tight">Turn "while you're here…" into a signed change order in under a minute.</p>
             </div>
 
@@ -1361,9 +1365,9 @@
                     <span class="btn-label">Jobs</span>
                     <span id="jobsBadge" class="jobs-badge" hidden></span>
                 </button>
-                <button type="button" id="newScopeBtn" onclick="startNewScope()" aria-label="New scope" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
+                <button type="button" id="newScopeBtn" onclick="startNewScope()" aria-label="New quote" class="surface-card px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-2 hover-lift cursor-pointer">
                     <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>
-                    <span class="btn-label">New Scope</span>
+                    <span class="btn-label">New Quote</span>
                 </button>
             </div>
         </header>
@@ -1472,15 +1476,15 @@
                             </div>
                         </div>
                         <div class="segmented no-print" role="group" aria-label="Document type">
-                            <button type="button" data-set-mode="Change Order" aria-pressed="false">Change order</button>
-                            <button type="button" data-set-mode="New Scope" aria-pressed="true">New job scope</button>
+                            <button type="button" data-set-mode="Change Order" aria-pressed="false">Change order<small>Client asked for extra work</small></button>
+                            <button type="button" data-set-mode="New Scope" aria-pressed="true">New quote<small>Price a new job</small></button>
                         </div>
                         <div id="linkedJobBox" class="linked-job no-print" hidden aria-live="polite">
                             <span>For job: <strong id="linkedJobName"></strong><br><span class="text-[var(--text-secondary)]">Contract so far <strong id="linkedJobTotal" class="font-mono-num"></strong></span></span>
                             <button type="button" onclick="pickJobForChangeOrder()">Change</button>
                         </div>
                         <select id="mode" class="sr-only" required tabindex="-1" aria-hidden="true">
-                            <option value="New Scope">New Scope of Work</option>
+                            <option value="New Scope">New Quote</option>
                             <option value="Change Order">Client Asked for Extra Work</option>
                         </select>
                         <div class="mt-4">
@@ -1602,14 +1606,14 @@
                     </details>
 
                     <button type="submit" id="submitBtn" class="sheen w-full dropbox-blue font-semibold py-4 px-6 rounded-[12px] flex justify-center items-center gap-3 text-base md:text-lg hover-lift border border-transparent cursor-pointer">
-                        <span id="btnText">Build scope</span>
+                        <span id="btnText">Build quote</span>
                         <svg id="btnIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
                     </button>
                     <p id="scopeAllowance" class="text-sm text-center text-[var(--text-secondary)]" hidden></p>
                     <div id="topupPanel" class="subtle-box p-4 space-y-3 text-center web-purchase" hidden>
-                        <p class="font-bold text-[var(--text-primary)]">You've used this month's New Scopes</p>
-                        <p id="topupPanelText" class="text-sm text-[var(--text-secondary)] leading-relaxed">Premium includes 60 New Scopes a month. Add 20 more for $5 CAD (they never expire), or wait for your plan to reset. Change orders are still unlimited.</p>
-                        <a href="#" data-topup-link class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Add 20 New Scopes ($5 CAD)</a>
+                        <p class="font-bold text-[var(--text-primary)]">You've used this month's new quotes</p>
+                        <p id="topupPanelText" class="text-sm text-[var(--text-secondary)] leading-relaxed">Premium includes 60 new quotes a month. Add 20 more for $5 CAD (they never expire), or wait for your plan to reset. Change orders are still unlimited.</p>
+                        <a href="#" data-topup-link class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Add 20 new quotes ($5 CAD)</a>
                         <button type="button" data-set-mode="Change Order" class="text-sm font-semibold dropbox-text underline cursor-pointer">Build a change order instead</button>
                     </div>
                     <p class="privacy-line"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> We never train AI on your client data. Your notes aren't stored.</p>
@@ -1640,7 +1644,7 @@
 
                     <div id="sampleShowcase" class="mt-6 w-full max-w-xl text-left subtle-box p-4 no-print">
                         <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b">
-                            <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Before &amp; After Preview</span>
+                            <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Scope creep, handled</span>
                             <button type="button" id="loadSampleBtn" onclick="loadSampleNote()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">
                                 Load Sample →
                             </button>
@@ -1658,6 +1662,7 @@
                                 <p class="text-[var(--text-secondary)]">→ Firm approval text ready</p>
                             </div>
                         </div>
+                        <p class="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">An unpaid favour becomes an $850 change order, ready for your client to sign. <a href="/extra-work-outside-scope/" class="underline">How to handle scope creep</a></p>
                     </div>
                 </div>
 
@@ -1665,7 +1670,7 @@
                 <div id="loadingSkeleton" class="hidden absolute inset-0 z-20 p-8 md:p-12 flex-col justify-between bg-[var(--bg-surface)] rounded-[14px]">
                     <div class="space-y-8">
                         <div class="flex items-center justify-between border-b pb-4">
-                            <span class="text-xs font-bold uppercase tracking-widest dropbox-text">Building Scope Document...</span>
+                            <span class="text-xs font-bold uppercase tracking-widest dropbox-text">Building Your Quote...</span>
                             <div class="h-4 w-32 skeleton-line"></div>
                         </div>
                         <div class="space-y-3">
@@ -1766,13 +1771,14 @@
                     <!-- Unlock panel shown under a locked preview -->
                     <div id="paywallOverlay" class="hidden z-10 flex flex-col items-center p-4 md:p-5 pt-10 no-print">
                         <div class="surface-card p-6 max-w-sm w-full text-center space-y-4">
-                            <h3 id="paywallTitle" class="text-xl font-bold text-[var(--text-primary)]">Scope Generated</h3>
-                            <p id="paywallMessage" class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full scope.</p>
+                            <h3 id="paywallTitle" class="text-xl font-bold text-[var(--text-primary)]">Quote Ready</h3>
+                            <p id="paywallMessage" class="text-sm text-[var(--text-secondary)] leading-relaxed">Sign in with an active account or unlock premium access to view, edit, and export your full quote.</p>
                             <p id="paywallEmailNote" class="text-xs font-bold text-[var(--text-primary)] subtle-box p-2.5 leading-relaxed">
                                 Checkout uses your BuildOath Quotes account email, so your purchase is added to this account automatically.
                             </p>
                             <button type="button" id="paywallRebuild" hidden onclick="rebuildFullVersion()" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift cursor-pointer">Build the full version</button>
                             <div id="paywallBuy" class="space-y-3 pt-1 web-purchase">
+                                <p class="text-sm font-semibold text-[var(--text-primary)]">One signed extra can cover months of Premium.</p>
                                 <a href="https://buy.stripe.com/cNi00cfgxaRBbAe3gm0sU01" id="linkMonthly" class="block w-full dropbox-blue font-semibold py-3 px-4 rounded-[10px] hover-lift">Subscribe ($19 CAD/mo)</a>
                                 <a href="https://buy.stripe.com/eVq14gd8pf7RfQu2ci0sU00" id="linkPack" class="block w-full surface-card font-semibold py-3 px-4 hover-lift">Buy 5-Pack ($29 CAD)</a>
                             </div>
@@ -1820,7 +1826,7 @@
         </button>
 
         <footer class="mt-16 border-t pt-7 flex flex-col md:flex-row justify-between items-center text-sm text-[var(--text-secondary)] font-medium animate-fade-up delay-3">
-            <p>BuildOath Quotes &copy; 2026 &middot; Need help or billing support? <a href="mailto:support@buildoath.com" class="font-bold text-[var(--text-primary)] underline">support@buildoath.com</a></p>
+            <p>BuildOath Quotes &copy; 2027 &middot; Need help or billing support? <a href="mailto:support@buildoath.com" class="font-bold text-[var(--text-primary)] underline">support@buildoath.com</a></p>
             <p class="mt-2 md:mt-0"><a href="/help/" class="underline">How it works</a> &middot; <a href="/change-order-template/" class="underline">Change order template</a> &middot; <a href="/extra-work-outside-scope/" class="underline">Extra work guide</a> &middot; <a href="/privacy" class="underline">Privacy</a> &middot; <a href="/terms" class="underline">Terms</a> &middot; Not legal advice. Always review before sending.</p>
         </footer>
     </div>
@@ -1852,11 +1858,11 @@
         // Nothing stored in this browser can unlock a scope.
         let currentAccess = { signedIn: false, verified: false, plan: 'none', credits: 0, packSize: 5, hadPack: false, freeLeft: 0, freeTotal: 3, monthlyLimit: 60, monthlyLeft: 0, topupCredits: 0, topupSize: 20, resetsAt: null };
 
-        // $5 CAD top-up (20 extra New Scopes for subscribers). The webhook
+        // $5 CAD top-up (20 extra new quotes for subscribers). The webhook
         // credits it via STRIPE_TOPUP_PAYMENT_LINK_IDS.
         const TOPUP_PAYMENT_LINK = 'https://buy.stripe.com/00wdR2c4l7Fp9s68AG0sU02';
 
-        // New Scopes a subscriber can still build: this month's allowance, then
+        // new quotes a subscriber can still build: this month's allowance, then
         // top-ups, then any 5-Pack credits. Change orders are never counted.
         function newScopesLeft() {
             if (currentAccess.plan !== 'subscription') return null;
@@ -1881,14 +1887,14 @@
                     const monthly = Number(currentAccess.monthlyLeft) || 0;
                     const extra = left - monthly;
                     line.textContent = isChange
-                        ? `Change orders are unlimited. ${left} New Scope${left === 1 ? '' : 's'} left this month.`
-                        : `${monthly} of ${currentAccess.monthlyLimit || 60} New Scopes left this month${extra > 0 ? ` + ${extra} extra` : ''}. Resets ${formatResetDate()}.`;
+                        ? `Change orders are unlimited. ${left} new quote${left === 1 ? '' : 's'} left this month.`
+                        : `${monthly} of ${currentAccess.monthlyLimit || 60} new quotes left this month${extra > 0 ? ` + ${extra} extra` : ''}. Resets ${formatResetDate()}.`;
                 }
             }
             if (panel) {
                 panel.hidden = !(left === 0 && !isChange);
                 const text = document.getElementById('topupPanelText');
-                if (text) text.textContent = `Premium includes ${currentAccess.monthlyLimit || 60} New Scopes a month. Add ${currentAccess.topupSize || 20} more for $5 CAD (they never expire), or wait until ${formatResetDate()}. Change orders are still unlimited.`;
+                if (text) text.textContent = `Premium includes ${currentAccess.monthlyLimit || 60} new quotes a month. Add ${currentAccess.topupSize || 20} more for $5 CAD (they never expire), or wait until ${formatResetDate()}. Change orders are still unlimited.`;
             }
             const billingTopup = document.getElementById('billingTopupLink');
             if (billingTopup) billingTopup.hidden = currentAccess.plan !== 'subscription' || Boolean(currentAccess.tester);
@@ -2053,7 +2059,7 @@
             if (ready) {
                 if (titleEl) titleEl.textContent = 'Ready to Build';
                 if (msgEl) {
-                    const scopes = n => `${n} scope${n === 1 ? '' : 's'}`;
+                    const scopes = n => `${n} quote${n === 1 ? '' : 's'}`;
                     msgEl.textContent = currentAccess.plan === 'subscription'
                         ? `Your ${currentAccess.tester ? 'tester pass' : 'Premium plan'} is active. Build this again to get the full version.`
                         : currentAccess.plan === 'pack'
@@ -2064,13 +2070,13 @@
             }
 
             if (titleEl) {
-                titleEl.textContent = packUsedUp ? '5-Pack Scopes Used' : freeUsedUp ? 'Free Scopes Used' : 'Preview Ready';
+                titleEl.textContent = packUsedUp ? '5-Pack Used Up' : freeUsedUp ? 'Free Quotes Used' : 'Preview Ready';
             }
             if (msgEl) {
                 if (freeUsedUp && !document.documentElement.classList.contains('native-app')) {
-                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free scopes. Subscribe ($19 CAD/mo: 60 New Scopes a month and unlimited change orders) or buy a 5-Pack ($29 CAD) to see this full scope and keep going.`;
+                    msgEl.textContent = `You've used your ${currentAccess.freeTotal || 3} free quotes. Subscribe ($19 CAD/mo: 60 new quotes a month and unlimited change orders) or buy a 5-Pack ($29 CAD) to see the full version and keep going.`;
                 } else if (packUsedUp) {
-                    msgEl.textContent = 'You have used all scopes in your 5-Pack. Buy another 5-Pack ($29 CAD) or subscribe ($19 CAD/mo: 60 New Scopes a month and unlimited change orders).';
+                    msgEl.textContent = 'You have used everything in your 5-Pack. Buy another 5-Pack ($29 CAD) or subscribe ($19 CAD/mo: 60 new quotes a month and unlimited change orders).';
                 } else if (document.documentElement.classList.contains('native-app')) {
                     msgEl.textContent = 'Sign in with your BuildOath Quotes Premium account to see every deliverable, exclusion, payment milestone and the ready-to-send client message.';
                 } else if (!currentAccess.signedIn) {
@@ -2096,7 +2102,7 @@
             } else if (currentAccess.signedIn && currentAccess.freeLeft > 0) {
                 badgeEl.textContent = `${currentAccess.freeLeft} free left`;
             } else if (!currentAccess.signedIn) {
-                badgeEl.textContent = '3 free scopes';
+                badgeEl.textContent = '3 free quotes';
             } else {
                 badgeEl.textContent = 'Preview';
             }
@@ -2205,15 +2211,15 @@
             clearTimeout(checkoutReturn.timer);
             checkoutReturn.phase = 'done';
             try { sessionStorage.removeItem(CHECKOUT_BASELINE_KEY); } catch {}
-            const scopes = n => `${n} scope${n === 1 ? '' : 's'}`;
+            const scopes = n => `${n} quote${n === 1 ? '' : 's'}`;
             const kind = checkoutReturn.kind === 'any' ? (currentAccess.plan === 'subscription' ? 'plan' : 'pack') : checkoutReturn.kind;
             let title, detail;
             if (kind === 'topup') {
-                title = `${currentAccess.topupSize || 20} New Scopes added`;
-                detail = `You now have ${newScopesLeft() ?? currentAccess.topupCredits} New Scopes to use. Top-ups never expire.`;
+                title = `${currentAccess.topupSize || 20} new quotes added`;
+                detail = `You now have ${newScopesLeft() ?? currentAccess.topupCredits} new quotes to use. Top-ups never expire.`;
             } else if (kind === 'plan') {
                 title = 'Premium is active';
-                detail = `${currentAccess.monthlyLimit || 60} New Scopes a month and unlimited change orders.`;
+                detail = `${currentAccess.monthlyLimit || 60} new quotes a month and unlimited change orders.`;
             } else {
                 title = '5-Pack added';
                 detail = `${scopes(Number(currentAccess.credits) || 0)} ready to use.`;
@@ -2381,7 +2387,7 @@
             const toggle = document.getElementById('aiConsentToggle');
             if (!status || !toggle) return;
             const on = hasAiConsent();
-            status.textContent = on ? 'Allowed: your job details are sent to Anthropic (Claude AI) to write scopes.' : 'Not allowed: we will ask before writing your next scope.';
+            status.textContent = on ? 'Allowed: your job details are sent to Anthropic (Claude AI) to write quotes.' : 'Not allowed: we will ask before writing your next quote.';
             toggle.textContent = on ? 'Turn off' : 'Review and allow';
         }
         window.toggleAiConsent = async () => {
@@ -2432,20 +2438,20 @@
                 const response = await fetch('/api/history', { headers: await authHeaders(), cache: 'no-store' });
                 const { items = [] } = await response.json();
                 if (!items.length) {
-                    list.innerHTML = '<li class="text-[var(--text-secondary)]">Scopes you build will be saved here.</li>';
+                    list.innerHTML = '<li class="text-[var(--text-secondary)]">Quotes you build will be saved here.</li>';
                     return;
                 }
                 list.innerHTML = items.slice(0, 25).map(item => {
-                    const title = escapeHtml(item.clientName || (item.mode === 'Change Order' ? 'Change order' : 'Scope of work'));
+                    const title = escapeHtml(item.clientName || (item.mode === 'Change Order' ? 'Change order' : 'Quote'));
                     const when = new Date(item.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
                     return `<li class="flex items-center gap-2 py-1.5 border-b border-[var(--border-color)]">
-                        <button type="button" onclick="openSavedScope('${escapeHtml(item.id)}')" class="min-w-0 flex-1 text-left cursor-pointer"><span class="font-semibold block truncate">${title}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(item.mode === 'Change Order' ? 'Change order' : 'Scope')} · ${escapeHtml(item.price || '')} · ${when}</span></button>
+                        <button type="button" onclick="openSavedScope('${escapeHtml(item.id)}')" class="min-w-0 flex-1 text-left cursor-pointer"><span class="font-semibold block truncate">${title}</span><span class="text-xs text-[var(--text-secondary)]">${escapeHtml(item.mode === 'Change Order' ? 'Change order' : 'Quote')} · ${escapeHtml(item.price || '')} · ${when}</span></button>
                         <button type="button" onclick="openSavedScope('${escapeHtml(item.id)}', true)" title="Start a new quote from this one" class="tool-btn" style="min-height:34px;padding:0 10px">Copy</button>
-                        <button type="button" onclick="deleteSavedScope('${escapeHtml(item.id)}')" aria-label="Delete saved scope" class="tool-btn" style="min-height:34px;padding:0 10px">✕</button>
+                        <button type="button" onclick="deleteSavedScope('${escapeHtml(item.id)}')" aria-label="Delete saved quote" class="tool-btn" style="min-height:34px;padding:0 10px">✕</button>
                     </li>`;
                 }).join('');
             } catch {
-                list.innerHTML = '<li class="text-[var(--text-secondary)]">Could not load saved scopes right now.</li>';
+                list.innerHTML = '<li class="text-[var(--text-secondary)]">Could not load saved quotes right now.</li>';
             }
         };
 
@@ -2472,13 +2478,13 @@
                 setResultsVisible(true);
                 window.closeQuickDrawer();
                 resultsWrapper.scrollIntoView({ block: 'start' });
-                showToast(asCopy ? 'Copy ready. Type the new client, check the prices, then send it.' : 'Saved scope opened', 'success');
+                showToast(asCopy ? 'Copy ready. Type the new client, check the prices, then send it.' : 'Saved quote opened', 'success');
                 if (asCopy) {
                     setFormCollapsed(false);
                     setTimeout(() => document.getElementById('client_name')?.focus(), 400);
                 }
             } catch {
-                showToast('Could not open that scope', 'error');
+                showToast('Could not open that quote', 'error');
             }
         };
 
@@ -2487,7 +2493,7 @@
                 await fetch(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE', headers: await authHeaders() });
                 loadHistory();
             } catch {
-                showToast('Could not delete that scope', 'error');
+                showToast('Could not delete that quote', 'error');
             }
         };
 
@@ -2555,11 +2561,11 @@
             const summary = document.getElementById('billingSummary');
             if (summary) {
                 summary.textContent = currentAccess.tester
-                    ? `Tester pass: Premium until ${formatTesterUntil()}. ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} New Scopes left; change orders are unlimited. Nothing to pay or cancel.`
+                    ? `Tester pass: Premium until ${formatTesterUntil()}. ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} new quotes left; change orders are unlimited. Nothing to pay or cancel.`
                     : currentAccess.plan === 'subscription'
-                    ? `Premium monthly: ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} New Scopes left this month (resets ${formatResetDate()})${currentAccess.topupCredits ? `, plus ${currentAccess.topupCredits} top-up` : ''}. Change orders and signatures are unlimited.`
+                    ? `Premium monthly: ${currentAccess.monthlyLeft} of ${currentAccess.monthlyLimit || 60} new quotes left this month (resets ${formatResetDate()})${currentAccess.topupCredits ? `, plus ${currentAccess.topupCredits} top-up` : ''}. Change orders and signatures are unlimited.`
                     : currentAccess.plan === 'pack'
-                        ? `5-Pack: ${currentAccess.credits} of ${currentAccess.packSize} scopes left. Packs are one-time purchases and never renew.`
+                        ? `5-Pack: ${currentAccess.credits} of ${currentAccess.packSize} left. Packs are one-time purchases and never renew.`
                         : 'Free account. No subscription to manage.';
             }
             if (link) link.hidden = currentAccess.plan === 'pack' || Boolean(currentAccess.tester);
@@ -2953,7 +2959,7 @@
         }
 
         function buildButtonLabel() {
-            return document.getElementById('mode')?.value === 'Change Order' ? 'Build change order' : 'Build scope';
+            return document.getElementById('mode')?.value === 'Change Order' ? 'Build change order' : 'Build quote';
         }
 
         function syncFormControls() {
@@ -3362,7 +3368,7 @@
         })();
 
         function promptFreeSignup() {
-            showToast(`Create a free account to generate. You get ${currentAccess.freeTotal || 3} full scopes free.`, 'success');
+            showToast(`Create a free account to generate. You get ${currentAccess.freeTotal || 3} full quotes or change orders free.`, 'success');
             window.scopeShieldTrack?.('signup_prompt');
             window.focusAccountSignIn('signup');
         }
@@ -3491,7 +3497,7 @@
             clearApproval();
             runWithViewTransition(() => setResultsVisible(false));
             triggerHaptic(8);
-            showToast('Ready for a new scope', 'success');
+            showToast('Ready for a new quote', 'success');
         };
 
         form.addEventListener('submit', async event => {
@@ -3575,7 +3581,7 @@
                     return;
                 }
                 if (!response.ok || !result || result.error) {
-                    showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not generate a scope. Please try again.', 'error');
+                    showToast(typeof result?.error === 'string' && result.error.trim() ? result.error : 'Could not build that. Please try again.', 'error');
                     return;
                 }
                 resultLocked = result.locked !== false;
@@ -3588,23 +3594,23 @@
                 triggerHaptic(14);
                 resultsWrapper.scrollIntoView({ block: 'start' });
                 if (resultLocked) {
-                    showToast('Scope preview ready — unlock to see the full scope.', 'success');
+                    showToast('Preview ready. Unlock to see the full version.', 'success');
                 } else if (result.usedFree) {
                     const left = currentAccess.freeLeft;
-                    showToast(left > 0 ? `Scope generated: ${left} free scope${left === 1 ? '' : 's'} left` : 'Scope generated: that was your last free scope.', 'success');
+                    showToast(left > 0 ? `Ready: ${left} free use${left === 1 ? '' : 's'} left` : 'Ready. That was your last free one.', 'success');
                 } else if (currentAccess.plan === 'subscription') {
                     const left = newScopesLeft();
                     if (!result.usedNewScope) {
                         showToast('Change order generated. Change orders are unlimited.', 'success');
                     } else {
-                        showToast(left > 0 ? `Scope generated: ${left} New Scope${left === 1 ? '' : 's'} left this month` : 'Scope generated: that was your last New Scope this month.', 'success');
+                        showToast(left > 0 ? `Quote ready: ${left} new quote${left === 1 ? '' : 's'} left this month` : 'Quote ready. That was your last new quote this month.', 'success');
                     }
                 } else {
                     const left = currentAccess.credits;
-                    showToast(left > 0 ? `Scope generated (${left} of ${currentAccess.packSize} left)` : 'Scope generated — that was your last 5-Pack scope.', 'success');
+                    showToast(left > 0 ? `Ready (${left} of ${currentAccess.packSize} left in your 5-Pack)` : 'Ready. That was the last one in your 5-Pack.', 'success');
                 }
             } catch {
-                if (!generation.signal.aborted) showToast('Could not generate a scope. Please try again.', 'error');
+                if (!generation.signal.aborted) showToast('Could not build that. Please try again.', 'error');
             } finally {
                 clearInterval(loadingInterval);
                 activeGeneration = undefined;
@@ -4369,6 +4375,7 @@
                         <h4 class="font-black text-xl text-[var(--text-primary)] uppercase tracking-tight flex items-center gap-2"><span class="w-3 h-3 rounded-sm inline-block" style="background-color: var(--danger);"></span> Out of Scope</h4>
                         <button type="button" onclick="addCustomItem('list-exclusions', '✕', 'dropbox-text')" class="no-print text-xs font-bold uppercase tracking-wider underline cursor-pointer" style="color: var(--danger);">+ Add Exclusion</button>
                     </div>
+                    ${!locked ? `<p class="text-sm text-[var(--text-secondary)] mb-3 no-print"><strong class="text-[var(--text-primary)]">This is your scope creep protection.</strong> Anything here needs a change order.</p>` : ''}
                     <ul id="list-exclusions" class="space-y-3">
                         ${e.map(item => `
                         <li class="flex items-start gap-3" data-included="true">
@@ -4376,6 +4383,7 @@
                             <span class="text-[var(--text-secondary)] leading-relaxed item-content outline-none p-1 -ml-1 flex-1" contenteditable="true" onblur="syncSavedScope()">${escapeHtml(item)}</span>
                         </li>`).join('')}${locked ? lockedRows(hidden.exclusions) : ''}
                     </ul>
+                    ${!locked && extrasTerm() ? `<p id="extrasTerm" class="mt-4 text-sm text-[var(--text-secondary)] leading-relaxed">${escapeHtml(extrasTerm())}</p>` : ''}
                 </div>
 
                 <div class="border-t pt-8 scope-section-reveal" style="animation-delay: 0.16s;">
@@ -4428,6 +4436,18 @@
 
         // forApproval: the signing page shows its own branding and the client
         // signs there, so leave out the "reply APPROVED" receipt and sign-off.
+        // The standing line on every quote: extras need a signed change order.
+        // Clients read it, so it never says "scope creep".
+        const EXTRAS_TERM = {
+            English: 'Work not listed here is not included. Any addition will be priced in a written change order and signed before that work starts.',
+            French: "Les travaux qui ne figurent pas ici ne sont pas inclus. Tout ajout fera l'objet d'un avenant écrit, avec son prix, signé avant le début de ces travaux.",
+            Spanish: 'El trabajo que no aparece aquí no está incluido. Todo trabajo adicional se cotizará en una orden de cambio por escrito y se firmará antes de empezarlo.',
+        };
+        function extrasTerm() {
+            if (document.getElementById('mode')?.value === 'Change Order') return '';
+            return EXTRAS_TERM[document.getElementById('language')?.value] || EXTRAS_TERM.English;
+        }
+
         function buildFinalDocument({ forApproval = false } = {}) {
             let text = "";
 
@@ -4468,6 +4488,8 @@
             }
             text += extractList("INCLUDED DELIVERABLES", "list-deliverables", "→");
             text += extractList("OUT OF SCOPE", "list-exclusions", "✕");
+            const extras = document.getElementById('extrasTerm')?.textContent || extrasTerm();
+            if (extras) text += `ADDITIONS\n${extras}\n\n\n`;
             text += extractList(document.getElementById('list-milestones')?.dataset.auto === 'true' ? "PAYMENT SCHEDULE" : "PAYMENT MILESTONES", "list-milestones", "$");
 
             // The cover note goes with the text or email. It is left out of the
@@ -4497,7 +4519,7 @@
                 });
                 const clientVal = (document.getElementById('client_name')?.value || '').trim();
                 const who = clientVal ? ` for ${clientVal.replace(/[.\s]+$/, '')}` : '';
-                text += `\n\n---\nAPPROVAL RECEIPT: Reply "APPROVED" to confirm this scope${who}.\nGenerated: ${issuedAt}`;
+                text += `\n\n---\nAPPROVAL RECEIPT: Reply "APPROVED" to confirm this ${document.getElementById('mode')?.value === 'Change Order' ? 'change order' : 'quote'}${who}.\nGenerated: ${issuedAt}`;
             }
 
             if (!forApproval && text.trim()) {
@@ -4775,7 +4797,7 @@
             remindLine.innerHTML = remindLine.hidden ? '' : remindersHtml(activeApproval.id, activeApproval.reminders);
             document.getElementById('approvalState').textContent = approved ? 'Signed by client' : activeApproval.updated ? 'Updated, now tell your client' : 'Waiting for signature';
             document.getElementById('approvalDetail').textContent = approved
-                ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.`
+                ? `${activeApproval.signedBy} signed on ${new Date(activeApproval.signedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}. Their signing record is saved.${activeApproval.mode === 'Change Order' ? '' : ' If they ask for more, tap Add change order on this job before you start.'}`
                 : activeApproval.updated
                     ? (activeApproval.emailedTo
                         ? `We emailed ${activeApproval.emailedTo} that it changed, with the list of changes. You can text them too. The changes also show at the top of the page, and their old link opens this version.`
@@ -4820,7 +4842,9 @@
 
         async function notifySigned(name) {
             const title = `${name || 'Your client'} signed it`;
-            const body = 'Your change order is signed. Tap to open BuildOath Quotes.';
+            const body = document.getElementById('mode')?.value === 'Change Order'
+                ? 'Your change order is signed. Tap to open BuildOath Quotes.'
+                : 'Your quote is signed. If they ask for more, tap Change order on this job before you start.';
             try {
                 if (!('Notification' in window) || Notification.permission !== 'granted') return;
                 const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
@@ -5250,7 +5274,7 @@
             if (document.getElementById('jobsModal').hidden) return;
             list.innerHTML = jobs.length
                 ? jobs.map(jobCardHtml).join('')
-                : '<div class="subtle-box p-4 text-sm leading-relaxed"><p class="font-bold">No signed jobs yet</p><p class="text-[var(--text-secondary)] mt-1">Build a quote with <strong>New job scope</strong>, then tap <strong>Send for signature</strong>. When your client signs, the job shows up here with buttons to add change orders and invoice it.</p></div>';
+                : '<div class="subtle-box p-4 text-sm leading-relaxed"><p class="font-bold">No signed jobs yet</p><p class="text-[var(--text-secondary)] mt-1">Build a quote with <strong>New quote</strong>, then tap <strong>Send for signature</strong>. When your client signs, the job shows up here with buttons to add change orders and invoice it.</p></div>';
         };
         window.closeJobs = () => { document.getElementById('jobsModal').hidden = true; };
 
@@ -5859,7 +5883,7 @@
 
         document.getElementById('accountForm').addEventListener('submit', event => event.preventDefault());
         import('/account.bundle.js').catch(() => {
-            document.getElementById('accountStatus').textContent = 'Sign-in could not load. You can still generate a scope preview.';
+            document.getElementById('accountStatus').textContent = 'Sign-in could not load. You can still build a preview.';
         });
     </script>
 </body>

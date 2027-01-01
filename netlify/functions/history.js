@@ -7,7 +7,7 @@ import { json } from '../lib/security.js';
 // DELETE /api/history/:id   → remove one saved scope
 export default async (request, context) => {
     const user = await getVerifiedUser(request);
-    if (!user) return json({ error: 'Sign in to see your saved scopes.' }, 401);
+    if (!user) return json({ error: 'Sign in to see your saved quotes.' }, 401);
     const id = context?.params?.id;
     try {
         if (!id) {
@@ -25,7 +25,7 @@ export default async (request, context) => {
         return json({ error: 'Method not allowed.' }, 405);
     } catch (error) {
         console.error('History error', error?.message);
-        return json({ error: 'Could not load your saved scopes right now.' }, 503);
+        return json({ error: 'Could not load your saved quotes right now.' }, 503);
     }
 };
 

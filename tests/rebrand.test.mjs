@@ -21,7 +21,7 @@ assert.ok(moved.every(r => r.to.startsWith('https://quotes.buildoath.com/')));
 console.log('ok: old pages move; sent links, the API and Stripe notices stay on the old address');
 
 // Customers should only meet the old name where we explain the change.
-const ALLOWED = new Map([['public/index.html', 2], ['public/privacy.html', 2], ['public/terms.html', 2], ['public/certificate.html', 1]]);
+const ALLOWED = new Map([['public/index.html', 3], ['public/privacy.html', 2], ['public/terms.html', 2], ['public/certificate.html', 1]]);
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 for (const file of walk('public').filter(f => /\.(html|json|xml|txt)$/.test(f))) {
     const visible = fs.readFileSync(file, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
@@ -32,3 +32,12 @@ for (const file of walk('public').filter(f => /\.(html|json|xml|txt)$/.test(f)))
 // Contractors are still recognised by the cookie set before the rename.
 assert.ok(fs.readFileSync('netlify/functions/approvals.js', 'utf8').includes('scopeshield-sender:'));
 console.log('ok: the old name only appears where the change is explained');
+
+// "Scope creep" is for contractors. To a client it reads as blame.
+for (const file of ['public/approve.html', 'public/invoice.html', 'public/certificate.html', 'netlify/lib/alerts.js', 'netlify/lib/reminders.js', 'netlify/lib/mailer.js', 'netlify/functions/approvals.js']) {
+    assert.ok(!/scope creep/i.test(fs.readFileSync(file, 'utf8')), `${file} is seen by clients`);
+}
+const app = fs.readFileSync('public/index.html', 'utf8');
+assert.ok(!/scope creep/i.test(/const EXTRAS_TERM = \{[\s\S]*?\};/.exec(app)[0]), 'the line on every quote is read by clients');
+assert.ok(app.includes('Quotes that stop scope creep.'));
+console.log('ok: scope creep is named for contractors and never on client pages, emails or quotes');
