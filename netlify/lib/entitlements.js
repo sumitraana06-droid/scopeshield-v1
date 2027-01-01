@@ -4,7 +4,7 @@ import { PREMIUM_ROLE } from './security.js';
 import { testerPassActive } from './tester-codes.js';
 
 // Purchases are recorded by email, so it does not matter whether someone
-// pays before or after creating their ScopeShield account.
+// pays before or after creating their BuildOath Quotes account.
 export const PACK_SIZE = 5;
 // Premium monthly includes this many New Scope generations per billing month.
 // Change orders are not counted (the hourly rate limit still applies).

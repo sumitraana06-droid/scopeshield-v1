@@ -1,12 +1,12 @@
 {
-  "name": "ScopeShield",
-  "short_name": "ScopeShield",
+  "name": "BuildOath Quotes",
+  "short_name": "Quotes",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0D0F12",
   "theme_color": "#0061FE",
-  "description": "Instant scopes, change orders, and job-site boundaries for contractors.",
+  "description": "Quotes, exclusions and signed change orders that stop scope creep.",
   "icons": [
     {
       "src": "/icon-192.png",

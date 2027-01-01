@@ -11,9 +11,9 @@ import { track } from '../lib/metrics.js';
 // Email-first accounts.
 //
 // POST /api/auth/start     { email, intent: 'signup' | 'reset' }
-//   Emails a one-time link (from support@getscopeshield.app). The answer is
+//   Emails a one-time link (from support@buildoath.com). The answer is
 //   the same whether or not the email has an account, so the form can't be
-//   used to find out who uses ScopeShield.
+//   used to find out who uses BuildOath Quotes.
 // POST /api/auth/complete  { token, password }
 //   Checks the link, then creates the account (already confirmed: the person
 //   proved they own the inbox by clicking) or sets the new password. The page
@@ -43,12 +43,12 @@ async function issueLink(email, intent, origin) {
 function accountEmail(kind, link) {
     if (kind === 'signup') {
         return {
-            subject: 'Finish creating your ScopeShield account',
+            subject: 'Finish creating your BuildOath Quotes account',
             html: brandedEmail({
                 preheader: 'One click and a password, and you are in.',
                 eyebrow: 'Welcome',
                 title: 'Confirm your email and choose a password',
-                paragraphs: ['Thanks for signing up for ScopeShield. Tap the button to confirm this is your email and set your password. You will be signed in straight away.'],
+                paragraphs: ['Thanks for signing up for BuildOath Quotes. Tap the button to confirm this is your email and set your password. You will be signed in straight away.'],
                 button: { label: 'Set my password', url: link },
                 footnote: 'This link works once and expires in 60 minutes. If you did not sign up, you can ignore this email.',
             }),
@@ -56,24 +56,24 @@ function accountEmail(kind, link) {
     }
     if (kind === 'exists') {
         return {
-            subject: 'You already have a ScopeShield account',
+            subject: 'You already have a BuildOath Quotes account',
             html: brandedEmail({
                 preheader: 'Use this link to choose a new password and sign in.',
                 eyebrow: 'Account',
                 title: 'You already have an account',
-                paragraphs: ['Someone (hopefully you) tried to create a ScopeShield account with this email. You already have one, so there is nothing new to set up.', 'If you have forgotten your password, use the button to choose a new one and sign in.'],
+                paragraphs: ['Someone (hopefully you) tried to create a BuildOath Quotes account with this email. You already have one, so there is nothing new to set up.', 'If you have forgotten your password, use the button to choose a new one and sign in.'],
                 button: { label: 'Choose a new password', url: link },
                 footnote: 'This link works once and expires in 60 minutes. If this was not you, ignore this email; your account is unchanged.',
             }),
         };
     }
     return {
-        subject: 'Reset your ScopeShield password',
+        subject: 'Reset your BuildOath Quotes password',
         html: brandedEmail({
             preheader: 'Choose a new password and you will be signed in.',
             eyebrow: 'Password reset',
             title: 'Choose a new password',
-            paragraphs: ['We received a request to reset the password for your ScopeShield account. Tap the button to choose a new one. You will be signed in straight away.'],
+            paragraphs: ['We received a request to reset the password for your BuildOath Quotes account. Tap the button to choose a new one. You will be signed in straight away.'],
             button: { label: 'Choose a new password', url: link },
             footnote: 'This link works once and expires in 60 minutes. If you did not ask for this, ignore this email; your password stays the same.',
         }),
@@ -90,7 +90,7 @@ async function start(request, context) {
     const intent = body.intent === 'reset' ? 'reset' : 'signup';
     if (!EMAIL_PATTERN.test(email) || email.length > 254) return json({ error: 'Enter a valid email address.' }, 400);
 
-    const generic = { ok: true, message: 'Check your inbox for a link from ScopeShield (and your Spam or Junk folder).' };
+    const generic = { ok: true, message: 'Check your inbox for a link from BuildOath Quotes (and your Spam or Junk folder).' };
     const emailLimit = await hit('auth-start-email', email, AUTH_LIMITS.startPerEmail);
     if (!emailLimit.allowed) return json(generic); // quietly stop repeat emails to one inbox
 

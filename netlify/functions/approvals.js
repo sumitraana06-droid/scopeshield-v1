@@ -75,7 +75,7 @@ export async function sendUpdatedQuoteEmail(record, viewUrl) {
             ],
             rows,
             button: { label: `Review the updated ${kind}`, url: viewUrl },
-            footnote: `Questions about the work? Contact ${business} directly. You received this because ${business} sent you a ${kind} through ScopeShield.`,
+            footnote: `Questions about the work? Contact ${business} directly. You received this because ${business} sent you a ${kind} through BuildOath Quotes.`,
         }),
     });
 }
@@ -174,7 +174,7 @@ export function amountsWithAddons(amounts, chosen) {
 const addonSummary = list => (list || []).map(a => `${a.description} (${money(a.amountCents, '$')})`).join('; ');
 
 // The deposit asked for on signing: a share of the total, paid straight to
-// the contractor by Interac e-Transfer. No money passes through ScopeShield.
+// the contractor by Interac e-Transfer. No money passes through BuildOath Quotes.
 export function cleanDeposit(input) {
     const percent = Math.round(Number(input?.percent) * 100) / 100;
     return Number.isFinite(percent) && percent > 0 && percent <= 100 ? { percent } : null;
@@ -272,7 +272,7 @@ function publicView(record) {
 
 // Only the client may sign. The contractor who sent a document is recognised
 // two ways: by their session, and by a cookie this server leaves in browsers
-// where they used ScopeShield. The cookie still works after they sign out or
+// where they used BuildOath Quotes. The cookie still works after they sign out or
 // the session runs out. It only ever takes the right to sign away, so there is
 // nothing to gain from forging it, and page scripts can't read it.
 const SENDER_COOKIE = 'ss_sender';
@@ -307,14 +307,14 @@ async function createApproval(request, context) {
     const access = await resolveAccess(user);
     // Paid plans, past 5-Pack buyers, and accounts that have used a free scope.
     if (access.plan === 'none' && !access.record?.packSessions?.length && !(access.freeUsed > 0)) {
-        return json({ error: 'Approval links are part of ScopeShield Premium.' }, 402);
+        return json({ error: 'Approval links are part of BuildOath Quotes Premium.' }, 402);
     }
 
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
 
     const document = clean(body.document, MAX_TEXT);
-    if (document.length < 20) return json({ error: 'Generate a scope before sending it for approval.' }, 400);
+    if (document.length < 20) return json({ error: 'Build a quote before sending it for approval.' }, 400);
 
     const mode = body.mode === 'Change Order' ? 'Change Order' : 'New Scope';
 
@@ -340,7 +340,7 @@ async function createApproval(request, context) {
         changeOrderNumber = replacing.record.changeOrderNumber || null;
     } else if (mode === 'Change Order' && body.jobId) {
         job = await readOwnedJob(body.jobId, user.email);
-        if (!job) return json({ error: 'That job was not found. Pick it again, or choose "Not in ScopeShield".' }, 400);
+        if (!job) return json({ error: 'That job was not found. Pick it again, or choose "Not in BuildOath Quotes".' }, 400);
         const links = await jobLinks().get(job.id, { type: 'json' });
         changeOrderNumber = (links?.changeOrders?.length || 0) + 1;
     }
@@ -721,7 +721,7 @@ async function postMessage(id, request, context) {
     if (!first) return json({ error: 'This approval link was not found.' }, 404);
     const owner = await isOwner(request, first);
     // Signed out in their own browser: never post the contractor as the client.
-    if (!owner && await isSender(request, first)) return json({ error: 'Sign in to ScopeShield to reply as the contractor.' }, 401);
+    if (!owner && await isSender(request, first)) return json({ error: 'Sign in to BuildOath Quotes to reply as the contractor.' }, 401);
     const limit = owner
         ? await hit('approval-reply', normalizeEmail(first.owner), LIMITS.approvalReply)
         : await hit('approval-question', clientIp(request, context), LIMITS.approvalQuestion);
@@ -770,7 +770,7 @@ async function setReminders(id, request, context) {
     const first = await approvals().get(id, { type: 'json' });
     if (!first) return json({ error: 'This approval link was not found.' }, 404);
     const owner = await isOwner(request, first);
-    if (!owner && (body.on || await isSender(request, first))) return json({ error: 'Sign in to ScopeShield to change reminders.' }, 401);
+    if (!owner && (body.on || await isSender(request, first))) return json({ error: 'Sign in to BuildOath Quotes to change reminders.' }, 401);
     let error = null;
     const record = await updateJSON(approvals(), id, current => {
         if (!current) return undefined;

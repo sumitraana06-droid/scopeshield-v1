@@ -73,10 +73,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -92,7 +92,7 @@ const inv = (await import(new URL('netlify/functions/invoices.js', ROOT).href)).
 const call2 = async (fn, method, path, { token, body, id } = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': '9.9.9.9' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await fn(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '9.9.9.9' });
+  const r = await fn(new Request('https://quotes.buildoath.com' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '9.9.9.9' });
   return { status: r.status, body: await r.json() };
 };
 const prof = (await import(new URL('netlify/functions/profile.js', ROOT).href)).default;
@@ -110,7 +110,7 @@ const png = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d
 r = await call2(media, 'POST', '/api/media', { token: 'tok-paid', body: { kind: 'logo', data: png } }); assert.equal(r.status, 201); const logoId = r.body.id;
 r = await call2(media, 'POST', '/api/media', { token: 'tok-paid', body: { kind: 'photo', data: 'data:image/png;base64,' + Buffer.from('<svg onload=alert(1)>').toString('base64') } }); assert.equal(r.status, 400);
 r = await call2(media, 'POST', '/api/media', { body: { kind: 'photo', data: png } }); assert.equal(r.status, 401);
-const viewMedia = await media(new Request('https://getscopeshield.app/api/media/' + logoId), { params: { id: logoId } });
+const viewMedia = await media(new Request('https://quotes.buildoath.com/api/media/' + logoId), { params: { id: logoId } });
 assert.equal(viewMedia.status, 200); assert.equal(viewMedia.headers.get('content-type'), 'image/png'); assert.equal((await viewMedia.arrayBuffer()).byteLength, 12);
 r = await call2(prof, 'PUT', '/api/profile', { token: 'tok-paid', body: {
   profile: { profileCompany: 'Apex Electric', profileProvince: 'ON', profileTaxNumber: '123456789 RT0001', profileValidDays: '14', profilePayNote: 'E-transfer to pay@apex.test', profileLogo: logoId, isAdmin: true, profileProvinceX: 'x' },
@@ -193,8 +193,8 @@ r = await call2(inv, 'GET', '/api/invoices', { token: 'tok-pack' }); assert.equa
 console.log('ok: the invoice list flags overdue invoices for reminders');
 
 // Deleting the account removes the profile and pictures.
-const del = await acct(new Request('https://getscopeshield.app/api/account/delete', { method: 'POST', headers: { authorization: 'Bearer tok-pack', 'content-type': 'application/json', 'x-nf-client-connection-ip': '7.7.7.7' }, body: JSON.stringify({ confirm: 'DELETE' }) }), {});
-const gone = await media(new Request('https://getscopeshield.app/api/media/' + otherPhoto), { params: { id: otherPhoto } });
+const del = await acct(new Request('https://quotes.buildoath.com/api/account/delete', { method: 'POST', headers: { authorization: 'Bearer tok-pack', 'content-type': 'application/json', 'x-nf-client-connection-ip': '7.7.7.7' }, body: JSON.stringify({ confirm: 'DELETE' }) }), {});
+const gone = await media(new Request('https://quotes.buildoath.com/api/media/' + otherPhoto), { params: { id: otherPhoto } });
 assert.equal(gone.status, 404, `account delete status ${del.status}`);
 console.log('ok: deleting the account deletes its pictures');
 

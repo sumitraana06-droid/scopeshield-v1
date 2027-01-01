@@ -73,10 +73,10 @@ const { useFreeScope } = await import(new URL('netlify/lib/trial.js', ROOT).href
 let ip = 0;
 const call = async (token, mode = 'New Scope') => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `2.2.${Math.floor(ip / 200)}.${ip++ % 200}`, authorization: `Bearer ${token}` };
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, mode, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, mode, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: { authorization: `Bearer ${token}` } }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: { authorization: `Bearer ${token}` } }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });

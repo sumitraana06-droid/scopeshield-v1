@@ -73,10 +73,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -92,7 +92,7 @@ const inv = (await import(new URL('netlify/functions/invoices.js', ROOT).href)).
 const call2 = async (fn, method, path, { token, body, id } = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': '9.9.9.9' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await fn(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '9.9.9.9' });
+  const r = await fn(new Request('https://quotes.buildoath.com' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '9.9.9.9' });
   return { status: r.status, body: await r.json() };
 };
 const A = (m, p, o) => call2(appr, m, p, o);
@@ -133,7 +133,7 @@ r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, jobId:
 r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { ...co, jobId: undefined } }); assert.equal(r.status, 201);
 r = await call2(jobsFn, 'GET', '/api/jobs', { token: 'tok-pack' }); assert.equal(r.body.jobs.length, 0);
 r = await call2(jobsFn, 'GET', '/api/jobs'); assert.equal(r.status, 401);
-console.log('ok: only your own signed quote can be linked; "Not in ScopeShield" still works');
+console.log('ok: only your own signed quote can be linked; "Not in BuildOath Quotes" still works');
 
 // Invoices: amounts come from the signed records.
 r = await call2(inv, 'POST', '/api/invoices', { body: { jobId: quoteId } }); assert.equal(r.status, 401);

@@ -1,5 +1,5 @@
-// Sends ScopeShield emails through the "ScopeShield mailer (Zoho)" Make
-// scenario, which delivers them from support@getscopeshield.app.
+// Sends BuildOath Quotes emails through the "ScopeShield mailer (Zoho)" Make
+// scenario, which delivers them from support@buildoath.com.
 //
 // Netlify environment variables (secret, functions scope):
 //   MAILER_WEBHOOK_URL  the Make webhook address
@@ -38,12 +38,12 @@ export async function sendEmail({ to, subject, html }, { fetchImpl = fetch } = {
 }
 
 const LOGO = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td><img src="https://getscopeshield.app/icon-192.png" width="30" height="30" alt="" style="display:block;border-radius:8px;border:0"></td>
-<td style="padding-left:10px;font:800 17px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;letter-spacing:-.02em;color:#16181D">ScopeShield</td>
+<td><img src="https://quotes.buildoath.com/icon-192.png" width="30" height="30" alt="" style="display:block;border-radius:8px;border:0"></td>
+<td style="padding-left:10px;font:800 17px -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;letter-spacing:-.02em;color:#16181D">BuildOath Quotes</td>
 </tr></table>`;
 
 /**
- * One consistent, branded layout for every email ScopeShield sends.
+ * One consistent, branded layout for every email BuildOath Quotes sends.
  * Inline styles and tables only, so it renders in Gmail, Outlook and Apple Mail.
  */
 export function brandedEmail({ preheader = '', eyebrow = '', title, paragraphs = [], button, rows = [], footnote = '', footLink }) {
@@ -70,7 +70,7 @@ ${footnote ? `<p style="margin:0;font-size:12px;line-height:1.5;color:#5A5F6B">$
 ${footLink ? `<p style="margin:10px 0 0;font-size:12px;line-height:1.5"><a href="${escapeHtml(footLink.url)}" style="color:#5A5F6B">${escapeHtml(footLink.label)}</a></p>` : ''}
 </td></tr>
 <tr><td style="padding:18px 6px 0;font-size:12px;line-height:1.6;color:#5A5F6B;text-align:center">
-<a href="https://getscopeshield.app" style="color:#16181D;font-weight:700;text-decoration:none">ScopeShield</a> · Scopes and signed change orders for contractors<br>
-Questions? Reply to this email or write to <a href="mailto:support@getscopeshield.app" style="color:#5A5F6B">support@getscopeshield.app</a>
+<a href="https://quotes.buildoath.com" style="color:#16181D;font-weight:700;text-decoration:none">BuildOath Quotes</a> · Quotes and signed change orders for contractors<br>
+Questions? Reply to this email or write to <a href="mailto:support@buildoath.com" style="color:#5A5F6B">support@buildoath.com</a>
 </td></tr></table></td></tr></table></body></html>`;
 }

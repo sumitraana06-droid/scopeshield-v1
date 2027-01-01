@@ -1,4 +1,4 @@
-const CACHE_NAME = 'scopeshield-v11-2026-12-21';
+const CACHE_NAME = 'scopeshield-v12-2027-01-01'; // keep the scopeshield- prefix: it is how old caches are found and cleared
 const STATIC_ASSETS = [
   '/manifest.json',
   '/icon-192.png',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-// Tapping a "client signed" notification brings ScopeShield to the front.
+// Tapping a "client signed" notification brings BuildOath Quotes to the front.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(

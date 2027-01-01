@@ -41,7 +41,7 @@ function showSetPasswordForm() {
     signUp.hidden = reset.hidden = true;
     const paidNote = document.getElementById('alreadyPaidAccountNotice');
     if (paidNote) paidNote.hidden = true;
-    status.textContent = 'Almost done: choose a password for your ScopeShield account.';
+    status.textContent = 'Almost done: choose a password for your BuildOath Quotes account.';
     if (hint) hint.textContent = 'You will be signed in as soon as you save it.';
     password.focus();
 }
@@ -73,7 +73,7 @@ window.scopeShieldAuth = {
 function describePlan(access) {
     if (access?.tester) return 'Tester pass: Premium for 7 days';
     if (access?.plan === 'subscription') return 'Premium access active';
-    if (access?.plan === 'pack') return `5-Pack: ${access.credits} of ${access.packSize} scopes left`;
+    if (access?.plan === 'pack') return `5-Pack: ${access.credits} of ${access.packSize} left`;
     return 'Signed in';
 }
 
@@ -101,7 +101,7 @@ function renderAccount(user, message) {
     signOut.hidden = !user || Boolean(callback);
     checkout.hidden = !verified || Boolean(callback);
     status.textContent = message ?? (callback ? 'Choose a new password to continue.'
-        : !user ? 'Create a free account to get 3 full scopes free, or sign in.'
+        : !user ? 'Create a free account to get 3 full quotes or change orders free, or sign in.'
         : !verified ? 'Confirm your email before purchasing premium access.'
         : `Signed in · ${user.email}`);
     window.dispatchEvent(new CustomEvent('scope:access', { detail: { userId: currentUser ? currentUser.id : null } }));

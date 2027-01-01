@@ -73,10 +73,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -91,7 +91,7 @@ const appr = (await import(new URL('netlify/functions/approvals.js', ROOT).href)
 const alerts = await import(new URL('netlify/lib/alerts.js', ROOT).href);
 
 // 1. guests can't generate at all, and no AI call is made for them
-const gcall = (ip) => gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip }, body: JSON.stringify({ ai_consent: true, notes: 'pot lights' }) }), {});
+const gcall = (ip) => gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip }, body: JSON.stringify({ ai_consent: true, notes: 'pot lights' }) }), {});
 const makeBefore = makeCalls;
 const results = await Promise.all(Array.from({ length: 4 }, () => gcall('7.7.7.7')));
 assert.deepEqual(results.map(r => r.status), [401, 401, 401, 401]);
@@ -100,7 +100,7 @@ console.log('ok: guests are asked to sign up; no AI call is made');
 
 // 2. a paying user on the same network still works
 await sendEvent('checkout.session.completed', { id: 'cs_rl', mode: 'subscription', payment_status: 'paid', payment_link: 'plink_sub', customer: 'cus_rl', subscription: 'sub_rl', customer_details: { email: 'paid@example.com' } });
-const pr = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '7.7.7.7', authorization: 'Bearer tok-paid' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
+const pr = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers: { 'content-type': 'application/json', 'x-nf-client-connection-ip': '7.7.7.7', authorization: 'Bearer tok-paid' }, body: JSON.stringify({ ai_consent: true, notes: 'x' }) }), {});
 assert.equal(pr.status, 200); assert.equal((await pr.json()).locked, false);
 console.log('ok: a paying user on the same network still works');
 
@@ -117,7 +117,7 @@ console.log('ok: window resets after it expires');
 
 // 5. alert email content
 const rec = { id: 'AbCdEfGhIjKlMnOpQrStUv', owner: 'mike@apex.test', mode: 'Change Order', clientName: 'Jane R. <script>', price: '$850', timeline: '3 days', paymentSplit: '50/50', contract: { total: '$12,850' }, approval: { name: 'Jane Roe', approvedAt: '2026-12-11T05:10:00Z' } };
-const mail = alerts.buildSignedEmail(rec, 'https://getscopeshield.app/approve/AbCdEfGhIjKlMnOpQrStUv');
+const mail = alerts.buildSignedEmail(rec, 'https://quotes.buildoath.com/approve/AbCdEfGhIjKlMnOpQrStUv');
 assert.equal(mail.subject, 'Jane Roe signed your change order · $850');
 assert.ok(mail.html.includes('Jane R. &lt;script&gt;') && !mail.html.includes('<script>') && mail.html.includes('$12,850') && mail.html.includes('ABCDEFGH'));
 assert.equal((await alerts.sendSignedAlert(rec, 'u')).reason, 'not-configured');
@@ -127,11 +127,11 @@ assert.equal(alerts.buildSignedEmail({ ...rec, mode: 'New Scope', title: 'Scope 
 console.log('ok: alert email built (HTML escaped); skipped cleanly when mailer not configured');
 
 // 6. signing still succeeds when the mail server is down
-env.ZOHO_SMTP_USER = 'support@getscopeshield.app'; env.ZOHO_SMTP_PASS = 'x'; env.ZOHO_SMTP_HOST = '127.0.0.1'; env.ZOHO_SMTP_PORT = '2599';
+env.ZOHO_SMTP_USER = 'support@buildoath.com'; env.ZOHO_SMTP_PASS = 'x'; env.ZOHO_SMTP_HOST = '127.0.0.1'; env.ZOHO_SMTP_PORT = '2599';
 const A = async (method, path, { token, body, id, ip } = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip || '9.9.9.9' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} });
+  const r = await appr(new Request('https://quotes.buildoath.com' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {} });
   return { status: r.status, body: await r.json() };
 };
 let r = await A('POST', '/api/approvals', { token: 'tok-paid', body: { mode: 'Change Order', price: '$850', document: 'INCLUDED DELIVERABLES -> 4 pot lights, faucet swap' } });

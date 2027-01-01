@@ -20,7 +20,7 @@ import { brandedEmail } from './mailer.js';
 // so quotes that never had the tick box can't be picked up by the daily run.
 
 export const REMINDER_DAYS = [2, 5, 10];
-const SITE = 'https://getscopeshield.app';
+const SITE = 'https://quotes.buildoath.com';
 const ZONE = 'America/Toronto';
 
 export const reminderQueue = () => getStore({ name: 'reminder-queue', consistency: 'strong' });
@@ -165,7 +165,7 @@ export function buildReminderEmail(record, step) {
                 ['Valid until', record.validUntil ? longDate(record.validUntil) : ''],
             ].filter(([, value]) => value),
             button: { label: `View the ${kind}`, url: reminderLink(record.id) },
-            footnote: `You received this because ${business} sent you a ${kind} through ScopeShield. Replying to this email goes to ScopeShield support, not to ${business}.`,
+            footnote: `You received this because ${business} sent you a ${kind} through BuildOath Quotes. Replying to this email goes to BuildOath Quotes support, not to ${business}.`,
             footLink: { label: `Stop reminders about this ${kind}`, url: `${reminderLink(record.id)}#stop-reminders` },
         }),
     };
@@ -193,7 +193,7 @@ export function buildStillUnsignedEmail(record, now = new Date()) {
                 ['Email', record.clientEmail],
                 ['Opened', record.views?.last ? `Last on ${longDate(localDay(record.views.last))}` : 'Not yet'],
             ].filter(([, value]) => value),
-            button: { label: 'Open ScopeShield', url: SITE },
+            button: { label: 'Open BuildOath Quotes', url: SITE },
         }),
     };
 }

@@ -1,7 +1,7 @@
 import { brandedEmail, sendEmail } from './mailer.js';
 
 // Emails the contractor the moment a client signs, through the ScopeShield
-// mailer (Make → Zoho, from support@getscopeshield.app). See mailer.js.
+// mailer (Make → Zoho, from support@buildoath.com). See mailer.js.
 
 // What to call a document in an email: the same word the signing page uses.
 export const documentKind = record => record.mode === 'Change Order'
@@ -30,6 +30,9 @@ export function buildSignedEmail(record, viewUrl) {
         preheader: `Signed ${when}. The signing record is saved.`,
         eyebrow: 'Signed',
         title: `${signer} signed your ${kind}`,
+        paragraphs: [record.mode === 'Change Order'
+            ? 'Extra work, priced and signed.'
+            : 'If they ask for more, tap Change order on this job before you start.'],
         rows,
         button: { label: 'View signed document', url: viewUrl },
         footnote: 'The signing record (name, time, IP address, device and a fingerprint of the exact document) is saved with it.',
@@ -63,7 +66,7 @@ export function buildOpenedEmail(record, viewUrl) {
             ['Email', record.clientEmail],
         ].filter(([, value]) => value),
         button: { label: 'See what they see', url: viewUrl },
-        footnote: 'You get this email once per quote. Your own visits to the link are not counted when you are signed in to ScopeShield on that device.',
+        footnote: 'You get this email once per quote. Your own visits to the link are not counted when you are signed in to BuildOath Quotes on that device.',
     });
     return { subject, html };
 }
@@ -82,7 +85,7 @@ export function buildQuestionEmail(record, entry, viewUrl) {
             ['Their contact', entry.contact || record.clientEmail || record.clientPhone],
         ].filter(([, value]) => value),
         button: { label: 'Reply on the quote', url: `${viewUrl}#reply` },
-        footnote: 'Your reply shows up right under their question on the quote, and we email it to them if they left an email. Open the button on a phone or computer where you are signed in to ScopeShield. Replying to this email goes to ScopeShield support, not to your client.',
+        footnote: 'Your reply shows up right under their question on the quote, and we email it to them if they left an email. Open the button on a phone or computer where you are signed in to BuildOath Quotes. Replying to this email goes to BuildOath Quotes support, not to your client.',
     });
     return { subject, html };
 }
@@ -100,7 +103,7 @@ export function buildReplyEmail(record, entry, viewUrl, firstName = '') {
         title: `${business} answered your question`,
         paragraphs: [`Hi${firstName ? ' ' + firstName : ''}, here is their answer about the ${kind}${record.quoteNumber ? ' ' + record.quoteNumber : ''}:`, entry.message],
         button: { label: `Open the ${kind}`, url: viewUrl },
-        footnote: `To answer back, use the question box on the ${kind}. Replying to this email goes to ScopeShield support, not to ${business}.`,
+        footnote: `To answer back, use the question box on the ${kind}. Replying to this email goes to BuildOath Quotes support, not to ${business}.`,
     });
     return { subject, html };
 }

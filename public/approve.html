@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="robots" content="noindex">
-    <meta name="description" content="Review and sign your change order. Secured by ScopeShield.">
-    <meta property="og:site_name" content="ScopeShield">
+    <meta name="description" content="Review and sign your change order. Secured by BuildOath Quotes.">
+    <meta property="og:site_name" content="BuildOath Quotes">
     <meta property="og:title" content="Please review and sign your change order">
-    <meta property="og:description" content="Read it, type your name, tap Approve. Secured by ScopeShield.">
-    <meta property="og:image" content="https://getscopeshield.app/icon-512.png">
+    <meta property="og:description" content="Read it, type your name, tap Approve. Secured by BuildOath Quotes.">
+    <meta property="og:image" content="https://quotes.buildoath.com/icon-512.png">
     <meta name="twitter:card" content="summary">
-    <title>Review &amp; approve | ScopeShield</title>
+    <title>Review &amp; approve | BuildOath Quotes</title>
     <meta name="theme-color" id="themeColorMeta" content="#F7F5F2">
     <link rel="icon" href="/icon-192.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -126,7 +126,7 @@
 <main class="wrap">
     <div class="brand">
         <svg width="20" height="20" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L27 7.5V15.5C27 22.3 22.3 27.9 16 29.5C9.7 27.9 5 22.3 5 15.5V7.5L16 3Z" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M11.5 16.2L14.5 19.2L21 12.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        ScopeShield
+        BuildOath Quotes
     </div>
 
     <section id="loading" class="card" aria-busy="true">
@@ -197,7 +197,7 @@
 
     <section id="senderCard" class="card no-print" hidden>
         <p class="eyebrow">You sent this, so only your client can sign</p>
-        <p style="margin: 8px 0 0; line-height: 1.55">The signing form is hidden because ScopeShield was used in this browser with the account that sent this document. It doesn't matter which email the link was opened from.</p>
+        <p style="margin: 8px 0 0; line-height: 1.55">The signing form is hidden because BuildOath Quotes was used in this browser with the account that sent this document. It doesn't matter which email the link was opened from.</p>
         <p style="margin: 10px 0 0; line-height: 1.55">Your client won't see this message. When they open the link on their own phone or computer, they get the form to type their name and approve.</p>
         <button id="senderCopy" class="btn secondary" type="button">Copy link for your client</button>
     </section>
@@ -217,7 +217,7 @@
             </div>
             <p id="askError" class="error" role="alert"></p>
         </form>
-        <p id="chatSignIn" class="small" hidden>To reply as the contractor, open this link on a phone or computer where you are signed in to <a href="/" style="color: inherit">ScopeShield</a>.</p>
+        <p id="chatSignIn" class="small" hidden>To reply as the contractor, open this link on a phone or computer where you are signed in to <a href="/" style="color: inherit">BuildOath Quotes</a>.</p>
         <p id="chatClosed" class="small" hidden></p>
     </section>
 
@@ -236,7 +236,7 @@
     </section>
 
     <footer class="powered no-print">
-        Secured by <a href="https://getscopeshield.app/?ref=approval" target="_blank" rel="noopener"><strong>ScopeShield</strong></a> · Scopes and signed change orders for contractors<br>
+        Secured by <a href="https://quotes.buildoath.com/?ref=approval" target="_blank" rel="noopener"><strong>BuildOath Quotes</strong></a> · Quotes and signed change orders for contractors<br>
         <a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a>
     </footer>
 </main>
@@ -295,7 +295,7 @@
         const how = a.etransfer
             ? `Pay by Interac e-Transfer to <span class="to">${esc(a.etransfer)}</span><button type="button" class="copy-btn no-print" data-copy="${esc(a.etransfer)}">Copy</button><br>Put <b>${esc(ref)}</b> in the message so it's matched to this quote.`
             : 'Your contractor will tell you how to pay it.';
-        return `<span class="eyebrow">${lead}</span><strong class="big money">${amount}</strong>${a.deposit.percent}% of the total. ${how}<br><span style="color: var(--text2); font-size: 12px">You pay your contractor directly. ScopeShield never handles the money.</span>`;
+        return `<span class="eyebrow">${lead}</span><strong class="big money">${amount}</strong>${a.deposit.percent}% of the total. ${how}<br><span style="color: var(--text2); font-size: 12px">You pay your contractor directly. BuildOath Quotes never handles the money.</span>`;
     }
 
     function renderLive() {

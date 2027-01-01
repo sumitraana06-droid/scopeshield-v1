@@ -1,4 +1,4 @@
-// ScopeShield page counter: one anonymous count per page per browser session.
+// BuildOath Quotes page counter: one anonymous count per page per browser session.
 // No cookies and no identifiers; only the page type and where the visit came from.
 (function () {
     var KNOWN = ['google', 'bing', 'facebook', 'instagram', 'reddit', 'youtube', 'tiktok', 'linkedin', 'x', 'chatgpt', 'email'];

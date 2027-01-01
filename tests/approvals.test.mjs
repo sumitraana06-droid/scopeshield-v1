@@ -74,10 +74,10 @@ const call = async (token, opts = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': `1.1.1.${ip++}` };
   if (token && !opts.cookie) headers.authorization = `Bearer ${token}`;
   if (opts.cookie) headers.cookie = `foo=1; nf_jwt=${token}`;
-  const r = await gen(new Request('https://getscopeshield.app/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
+  const r = await gen(new Request('https://quotes.buildoath.com/api/generate-scope', { method: 'POST', headers, body: JSON.stringify({ ai_consent: true, notes: 'add pot lights', price: '$500' }) }), {});
   return { status: r.status, body: await r.json() };
 };
-const acc = async token => (await (await access(new Request('https://getscopeshield.app/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
+const acc = async token => (await (await access(new Request('https://quotes.buildoath.com/api/access', { headers: token ? { authorization: `Bearer ${token}` } : {} }))).json());
 const sendEvent = async (type, object, id) => {
   const payload = JSON.stringify({ id: id || 'evt_' + Math.random().toString(36).slice(2), type, data: { object } });
   const sig = Stripe.webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' });
@@ -90,7 +90,7 @@ const appr = (await import(new URL('netlify/functions/approvals.js', ROOT).href)
 const A = async (method, path, { token, body, id, ip } = {}) => {
   const headers = { 'content-type': 'application/json', 'x-nf-client-connection-ip': ip || '9.9.9.9', 'user-agent': 'TestPhone/1.0' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: ip || '9.9.9.9' });
+  const r = await appr(new Request('https://quotes.buildoath.com' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: ip || '9.9.9.9' });
   return { status: r.status, body: await r.json() };
 };
 const doc = { title: 'Hallway lighting', mode: 'Change Order', clientName: 'Jane', price: '$850', timeline: '3 days', paymentSplit: '50/50', contract: { original: '$12,000', change: '$850', total: '$12,850' }, contractor: 'Apex Electric', document: 'INCLUDED DELIVERABLES\n→ 4 pot lights\nOUT OF SCOPE\n✕ Drywall' };
@@ -131,7 +131,7 @@ console.log('ok: contractor sees only their own approvals');
     if (token) headers.authorization = `Bearer ${token}`;
     if (cookie) headers.cookie = cookie;
     const id = path.split('/')[3];
-    const res = await appr(new Request('https://getscopeshield.app' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '7.7.7.7' });
+    const res = await appr(new Request('https://quotes.buildoath.com' + path, { method, headers, body: body ? JSON.stringify(body) : undefined }), { params: id ? { id } : {}, ip: '7.7.7.7' });
     return { status: res.status, body: await res.json(), cookie: res.headers.get('set-cookie') };
   };
   const sign = { name: 'Jane Roe', consent: true };

@@ -5,6 +5,157 @@
 [functions]
   directory = "netlify/functions"
 
+# The old address, getscopeshield.app, stays connected to this site.
+# Only the pages below move to the new address. Everything else must keep
+# answering on the old one:
+#   /approve/* and /invoice/*  links already sent to clients
+#   /api/* and /.netlify/*     open tabs, and Stripe's payment notices
+#                              (Stripe treats a redirect as a failure)
+# 302 on purpose: browsers remember a 301, which would make it hard to undo.
+# Change to 301 once the new address has run well for a week or two.
+[[redirects]]
+  from = "https://getscopeshield.app/"
+  to = "https://quotes.buildoath.com/"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/index.html"
+  to = "https://quotes.buildoath.com/"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/help"
+  to = "https://quotes.buildoath.com/help"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/help/*"
+  to = "https://quotes.buildoath.com/help/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/change-order-template"
+  to = "https://quotes.buildoath.com/change-order-template"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/change-order-template/*"
+  to = "https://quotes.buildoath.com/change-order-template/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/extra-work-outside-scope"
+  to = "https://quotes.buildoath.com/extra-work-outside-scope"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/extra-work-outside-scope/*"
+  to = "https://quotes.buildoath.com/extra-work-outside-scope/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/privacy"
+  to = "https://quotes.buildoath.com/privacy"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/privacy.html"
+  to = "https://quotes.buildoath.com/privacy.html"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/terms"
+  to = "https://quotes.buildoath.com/terms"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/terms.html"
+  to = "https://quotes.buildoath.com/terms.html"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/delete-account"
+  to = "https://quotes.buildoath.com/delete-account"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://getscopeshield.app/delete-account.html"
+  to = "https://quotes.buildoath.com/delete-account.html"
+  status = 302
+  force = true
+
+# The same pages when someone types www.
+[[redirects]]
+  from = "https://www.getscopeshield.app/"
+  to = "https://quotes.buildoath.com/"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/index.html"
+  to = "https://quotes.buildoath.com/"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/help"
+  to = "https://quotes.buildoath.com/help"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/help/*"
+  to = "https://quotes.buildoath.com/help/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/change-order-template"
+  to = "https://quotes.buildoath.com/change-order-template"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/change-order-template/*"
+  to = "https://quotes.buildoath.com/change-order-template/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/extra-work-outside-scope"
+  to = "https://quotes.buildoath.com/extra-work-outside-scope"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/extra-work-outside-scope/*"
+  to = "https://quotes.buildoath.com/extra-work-outside-scope/:splat"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/privacy"
+  to = "https://quotes.buildoath.com/privacy"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/privacy.html"
+  to = "https://quotes.buildoath.com/privacy.html"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/terms"
+  to = "https://quotes.buildoath.com/terms"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/terms.html"
+  to = "https://quotes.buildoath.com/terms.html"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/delete-account"
+  to = "https://quotes.buildoath.com/delete-account"
+  status = 302
+  force = true
+[[redirects]]
+  from = "https://www.getscopeshield.app/delete-account.html"
+  to = "https://quotes.buildoath.com/delete-account.html"
+  status = 302
+  force = true
+
 [[redirects]]
   from = "/api/generate-scope"
   to = "/.netlify/functions/generate-scope"
@@ -27,7 +178,7 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    # No other site may frame ScopeShield (stops click-jacking of the signing
+    # No other site may frame BuildOath Quotes (stops click-jacking of the signing
     # page); Netlify's own dashboard may, for deploy previews.
     Content-Security-Policy = "frame-ancestors 'self' https://app.netlify.com"
     X-Content-Type-Options = "nosniff"
