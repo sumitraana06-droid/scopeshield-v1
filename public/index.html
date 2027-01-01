@@ -788,6 +788,10 @@
         .job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
         .job-name { font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
         .job-meta { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+        .extras-total { padding: 14px 16px; border-radius: 14px; background: var(--accent-soft); }
+        .extras-total[hidden] { display: none; }
+        .extras-total b { display: block; font-size: 1.5rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
+        .extras-total small { display: block; margin-top: 2px; font-size: 0.75rem; color: var(--text-secondary); }
         .job-lines { margin-top: 10px; display: grid; gap: 4px; font-size: 0.875rem; }
         .job-lines > div { display: flex; justify-content: space-between; gap: 12px; }
         .job-lines .muted { color: var(--text-secondary); }
@@ -1039,6 +1043,7 @@
                 </div>
                 <button type="button" onclick="closeJobs()" class="tool-btn" aria-label="Close">✕</button>
             </div>
+            <div id="extrasTotal" class="extras-total mt-4" hidden></div>
             <div id="followUps" class="mt-4" hidden></div>
             <div id="jobsList" class="mt-4"></div>
         </div>
@@ -1639,6 +1644,7 @@
                             <span class="text-[11px] font-bold uppercase tracking-widest dropbox-text">Your signed jobs</span>
                             <button type="button" onclick="openJobs()" class="text-[11px] font-bold uppercase tracking-wider dropbox-text underline cursor-pointer">All jobs →</button>
                         </div>
+                        <div id="extrasPeek" class="extras-total mb-3" hidden></div>
                         <div id="jobsPeekList"></div>
                     </div>
 
@@ -5223,6 +5229,35 @@
             return `<span>${escapeHtml(inv.number)} · ${state} · <a href="${escapeHtml(inv.url)}" target="_blank" rel="noopener">Open</a>${pay}</span>`;
         }
 
+        // Extra work the client signed for: change orders that add money, before
+        // tax. Credits and unsigned change orders are left out. "Signed for", not
+        // "paid": an invoice payment covers the whole job, not one extra.
+        function signedExtras(jobs) {
+            const bySymbol = {};
+            let count = 0;
+            let jobCount = 0;
+            for (const job of jobs || []) {
+                const extras = (job.changeOrders || []).filter(co => co.status === 'approved' && (co.subtotalCents ?? co.amountCents) > 0);
+                if (!extras.length) continue;
+                const sym = job.symbol || '$';
+                bySymbol[sym] = (bySymbol[sym] || 0) + extras.reduce((sum, co) => sum + (co.subtotalCents ?? co.amountCents), 0);
+                count += extras.length;
+                jobCount += 1;
+            }
+            return { count, jobCount, total: Object.entries(bySymbol).map(([sym, cents]) => fmtCents(cents, sym)).join(' + ') };
+        }
+        const changeOrderCount = n => `${n} change order${n === 1 ? '' : 's'}`;
+
+        function renderExtrasTotal() {
+            const { count, jobCount, total } = signedExtras(currentAccess.signedIn ? jobsCache : []);
+            for (const id of ['extrasTotal', 'extrasPeek']) {
+                const box = document.getElementById(id);
+                if (!box) continue;
+                box.hidden = !count;
+                box.innerHTML = count ? `<span class="text-sm font-semibold">Extra work your clients signed for</span><b class="font-mono-num">${escapeHtml(total)}</b><small>${changeOrderCount(count)} on ${jobCount} job${jobCount === 1 ? '' : 's'}, before tax. Scope creep you didn't do for free.</small>` : '';
+            }
+        }
+
         function jobCardHtml(job) {
             const id = escapeHtml(job.id);
             const sym = job.symbol || '$';
@@ -5232,6 +5267,8 @@
                 lines += `<div class="${signed ? '' : 'muted'}"><span>${co.number ? `Change order ${co.number}` : 'Change order'}<span class="job-tag ${signed ? 'ok' : 'wait'}">${signed ? 'Signed' : 'Waiting'}</span></span><span class="font-mono-num">${escapeHtml(co.amountCents === null ? '+' + (co.price || '—') : signedCents(co.amountCents, sym))}</span></div>`;
             }
             lines += `<div class="grand"><span>Contract total</span><span class="font-mono-num">${escapeHtml(job.contractTotal)}</span></div>`;
+            const extras = signedExtras([job]);
+            if (extras.count) lines += `<div class="font-semibold" style="color: var(--success)"><span>${extras.count} signed extra${extras.count === 1 ? '' : 's'}, before tax</span><span class="font-mono-num">${escapeHtml(extras.total)}</span></div>`;
             if (job.pendingCents) lines += `<div class="muted" style="font-size: 0.75rem"><span>Waiting for signature (not in total)</span><span class="font-mono-num">${fmtCents(job.pendingCents, sym)}</span></div>`;
             const invoices = (job.invoices || []).slice(0, 3).map(invoiceSummaryHtml).join('');
             return `<div class="job-card">
@@ -5249,6 +5286,7 @@
             const peek = document.getElementById('jobsPeek');
             const list = document.getElementById('jobsPeekList');
             if (!peek || !list) return;
+            renderExtrasTotal();
             const jobs = currentAccess.signedIn ? (jobsCache || []) : [];
             peek.hidden = !jobs.length;
             list.innerHTML = jobs.slice(0, 2).map(jobCardHtml).join('');
